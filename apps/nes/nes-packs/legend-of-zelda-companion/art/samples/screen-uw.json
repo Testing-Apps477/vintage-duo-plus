@@ -1,0 +1,153 @@
+{
+ "nav_hints": false,
+ "nav_items": false,
+ "nav_map": false,
+ "nav_quest": false,
+ "nav_screen": true,
+ "q2": false,
+ "ready": true,
+ "s": {
+  "compass": [
+   {
+    "dir": "3 N 1 E",
+    "dist": "4 screens",
+    "key": true,
+    "n": 4,
+    "name": "Boomerang",
+    "note": "Beat every enemy",
+    "sortKey": 4
+   },
+   {
+    "dir": "4 N 2 E",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Heart container",
+    "note": "Beat every enemy",
+    "sortKey": 6
+   },
+   {
+    "dir": "5 N 1 W",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Bow (cellar)",
+    "note": "Down the stairs",
+    "sortKey": 6
+   },
+   {
+    "dir": "4 N 3 E",
+    "dist": "7 screens",
+    "key": true,
+    "n": 7,
+    "name": "Triforce piece",
+    "note": "",
+    "sortKey": 7
+   },
+   {
+    "dir": "4 N 2 E",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Boss room",
+    "note": "",
+    "sortKey": 506
+   },
+   {
+    "dir": "1 E",
+    "dist": "1 screen",
+    "key": false,
+    "n": 1,
+    "name": "Key",
+    "note": "",
+    "sortKey": 1001
+   },
+   {
+    "dir": "1 W",
+    "dist": "1 screen",
+    "key": false,
+    "n": 1,
+    "name": "Key",
+    "note": "Beat every enemy",
+    "sortKey": 1001
+   },
+   {
+    "dir": "2 N",
+    "dist": "2 screens",
+    "key": false,
+    "n": 2,
+    "name": "Key",
+    "note": "Beat every enemy",
+    "sortKey": 1002
+   },
+   {
+    "dir": "3 N",
+    "dist": "3 screens",
+    "key": false,
+    "n": 3,
+    "name": "Dungeon map",
+    "note": "",
+    "sortKey": 1003
+   },
+   {
+    "dir": "2 N 1 E",
+    "dist": "3 screens",
+    "key": false,
+    "n": 3,
+    "name": "Compass",
+    "note": "",
+    "sortKey": 1003
+   },
+   {
+    "dir": "4 N",
+    "dist": "4 screens",
+    "key": false,
+    "n": 4,
+    "name": "Key",
+    "note": "",
+    "sortKey": 1004
+   },
+   {
+    "dir": "3 N 2 E",
+    "dist": "5 screens",
+    "key": false,
+    "n": 5,
+    "name": "Key",
+    "note": "",
+    "sortKey": 1005
+   }
+  ],
+  "compassTitle": "COMPASS \u00b7 items left in this level",
+  "hasPic": true,
+  "lines": [
+   {
+    "cls": "",
+    "cls_plain": true,
+    "t": "Entrance room"
+   },
+   {
+    "cls": "",
+    "cls_plain": true,
+    "t": "North: locked door (costs a key)"
+   }
+  ],
+  "marks": {},
+  "noCompass": false,
+  "pic": "gfx:61abaec3",
+  "title": "Level 1 \u00b7 room H4"
+ },
+ "top": {
+  "bombs": "6",
+  "hearts": "7",
+  "keys": "2",
+  "quest": "",
+  "rupees": "120",
+  "where": "LEVEL-1  H4"
+ },
+ "ui": {
+  "navigate": "screen"
+ },
+ "viewDungeon": true,
+ "viewWorld": false,
+ "waiting": false
+}

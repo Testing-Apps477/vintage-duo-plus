@@ -1,0 +1,710 @@
+{
+ "army": {
+  "count": "3 units",
+  "next": 1,
+  "page": "1/1",
+  "prev": 1,
+  "rows": [
+   {
+    "danger": "1",
+    "hot": true,
+    "hp": "20/30",
+    "k": 1,
+    "lv": "LV 10",
+    "mini": "",
+    "name": "Eliwood",
+    "off": false,
+    "sel": true
+   },
+   {
+    "danger": "1",
+    "hot": true,
+    "hp": "21/30",
+    "k": 2,
+    "lv": "LV 10",
+    "mini": "",
+    "name": "Lyn",
+    "off": false,
+    "sel": false
+   },
+   {
+    "danger": "0",
+    "hot": false,
+    "hp": "30/30",
+    "k": 3,
+    "lv": "LV 10",
+    "mini": "",
+    "name": "Kent",
+    "off": true,
+    "sel": false
+   }
+  ]
+ },
+ "cn": {
+  "drops": "Door Key",
+  "fog": "",
+  "greens": "",
+  "has": true,
+  "hasFog": false,
+  "hasGreens": false,
+  "hasHints": true,
+  "hints": [
+   {
+    "canTap": true,
+    "closed": true,
+    "detail": "From turn 2 near the northwest corner.",
+    "flip": "x",
+    "label": "REINFORCEMENTS",
+    "none": false,
+    "open": false,
+    "short": "Yes, until the boss falls"
+   },
+   {
+    "canTap": true,
+    "closed": true,
+    "detail": "Legault: talk to him with the main lord or Lyn.",
+    "flip": "x",
+    "label": "RECRUITS",
+    "none": false,
+    "open": false,
+    "short": "An enemy can be talked over"
+   },
+   {
+    "canTap": true,
+    "closed": false,
+    "detail": "One in the lone forest tile in the bottom-right corner (Killer weapons, Elixir, keys). One top-left, at the right end of the grass strip between the throne room and the two-chest room (blades, Physic, Unlock).",
+    "flip": "x",
+    "label": "SECRET SHOP",
+    "none": false,
+    "open": true,
+    "short": "Two hidden on this map"
+   },
+   {
+    "canTap": false,
+    "closed": false,
+    "detail": "",
+    "flip": "x",
+    "label": "SIDE CHAPTER",
+    "none": true,
+    "open": false,
+    "short": "None"
+   },
+   {
+    "canTap": true,
+    "closed": true,
+    "detail": "Legault and enemy Thieves head for the eastern chests.",
+    "flip": "x",
+    "label": "WATCH OUT",
+    "none": false,
+    "open": false,
+    "short": "Thieves go for chests"
+   }
+  ],
+  "noHints": false,
+  "places": "1 village to visit, 1 closed chest",
+  "steal": "Vulnerary"
+ },
+ "cnOn": false,
+ "hasNote": false,
+ "it": {
+  "atk": "13",
+  "avoid": "24",
+  "canEquip": false,
+  "canUse": false,
+  "crit": "4",
+  "empty": false,
+  "full": false,
+  "hasSel": true,
+  "hit": "110",
+  "rng": "1",
+  "rows": [
+   {
+    "canEquip": false,
+    "canUse": false,
+    "eq": true,
+    "icon": "",
+    "name": "Iron Sword",
+    "sel": true,
+    "slot": 0,
+    "uses": "46/46",
+    "drop": false,
+    "steal": false
+   },
+   {
+    "canEquip": true,
+    "canUse": false,
+    "eq": false,
+    "icon": "",
+    "name": "Rapier",
+    "sel": false,
+    "slot": 1,
+    "uses": "40/40",
+    "drop": false,
+    "steal": false
+   },
+   {
+    "canEquip": false,
+    "canUse": true,
+    "eq": false,
+    "icon": "",
+    "name": "Vulnerary",
+    "sel": false,
+    "slot": 2,
+    "uses": "3/3",
+    "drop": false,
+    "steal": false
+   }
+  ],
+  "selName": "Iron Sword",
+  "selSlot": 0,
+  "source": "Before support bonuses"
+ },
+ "mp": {
+  "ally": "0",
+  "cursorHot": true,
+  "cursorSafe": false,
+  "cursorText": "Cursor tile: 1 enemy can attack here",
+  "dangerLabel": "ON",
+  "dangerOn": true,
+  "dangerToggle": "1",
+  "enemy": "3",
+  "fielded": "2",
+  "has": true,
+  "image": "asset:_preview/map.png",
+  "noRoster": false,
+  "none": false,
+  "player": "2",
+  "roster": [
+   {
+    "acted": true,
+    "dangerText": "1 can attack",
+    "hasMini": false,
+    "hot": true,
+    "hp": "20/30",
+    "hpPct": "66%",
+    "id": 1,
+    "k": 1,
+    "low": false,
+    "mini": "",
+    "name": "Eliwood",
+    "safe": false,
+    "sel": false,
+    "weapon": "Iron Sword"
+   },
+   {
+    "acted": false,
+    "dangerText": "1 can attack",
+    "hasMini": false,
+    "hot": true,
+    "hp": "21/30",
+    "hpPct": "70%",
+    "id": 2,
+    "k": 2,
+    "low": false,
+    "mini": "",
+    "name": "Lyn",
+    "safe": false,
+    "sel": false,
+    "weapon": "Iron Sword"
+   }
+  ],
+  "status": "The map shows here during a chapter.",
+  "title": "Ch. 19: Test Gate",
+  "turn": "3",
+  "imgL": "0.000%",
+  "imgT": "9.887%",
+  "imgW": "100.000%",
+  "imgH": "80.226%",
+  "taps": [
+   {
+    "id": 1,
+    "k": 1,
+    "sel": false,
+    "l": "20.000%",
+    "t": "33.955%",
+    "w": "6.667%",
+    "h": "8.023%"
+   },
+   {
+    "id": 2,
+    "k": 2,
+    "sel": false,
+    "l": "66.667%",
+    "t": "33.955%",
+    "w": "6.667%",
+    "h": "8.023%"
+   },
+   {
+    "id": 129,
+    "k": 0,
+    "sel": true,
+    "l": "33.333%",
+    "t": "33.955%",
+    "w": "6.667%",
+    "h": "8.023%"
+   },
+   {
+    "id": 130,
+    "k": 0,
+    "sel": false,
+    "l": "80.000%",
+    "t": "58.023%",
+    "w": "6.667%",
+    "h": "8.023%"
+   },
+   {
+    "id": 131,
+    "k": 0,
+    "sel": false,
+    "l": "6.667%",
+    "t": "82.090%",
+    "w": "6.667%",
+    "h": "8.023%"
+   }
+  ],
+  "fOpen": true,
+  "gOpen": false,
+  "eOpen": true,
+  "fToggle": "1",
+  "gToggle": "1",
+  "eToggle": "",
+  "fArrow": "-",
+  "gArrow": "+",
+  "eArrow": "-",
+  "fEmpty": false,
+  "gEmpty": false,
+  "eEmpty": false,
+  "total": "5",
+  "greens": [],
+  "foes": [
+   {
+    "id": 129,
+    "k": 0,
+    "name": "Batta",
+    "mini": "",
+    "hasMini": false,
+    "hp": "25/30",
+    "hpPct": "83%",
+    "low": false,
+    "weapon": "Iron Axe",
+    "dangerText": "LV 10 Brigand",
+    "hot": false,
+    "safe": false,
+    "sel": true,
+    "acted": false
+   },
+   {
+    "id": 130,
+    "k": 0,
+    "name": "Groznyi",
+    "mini": "",
+    "hasMini": false,
+    "hp": "22/30",
+    "hpPct": "73%",
+    "low": false,
+    "weapon": "Iron Bow",
+    "dangerText": "LV 10 Archer",
+    "hot": false,
+    "safe": false,
+    "sel": false,
+    "acted": false
+   },
+   {
+    "id": 131,
+    "k": 0,
+    "name": "Groznyi",
+    "mini": "",
+    "hasMini": false,
+    "hp": "22/30",
+    "hpPct": "73%",
+    "low": false,
+    "weapon": "No weapon",
+    "dangerText": "LV 10 Archer",
+    "hot": false,
+    "safe": false,
+    "sel": false,
+    "acted": false
+   }
+  ]
+ },
+ "mv": {
+  "hot": false,
+  "on": false,
+  "safe": false,
+  "text": ""
+ },
+ "nextUnit": 2,
+ "note": "",
+ "pd": {
+  "affIcon": "",
+  "affin": "Fire",
+  "aid": "4",
+  "con": "5",
+  "cond": "---",
+  "grid": [
+   {
+    "bar": true,
+    "label": "Str",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "bar": true,
+    "label": "Skl",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "bar": true,
+    "label": "Spd",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "bar": true,
+    "label": "Lck",
+    "max": false,
+    "pct": "26%",
+    "value": "8"
+   },
+   {
+    "bar": true,
+    "label": "Def",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "bar": true,
+    "label": "Res",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "bar": false,
+    "label": "Mov",
+    "max": false,
+    "pct": "0%",
+    "value": "5"
+   },
+   {
+    "bar": false,
+    "label": "Con",
+    "max": false,
+    "pct": "0%",
+    "value": "5"
+   },
+   {
+    "bar": false,
+    "label": "Aid",
+    "max": false,
+    "pct": "0%",
+    "value": "4"
+   }
+  ],
+  "hasAff": true,
+  "move": "5",
+  "moveBonus": "",
+  "rows": [
+   {
+    "label": "Str",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "label": "Skill",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "label": "Spd",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "label": "Luck",
+    "max": false,
+    "pct": "26%",
+    "value": "8"
+   },
+   {
+    "label": "Def",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   },
+   {
+    "label": "Res",
+    "max": false,
+    "pct": "40%",
+    "value": "8"
+   }
+  ],
+  "trv": "---"
+ },
+ "prevUnit": 3,
+ "ready": true,
+ "st": {
+  "army": "3",
+  "enemy": "3",
+  "funds": "0",
+  "goal": "Seize the throne",
+  "hasLead": false,
+  "lead": "Eliwood",
+  "leadHp": "20/30",
+  "leadLv": "10",
+  "leadMini": "",
+  "mode": "Eliwood's tale",
+  "player": "2",
+  "time": "0:00:00",
+  "title": "Ch. 19: Test Gate",
+  "turn": "3"
+ },
+ "sup": {
+  "canGive": false,
+  "count": "2/100",
+  "empty": false,
+  "next": 1,
+  "page": "1/1",
+  "prev": 1,
+  "rows": [
+   {
+    "ci": 0,
+    "icon": "",
+    "name": "Javelin",
+    "sel": false,
+    "uses": "20/20"
+   },
+   {
+    "ci": 1,
+    "icon": "",
+    "name": "Vulnerary",
+    "sel": false,
+    "uses": "3/3"
+   }
+  ],
+  "selCi": -1,
+  "selName": "Tap an item to give it",
+  "tabName": "All",
+  "tabs": [
+   {
+    "hasIcon": false,
+    "i": 1,
+    "icon": "",
+    "label": "All",
+    "noIcon": true,
+    "sel": true
+   },
+   {
+    "hasIcon": true,
+    "i": 2,
+    "icon": "",
+    "label": "Sword",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 3,
+    "icon": "",
+    "label": "Lance",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 4,
+    "icon": "",
+    "label": "Axe",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 5,
+    "icon": "",
+    "label": "Bow",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 6,
+    "icon": "",
+    "label": "Staff",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 7,
+    "icon": "",
+    "label": "Anima",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 8,
+    "icon": "",
+    "label": "Light",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": true,
+    "i": 9,
+    "icon": "",
+    "label": "Dark",
+    "noIcon": false,
+    "sel": false
+   },
+   {
+    "hasIcon": false,
+    "i": 10,
+    "icon": "",
+    "label": "Item",
+    "noIcon": true,
+    "sel": false
+   }
+  ],
+  "unitFull": false,
+  "unitName": "Eliwood",
+  "k": 1
+ },
+ "toast": {
+  "hasMini": false,
+  "id": 0,
+  "k": 1,
+  "mini": "",
+  "name": "",
+  "sub": "",
+  "title": ""
+ },
+ "toastOn": false,
+ "u": {
+  "cls": "Lord",
+  "exp": "50",
+  "hasSheet": false,
+  "hp": "20/30",
+  "k": 1,
+  "lv": "10",
+  "name": "Eliwood",
+  "pos": "1 / 3",
+  "sheet": ""
+ },
+ "ud": {
+  "hot": true,
+  "safe": false,
+  "text": "1 enemy can attack"
+ },
+ "waiting": false,
+ "wp": {
+  "noSup": false,
+  "ranks": [
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   },
+   {
+    "has": true,
+    "icon": "",
+    "letter": "D",
+    "none": false,
+    "pct": "0%",
+    "s": false
+   }
+  ],
+  "supCount": "1 formed  1 ready to talk",
+  "sups": [
+   {
+    "aff": "",
+    "got": false,
+    "growth": "+3",
+    "hasAff": true,
+    "known": true,
+    "level": "-",
+    "name": "Lyn",
+    "pct": "100%",
+    "pts": "80/80",
+    "ready": true,
+    "unknown": false
+   },
+   {
+    "aff": "",
+    "got": true,
+    "growth": "+2",
+    "hasAff": true,
+    "known": true,
+    "level": "C",
+    "name": "Kent",
+    "pct": "24%",
+    "pts": "100/160",
+    "ready": false,
+    "unknown": false
+   }
+  ]
+ },
+ "followOff": false,
+ "followLabel": "ON",
+ "followToggle": "1"
+}

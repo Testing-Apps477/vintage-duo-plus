@@ -1,0 +1,160 @@
+{
+ "nav_hints": false,
+ "nav_items": false,
+ "nav_map": false,
+ "nav_quest": false,
+ "nav_screen": true,
+ "q2": false,
+ "ready": true,
+ "s": {
+  "compass": [
+   {
+    "dir": "3 N",
+    "dist": "3 screens",
+    "key": false,
+    "n": 3,
+    "name": "Take any one you want  E8",
+    "note": "Burn the bush with a candle",
+    "sortKey": 3
+   },
+   {
+    "dir": "4 E",
+    "dist": "4 screens",
+    "key": false,
+    "n": 4,
+    "name": "Take any one you want  H12",
+    "note": "Bomb the cracked rock face",
+    "sortKey": 4
+   },
+   {
+    "dir": "3 N 2 W",
+    "dist": "5 screens",
+    "key": true,
+    "n": 5,
+    "name": "Level 4 entrance  E6",
+    "note": "",
+    "sortKey": 5
+   },
+   {
+    "dir": "1 N 6 E",
+    "dist": "7 screens",
+    "key": true,
+    "n": 7,
+    "name": "Level 8 entrance  G14",
+    "note": "Burn the bush with a candle",
+    "sortKey": 7
+   },
+   {
+    "dir": "3 N 5 W",
+    "dist": "8 screens",
+    "key": true,
+    "n": 8,
+    "name": "Level 7 entrance  E3",
+    "note": "Play the recorder on this screen",
+    "sortKey": 8
+   },
+   {
+    "dir": "5 N 3 W",
+    "dist": "8 screens",
+    "key": false,
+    "n": 8,
+    "name": "Power bracelet  C5",
+    "note": "Touch the armos statue",
+    "sortKey": 8
+   },
+   {
+    "dir": "7 N 2 W",
+    "dist": "9 screens",
+    "key": true,
+    "n": 9,
+    "name": "Level 9 entrance  A6",
+    "note": "Bomb the cracked rock face",
+    "sortKey": 9
+   },
+   {
+    "dir": "2 N 8 E",
+    "dist": "10 screens",
+    "key": false,
+    "n": 10,
+    "name": "Heart container  F16",
+    "note": "",
+    "sortKey": 10
+   },
+   {
+    "dir": "5 N 5 W",
+    "dist": "10 screens",
+    "key": true,
+    "n": 10,
+    "name": "Level 6 entrance  C3",
+    "note": "Touch the armos statue",
+    "sortKey": 10
+   },
+   {
+    "dir": "5 N 5 E",
+    "dist": "10 screens",
+    "key": false,
+    "n": 10,
+    "name": "Take any one you want  C13",
+    "note": "Bomb the cracked rock face",
+    "sortKey": 10
+   },
+   {
+    "dir": "7 N 4 E",
+    "dist": "11 screens",
+    "key": true,
+    "n": 11,
+    "name": "Level 5 entrance  A12",
+    "note": "Touch the armos statue",
+    "sortKey": 11
+   },
+   {
+    "dir": "5 N 6 W",
+    "dist": "11 screens",
+    "key": false,
+    "n": 11,
+    "name": "Magical sword cave  C2",
+    "note": "Push the grave up or down",
+    "sortKey": 11
+   }
+  ],
+  "compassTitle": "COMPASS \u00b7 places still to visit",
+  "hasPic": true,
+  "lines": [
+   {
+    "cls": "head",
+    "cls_head": true,
+    "t": "Wooden sword cave"
+   },
+   {
+    "cls": "item",
+    "cls_item": true,
+    "t": "Wooden sword"
+   }
+  ],
+  "marks": [
+   {
+    "k_entry": true,
+    "kind": "entry",
+    "l": "24.219%",
+    "t": "7.954%"
+   }
+  ],
+  "noCompass": false,
+  "pic": "gfx:368ebc33",
+  "title": "Overworld \u00b7 screen H8"
+ },
+ "top": {
+  "bombs": "6",
+  "hearts": "7",
+  "keys": "2",
+  "quest": "",
+  "rupees": "120",
+  "where": "OVERWORLD  H8"
+ },
+ "ui": {
+  "navigate": "screen"
+ },
+ "viewDungeon": false,
+ "viewWorld": true,
+ "waiting": false
+}

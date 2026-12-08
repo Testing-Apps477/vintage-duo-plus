@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app is a game but offers no battery or performance modes of its own: Android leaves its frame rate and
+     resolution alone (no game mode interventions). Same as WaterMelonDS. -->
+<game-mode-config xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsBatteryGameMode="false"
+    android:supportsPerformanceGameMode="false" />

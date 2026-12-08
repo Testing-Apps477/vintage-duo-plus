@@ -1,0 +1,49 @@
+package com.khumam.gbaduo.settings
+
+import android.os.Bundle
+import com.khumam.gbaduo.R
+import com.khumam.gbaduo.disc.PsxSettings
+import com.khumam.gbaduo.library.ui.Pixel
+import com.khumam.gbaduo.player.PixelMenuDialog
+
+/**
+ * Settings > PS1 performance: lighter on the tablet (frame skipping, underclocking, lighter sound) or a
+ * better game (2x resolution, overclocking, best sound). The same settings are in the quick menu in game.
+ */
+class PsxPerformanceActivity : PixelPage() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        render()
+    }
+
+    private fun render() {
+        page("PS1 performance")
+        val first = menuCard(R.drawable.ic_settings, Pixel.MINT, "Lighter on the tablet",
+            "Frame skipping when behind, lighter sound, hi-res downscaling: for when a game drops frames.") {
+            PsxSettings.preset(this, lighter = true); render()
+        }.first
+        menuCard(R.drawable.ic_settings, Pixel.YELLOW, "Best picture and sound",
+            "2x resolution, a little overclock, Gaussian sound and 24-bit movies. Needs a fast tablet.") {
+            PsxSettings.preset(this, lighter = false); render()
+        }
+        for (setting in PsxSettings.ALL) {
+            menuCard(R.drawable.ic_settings, Pixel.PURPLE_LIGHT, setting.title,
+                "${PsxSettings.current(this, setting).label}. ${setting.help}") { choose(setting) }
+        }
+        menuCard(R.drawable.ic_settings, Pixel.CORAL, "Back to defaults", "Every setting as PCSX ReARMed starts it.") {
+            PsxSettings.reset(this); render()
+        }
+        note("Texture filtering and smoothing: Settings > Shader (its smoothing and upscaling filters) works on PS1 games too. " +
+            "Widescreen and PGXP need a GPU-accelerated core, which this app doesn't have yet.")
+        focusFirst(first)
+    }
+
+    private fun choose(setting: PsxSettings.Setting) {
+        val now = PsxSettings.current(this, setting)
+        val rows = setting.choices.map { choice ->
+            (if (choice == now) "▶ ${choice.label}" else choice.label) to { PsxSettings.set(this, setting, choice); render() }
+        }
+        PixelMenuDialog(this, setting.title, rows, focusIndex = setting.choices.indexOf(now).coerceAtLeast(0)).show()
+    }
+}
