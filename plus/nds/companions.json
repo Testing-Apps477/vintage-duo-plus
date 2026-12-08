@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "companions": [
+    {
+      "id": "new-super-mario-bros-star-coins",
+      "title": "New Super Mario Bros. Star Coin Guide",
+      "description": "Follows the game: every Star Coin and secret of the course you're in, each hidden behind a ? block until you tap it.",
+      "version": "1.1.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/nds/new-super-mario-bros-star-coins-1.1.0.zip",
+      "sha256": "4bf7344a4d826e7a8b5297d8874c4ee28b00b3de1bd8ef680bb9401719603369",
+      "games": [
+        {
+          "title": "New Super Mario Bros.",
+          "region": "EU",
+          "gameCode": "A2DP"
+        },
+        {
+          "title": "New Super Mario Bros.",
+          "region": "US",
+          "gameCode": "A2DE"
+        },
+        {
+          "title": "New Super Mario Bros.",
+          "region": "JP",
+          "gameCode": "A2DJ"
+        },
+        {
+          "title": "New Super Mario Bros.",
+          "region": "KR",
+          "gameCode": "A2DK"
+        }
+      ],
+      "canModifyGame": false,
+      "overview": "overview/new-super-mario-bros-star-coins-overview.png"
+    }
+  ]
+}

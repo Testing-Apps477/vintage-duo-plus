@@ -1,0 +1,18 @@
+{
+  "id": "fire-emblem-blazing-blade-companion",
+  "name": "Fire Emblem: Blazing Blade Companion",
+  "version": "1.2.0",
+  "author": "BlazeRunner2019 (built on khumam's Fire Emblem Companion and the GBA Duo Companion Builder's map)",
+  "formatVersion": 3,
+  "match": {
+    "gameCode": ["AE7E", "AE7Y"],
+    "crc32": []
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css", "readability.css"],
+  "script": "main.lua",
+  "values": {},
+  "permissions": ["memory-write"],
+  "writes": [["0202BD50", "0202CEBF"], ["0203A720", "0203A7E7"]]
+}

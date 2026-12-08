@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "companions": [
+    {
+      "id": "fire-emblem-blazing-blade-companion",
+      "title": "Fire Emblem: Blazing Blade Companion",
+      "description": "Pixel-art dashboard for Fire Emblem (FE7): units, enemies, map with the cursor, hints. Built on khumam's Fire Emblem Companion and the Companion Builder's map.",
+      "version": "1.2.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/gba/fire-emblem-blazing-blade-companion-1.2.0.zip",
+      "sha256": "b788565a3a617e17ca6ca58bdfa545fbc7bc90c553c9c612fc4a1ce9f30c3a26",
+      "games": [
+        {
+          "title": "Fire Emblem",
+          "region": "US",
+          "gameCode": "AE7E"
+        },
+        {
+          "title": "Fire Emblem",
+          "region": "EU",
+          "gameCode": "AE7Y"
+        }
+      ],
+      "canModifyGame": true
+    }
+  ]
+}

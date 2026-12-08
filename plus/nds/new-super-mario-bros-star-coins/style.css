@@ -1,0 +1,218 @@
+/* New Super Mario Bros. Star Coin guide: a sunny course-select look of our own. A bright sky with drifting
+   clouds and rolling hills, a brick banner for the course title, Star Coin medallions, and ? blocks that turn
+   into used blocks when a hint is opened. All art is drawn for this pack (art/draw.py).
+   Fonts: Lilita One and Varela Round (SIL Open Font License, assets/fonts/OFL-*.txt). */
+
+@font-face { font-family: "Lilita"; src: url("assets/fonts/LilitaOne-Regular.ttf"); }
+@font-face { font-family: "Varela"; src: url("assets/fonts/VarelaRound-Regular.ttf"); }
+
+:root {
+    --sky-top: #3d9bff;
+    --sky-low: #a8e4ff;
+    --red: #e52521;
+    --red-dark: #8c0d10;
+    --gold: #ffcc33;
+    --gold-dark: #b86b00;
+    --ink: #2b1a0e;
+    --cream: #fff6dc;
+    --cream-edge: #8a5a2b;
+    --green: #2fa84a;
+    --green-dark: #10521f;
+    --blue: #1f5fbf;
+}
+
+image { image-rendering: pixelated; }
+text { white-space: normal; }
+
+.screen-root {
+    width: 100%;
+    height: 100%;
+    display: stack;
+    place-items: stretch;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--sky-top), var(--sky-low));
+    font-family: "Varela";
+    font-size: 13px;
+    color: var(--ink);
+}
+.grow { flex: 1; }
+
+/* ---- scenery ----------------------------------------------------------------------------------- */
+.cloud { position: absolute; width: 80px; height: 40px; opacity: .9; }
+.c1 { top: 52px; left: 6%; }
+.c2 { top: 120px; right: 4%; width: 60px; height: 30px; }
+.c3 { top: 260px; left: 58%; width: 100px; height: 50px; opacity: .7; }
+.hills {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 80px;
+    background-image: url("assets/ui/hills.png"); background-size: 320px 80px; background-repeat: repeat-x;
+    background-position: 0 100%;
+}
+
+.main { flex: 1; min-height: 0; padding: 6px 8px 0 8px; gap: 6px; }
+
+/* ---- top bar ----------------------------------------------------------------------------------- */
+.topbar { flex-shrink: 0; height: 30px; align-items: center; gap: 7px; }
+.logo-i { width: 24px; height: 24px; }
+.logo {
+    font-family: "Lilita"; font-size: 18px; color: #fff; letter-spacing: 1px; white-space: nowrap;
+    text-shadow: 2px 2px 0 var(--blue);
+}
+.status {
+    font-family: "Lilita"; font-size: 12px; color: #fff; white-space: nowrap;
+    padding: 3px 10px; border-radius: 12px; background-color: var(--green); border: 2px solid var(--green-dark);
+}
+.unsup {
+    flex-shrink: 0; padding: 5px 9px; font-size: 11px; border-radius: 8px;
+    background-color: #fff3; color: #fff; border: 1px solid #fff8;
+}
+
+pages, .pages { flex: 1; min-height: 0; }
+.page { flex: 1; min-height: 0; gap: 6px; }
+.scroll { flex: 1; min-height: 0; overflow: auto; gap: 6px; padding-bottom: 76px; }
+
+/* ---- the course banner ------------------------------------------------------------------------- */
+.banner {
+    flex-shrink: 0; align-items: center; gap: 4px; padding: 6px 6px 7px 6px;
+    background-image: url("assets/ui/brick.png"); background-size: 32px 32px; background-repeat: repeat;
+    border: 3px solid var(--ink); border-radius: 10px;
+    box-shadow: 0 4px 0 #0005;
+}
+.bnav { align-self: stretch; align-items: center; gap: 6px; }
+.bmid { flex: 1; align-items: center; }
+.tag {
+    font-family: "Lilita"; font-size: 11px; letter-spacing: 2px; color: var(--gold); white-space: nowrap;
+    text-shadow: 1px 1px 0 var(--ink);
+}
+.title {
+    font-family: "Lilita"; font-size: 30px; color: #fff; text-align: center; white-space: nowrap;
+    text-shadow: 3px 3px 0 var(--ink);
+}
+.arrow, .arrow-gap { width: 34px; height: 34px; }
+.arrow {
+    padding: 0; border-radius: 17px; background-color: var(--gold); border: 3px solid var(--ink);
+    box-shadow: 0 3px 0 var(--gold-dark);
+}
+.arrow:pressed { transform: translate(0, 2px); box-shadow: 0 1px 0 var(--gold-dark); }
+.arrow-t { font-family: "Lilita"; font-size: 18px; color: var(--ink); }
+
+.medal-row { align-items: center; gap: 10px; }
+.medals { flex-direction: row; gap: 8px; }
+.medal { width: 40px; height: 40px; opacity: .85; }
+.medal.got { opacity: 1; }
+.clear {
+    font-family: "Lilita"; font-size: 14px; color: #fff; padding: 2px 8px; border-radius: 6px;
+    background-color: var(--green); border: 2px solid var(--green-dark); transform: rotate(-6deg);
+}
+.gotline { font-size: 11px; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+
+.back-here {
+    flex-shrink: 0; align-self: center; padding: 4px 14px; border-radius: 14px;
+    background-color: var(--green); border: 2px solid var(--green-dark); box-shadow: 0 3px 0 var(--green-dark);
+}
+.back-t { font-family: "Lilita"; font-size: 13px; color: #fff; }
+
+/* ---- section heads and reveal rows ------------------------------------------------------------- */
+.sec { align-items: center; gap: 6px; margin-top: 4px; }
+.sec-i { width: 18px; height: 18px; }
+.sec-t {
+    font-family: "Lilita"; font-size: 16px; color: #fff; letter-spacing: 1px; text-shadow: 2px 2px 0 var(--blue);
+}
+.rows { gap: 6px; }
+.rv {
+    flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 9px; padding: 7px 9px;
+    border-radius: 10px; background-color: var(--cream); border: 3px solid var(--cream-edge);
+    box-shadow: 0 3px 0 #0004;
+}
+.rv:pressed { transform: scale(.98); }
+.rv-secret { border-color: var(--red-dark); background-color: #ffe7e3; }
+.rv.open { background-color: #fffdf4; }
+.rv-secret.open { background-color: #fff4f1; }
+.blk { width: 32px; height: 32px; flex-shrink: 0; }
+.rtext { flex: 1; gap: 3px; }
+.rhead { align-items: center; gap: 6px; }
+.rlabel { font-family: "Lilita"; font-size: 15px; color: var(--ink); white-space: nowrap; }
+.rv-secret .rlabel { color: var(--red-dark); }
+.mini { width: 16px; height: 16px; }
+.tap {
+    font-family: "Lilita"; font-size: 11px; color: #fff; padding: 1px 8px; border-radius: 8px;
+    background-color: var(--red); border: 2px solid var(--red-dark); white-space: nowrap;
+}
+.tap-hide { background-color: #9a8a74; border-color: #5c4d3a; }
+.rdetail { font-size: 13px; line-height: 1.3; color: var(--ink); }
+.rhint { font-size: 11px; color: #9a7a55; }
+.none {
+    font-size: 12px; color: #fff; padding: 6px 10px; border-radius: 8px; background-color: #0002;
+}
+.credit { font-size: 10px; color: #ffffffcc; margin-top: 6px; }
+
+/* ---- worlds ------------------------------------------------------------------------------------ */
+.wtabs-wrap { flex-shrink: 0; justify-content: center; }
+.wtabs { flex-direction: row; gap: 5px; }
+.wtab {
+    width: 36px; height: 36px; padding: 0; border-radius: 18px;
+    background-color: #fff; border: 3px solid var(--blue); box-shadow: 0 3px 0 #0004;
+}
+.wtab.on { background-color: var(--red); border-color: var(--ink); }
+.wtab-t { font-family: "Lilita"; font-size: 18px; color: var(--blue); }
+.wtab.on .wtab-t { color: #fff; }
+.wtitle {
+    flex-shrink: 0; align-self: center; font-family: "Lilita"; font-size: 22px; color: #fff;
+    text-shadow: 2px 2px 0 var(--blue);
+}
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 7px; }
+.chip {
+    flex-direction: column; align-items: center; gap: 4px; padding: 7px 4px;
+    border-radius: 10px; background-color: var(--cream); border: 3px solid var(--cream-edge);
+    box-shadow: 0 3px 0 #0004;
+}
+.chip.cleared { border-color: var(--green-dark); }
+.chip.here { background-color: var(--gold); border-color: var(--ink); }
+.cname { font-family: "Lilita"; font-size: 15px; color: var(--ink); text-align: center; }
+.cmedals { flex-direction: row; gap: 3px; }
+.cmedal { width: 20px; height: 20px; opacity: .55; }
+.cmedal.got { opacity: 1; }
+.chere { font-family: "Lilita"; font-size: 10px; color: var(--red-dark); }
+
+/* ---- coin collection --------------------------------------------------------------------------- */
+.prog-head {
+    flex-shrink: 0; align-items: center; gap: 3px; padding: 8px; border-radius: 10px;
+    background-image: url("assets/ui/brick.png"); background-size: 32px 32px; border: 3px solid var(--ink);
+}
+.ptitle { font-family: "Lilita"; font-size: 18px; color: #fff; text-shadow: 2px 2px 0 var(--ink); }
+.ptotal-row { align-items: center; gap: 8px; }
+.ptotal-i { width: 32px; height: 32px; }
+.ptotal { font-family: "Lilita"; font-size: 28px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.pspent { font-size: 11px; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+.plist { gap: 5px; }
+.prow {
+    align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
+    background-color: var(--cream); border: 3px solid var(--cream-edge);
+}
+.prow.full { border-color: var(--gold-dark); background-color: #fff1b8; }
+.pname { font-family: "Lilita"; font-size: 14px; width: 74px; white-space: nowrap; }
+.pbar { flex: 1; height: 12px; border-radius: 6px; background-color: #0002; overflow: hidden; }
+.pfill { height: 100%; border-radius: 6px; background-color: var(--gold); }
+.pnum { font-family: "Lilita"; font-size: 14px; width: 54px; text-align: right; white-space: nowrap; }
+
+/* ---- the tab bar: three green pipes -------------------------------------------------------------- */
+.tabs { flex-shrink: 0; gap: 6px; padding: 4px 0 6px 0; }
+.tab {
+    flex: 1; height: 38px; padding: 0; border-radius: 6px 6px 2px 2px;
+    background: linear-gradient(90deg, #1f8a35, #6fdc7f 35%, #2fa84a 70%, #1a6e2b);
+    border: 3px solid var(--green-dark); box-shadow: 0 3px 0 #0005;
+}
+.tab.on { background: linear-gradient(90deg, #b22020, #ff6a5c 35%, #e52521 70%, #8c0d10); border-color: var(--red-dark); }
+.tab:pressed { transform: translate(0, 2px); }
+.tab-t { font-family: "Lilita"; font-size: 15px; color: #fff; letter-spacing: 1px; text-shadow: 1px 2px 0 #0006; }
+
+@media (max-width: 420px) {
+    .title { font-size: 24px; }
+    .medal { width: 32px; height: 32px; }
+    .logo { font-size: 15px; }
+}
+
+/* Rows in a scrolling column keep their height (min-height is 0 here, so they would squash instead). */
+.scroll > *, .rows > *, .plist > *, .chips > *, .rtext > * { flex-shrink: 0; }
+.coins-total { align-items: center; gap: 4px; padding: 2px 9px 2px 4px; border-radius: 12px; background-color: #0003; }
+.ct-i { width: 20px; height: 20px; }
+.ct-t { font-family: "Lilita"; font-size: 14px; color: #fff; white-space: nowrap; }
