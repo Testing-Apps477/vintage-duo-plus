@@ -20,7 +20,8 @@ class RewinderTest {
         var backs = 0
         val resumes = ArrayList<Boolean>()
         override fun record() { records++ }
-        override fun pictureBack(): Int { backs++; return Rewinder.STEPPED }
+        var lastStep = 0
+        override fun pictureBack(frames: Int): Int { backs++; lastStep = frames; return Rewinder.STEPPED }
         override fun resume(apply: Boolean) { resumes += apply }
     }
 
@@ -104,7 +105,7 @@ class RewinderTest {
 
     @Test fun picturesRewindWithoutLoadingAndResumeOnce() {
         val backend = FakeBackend()
-        val rewinder = Rewinder.start(on, hardcore = false, backend = backend, pictures = true)!!
+        val rewinder = Rewinder.start(on, hardcore = false, backend = backend, pictures = true, pictureStep = 4)!!
         repeat(6) { rewinder.afterFrame() }
         assertEquals(6, backend.records)
         assertEquals(2, backend.pushes)
@@ -112,6 +113,7 @@ class RewinderTest {
         assertEquals(0, backend.resumes.size)
         repeat(4) { assertEquals(Rewinder.STEPPED, rewinder.stepBack()) }
         assertEquals(4, backend.backs)
+        assertEquals(4, backend.lastStep)
         assertEquals(0, backend.pops)
         rewinder.resume()
         rewinder.resume()

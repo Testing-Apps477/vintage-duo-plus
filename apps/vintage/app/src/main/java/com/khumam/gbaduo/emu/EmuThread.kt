@@ -273,7 +273,8 @@ class EmuThread(
         // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most, added to the history on a worker thread, and
         // every frame's picture kept besides, so the rewind goes back one frame at a time (see nds/rewind_jni.c).
         rewinder = if (dsScreens) {
-            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore, pictures = true)
+            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore,
+                pictures = true, pictureStep = rewind?.granularity ?: 1)
         } else Rewinder.start(rewind, hardcore)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2

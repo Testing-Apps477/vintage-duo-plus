@@ -62,8 +62,8 @@ interface RewindBackend {
     /** DS: keeps the picture and input of the frame just played. */
     fun record() {}
 
-    /** DS: shows the picture one frame back without running the game: [Rewinder.STEPPED], or [Rewinder.OLDEST] at the end. */
-    fun pictureBack(): Int = Rewinder.EMPTY
+    /** DS: shows the picture [frames] frames back without running the game: [Rewinder.STEPPED], or [Rewinder.OLDEST] at the end. */
+    fun pictureBack(frames: Int): Int = Rewinder.EMPTY
 
     /** DS: rewind let go; with [apply] the game goes on from the picture on screen. */
     fun resume(apply: Boolean) {}
@@ -85,7 +85,7 @@ object RewindNative : RewindBackend {
 
     // The DS library only (nds/rewind_jni.c): the other consoles' libraries don't have these.
     external override fun record()
-    external override fun pictureBack(): Int
+    external override fun pictureBack(frames: Int): Int
     external fun resumeAt(apply: Boolean): Boolean
     override fun resume(apply: Boolean) { resumeAt(apply) }
 }
@@ -98,14 +98,15 @@ object RewindNative : RewindBackend {
  * on screen that many displayed frames ([HOLD] in between), so far-apart points rewind at a steady pace.
  *
  * With [pictures] (the DS, whose states are too big for one every frame) every played frame's picture is kept:
- * [stepBack] shows them backwards one frame at a time without running the game, and [resume] then puts the game at
- * the frame on screen.
+ * [stepBack] shows them backwards [pictureStep] frames at a time (the granularity the player chose, so it rewinds as
+ * fast as the other consoles) without running the game, and [resume] then puts the game at the frame on screen.
  */
 class Rewinder(
     private val backend: RewindBackend,
     private val granularity: Int,
     private val holdFrames: Int = 1,
     val pictures: Boolean = false,
+    private val pictureStep: Int = 1,
 ) {
     private var rewound = false
 
@@ -135,7 +136,7 @@ class Rewinder(
     fun stepBack(): Int {
         if (pictures) {
             rewound = true
-            return backend.pictureBack()
+            return backend.pictureBack(pictureStep)
         }
         framesSincePoint = 0
         if (held < holdFrames - 1) {
@@ -174,10 +175,11 @@ class Rewinder(
             backend: RewindBackend = RewindNative,
             holdFrames: Int = 1,
             pictures: Boolean = false,
+            pictureStep: Int = 1,
         ): Rewinder? {
             if (settings == null || !settings.enabled || hardcore) return null
             if (!backend.start(settings.bufferBytes)) return null
-            return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1), pictures)
+            return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1), pictures, pictureStep.coerceAtLeast(1))
         }
     }
 }

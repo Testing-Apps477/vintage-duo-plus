@@ -205,17 +205,22 @@ Java_com_khumam_gbaduo_emu_RewindNative_push(JNIEnv* env, jobject thiz) {
     return take_point(g_frameNo, NULL) ? JNI_TRUE : JNI_FALSE;
 }
 
-/* While rewind is held, each displayed frame: the picture one frame back. 2 stepped, 1 at the oldest (holds). */
+/*
+ * While rewind is held, each displayed frame: the picture [frames] frames back (the granularity the player chose), or as
+ * far as there is. 2 stepped, 1 at the oldest (holds).
+ */
 JNIEXPORT jint JNICALL
-Java_com_khumam_gbaduo_emu_RewindNative_pictureBack(JNIEnv* env, jobject thiz) {
+Java_com_khumam_gbaduo_emu_RewindNative_pictureBack(JNIEnv* env, jobject thiz, jint frames) {
     if (!g_buffer || !g_picCap) return PLUS_REWIND_EMPTY;
     if (g_shown < 0) g_shown = g_frameNo;
     pthread_mutex_lock(&g_lock);
     int64_t oldest = g_pointCount ? g_pointFrames[g_pointFirst] : -1;
     pthread_mutex_unlock(&g_lock);
     if (oldest < 0) { g_shown = -1; return PLUS_REWIND_EMPTY; }
-    int64_t target = g_shown - 1;
-    if (target < oldest || !pic_has(target)) return PLUS_REWIND_OLDEST;
+    int64_t target = g_shown - (frames < 1 ? 1 : frames);
+    if (target < oldest) target = oldest;
+    while (target < g_shown && !pic_has(target)) target++;
+    if (target >= g_shown) return PLUS_REWIND_OLDEST;
     dsduo_picture_show(g_pics + (target % g_picCap) * PIC_WORDS);
     g_shown = target;
     return PLUS_REWIND_STEPPED;
