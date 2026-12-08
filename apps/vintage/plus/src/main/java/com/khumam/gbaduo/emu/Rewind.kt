@@ -1,0 +1,128 @@
+package com.khumam.gbaduo.emu
+
+import android.content.Context
+
+/**
+ * RetroArch-style rewind settings, app-wide in Settings > Saves: off by default. A game
+ * reads them as it starts. Hardcore mode always keeps rewind off.
+ *
+ * @param bufferMb memory the history may use; more reaches further back.
+ * @param granularity a point is recorded every this many frames; more reaches further back
+ *   with the same memory, and each step back jumps further.
+ */
+data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granularity: Int) {
+
+    val bufferBytes: Long get() = bufferMb.toLong() * 1024 * 1024
+
+    companion object {
+        val BUFFER_SIZES = listOf(16, 32, 64, 128, 256)
+        val GRANULARITIES = listOf(1, 2, 3, 4, 6, 10)
+        val DEFAULT = RewindSettings(enabled = false, bufferMb = 64, granularity = 1)
+
+        private const val PREFS = "player"
+        private const val KEY_ON = "rewind"
+        private const val KEY_BUFFER = "rewind_buffer_mb"
+        private const val KEY_GRANULARITY = "rewind_granularity"
+
+        private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        /** Values outside the offered choices (a hand-edited file) fall back to the defaults. */
+        fun load(context: Context): RewindSettings {
+            val p = prefs(context)
+            return RewindSettings(
+                enabled = p.getBoolean(KEY_ON, DEFAULT.enabled),
+                bufferMb = p.getInt(KEY_BUFFER, DEFAULT.bufferMb).takeIf { it in BUFFER_SIZES } ?: DEFAULT.bufferMb,
+                granularity = p.getInt(KEY_GRANULARITY, DEFAULT.granularity).takeIf { it in GRANULARITIES } ?: DEFAULT.granularity,
+            )
+        }
+
+        fun save(context: Context, settings: RewindSettings) {
+            prefs(context).edit()
+                .putBoolean(KEY_ON, settings.enabled)
+                .putInt(KEY_BUFFER, settings.bufferMb)
+                .putInt(KEY_GRANULARITY, settings.granularity)
+                .apply()
+        }
+    }
+}
+
+/** The native rewind history (plus/src/main/cpp/rewind_jni.c). Emu thread only, between frames, while a core is loaded. */
+interface RewindBackend {
+    /** Starts an empty history of at most [bytes]; false when the core or the memory isn't there. */
+    fun start(bytes: Long): Boolean
+
+    /** Records the core's state now. */
+    fun push(): Boolean
+
+    /** Loads the newest recorded point into the core and steps the history back: one of the [Rewinder] results. */
+    fun pop(): Int
+
+    fun stop()
+}
+
+object RewindNative : RewindBackend {
+    init {
+        NativeLibs.load()
+    }
+
+    external override fun start(bytes: Long): Boolean
+    external override fun stop()
+    external fun clear()
+    external override fun push(): Boolean
+    external override fun pop(): Int
+
+    /** Memory the history holds now. */
+    external fun bytes(): Long
+}
+
+/**
+ * Drives one game's rewind on the emu thread. While playing, [afterFrame] records a point
+ * every [granularity] frames. While the rewind button is held, [stepBack] loads the
+ * previous point each displayed frame (the caller then runs one frame to draw it, which
+ * is not recorded). Reaching the oldest point keeps showing it.
+ */
+class Rewinder(private val backend: RewindBackend, private val granularity: Int) {
+
+    private var framesSincePoint = 0
+
+    /** The newest point was recorded after the frame on screen now: it is the present, not the past. */
+    private var newestIsNow = false
+
+    /** After every frame the player played (not rewound ones). */
+    fun afterFrame() {
+        newestIsNow = false
+        if (++framesSincePoint < granularity) return
+        framesSincePoint = 0
+        newestIsNow = backend.push()
+    }
+
+    /**
+     * One step back: [EMPTY], [OLDEST] or [STEPPED]. The first step of a rewind passes over a point that is the
+     * present: loading it and running the frame that draws it showed a frame ahead of the one on screen, so every
+     * rewind used to start by jumping forward.
+     */
+    fun stepBack(): Int {
+        framesSincePoint = 0
+        if (newestIsNow) {
+            newestIsNow = false
+            val present = backend.pop()
+            if (present != STEPPED) return present
+        }
+        return backend.pop()
+    }
+
+    fun stop() = backend.stop()
+
+    companion object {
+        const val EMPTY = 0
+        const val OLDEST = 1
+        const val STEPPED = 2
+
+        /** Null when rewind is off, the game runs in hardcore mode, or the history could not be made. */
+        fun start(settings: RewindSettings?, hardcore: Boolean, backend: RewindBackend = RewindNative): Rewinder? {
+            if (settings == null || !settings.enabled || hardcore) return null
+            if (!backend.start(settings.bufferBytes)) return null
+            return Rewinder(backend, settings.granularity.coerceAtLeast(1))
+        }
+    }
+}

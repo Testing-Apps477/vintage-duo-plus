@@ -40,27 +40,20 @@ Zelda overworld) is read from your own cartridge while it runs.
 
 ## The apps
 
-Each edition is its own Android app, built from its folder in `apps/`:
+**Vintage Duo Plus** ([`apps/vintage/`](apps/vintage/)) is one app for GBA, GB, GBC, SNES and NES games. It picks the
+emulator core from the game's file type: mGBA for GBA, GB and GBC, Snes9x for SNES and FCEUmm for NES. Download it
+from this repository's [Releases](../../releases); its **Settings > About > Check for updates** looks for new builds
+here. DS and PS1 are still separate apps for now, in [`apps/nds/`](apps/nds/) and [`apps/ps1/`](apps/ps1/).
 
-| Edition | Source | Emulator core | Release tags |
-|---|---|---|---|
-| GBA Duo Plus SS Full | [`apps/gba/`](apps/gba/) | mGBA | `gba-ss-full-<build>` |
-| SNES Duo Plus SS Full | [`apps/snes/`](apps/snes/) | Snes9x | `snes-ss-full-<build>` |
-| NES Duo Plus SS Full | [`apps/nes/`](apps/nes/) | FCEUmm | `nes-ss-full-<build>` |
-| DS Duo Plus SS (Full) | [`apps/nds/`](apps/nds/) | melonDS | `nds-ss-full-<build>` |
-| PS1 Duo Plus SS Full | [`apps/ps1/`](apps/ps1/) | PCSX ReARMed | `ps1-ss-full-<build>` |
-
-Download an APK from this repository's [Releases](../../releases). A push to `main` that changes an app
-builds and publishes that app's next release (`.github/workflows/<app>-release.yml`), and each app's
-**Settings > About > Check for updates** looks for its own release tags here. The emulator cores are git
-submodules: clone with `git clone --recursive`, or run `git submodule update --init apps/<app>/engine/<core>`
-before building one app. Each app's own README covers building it.
+A push to `main` that changes an app builds and publishes its next release (`.github/workflows/*-release.yml`).
+The emulator cores are git submodules: clone with `git clone --recursive`, or run `git submodule update --init`
+before building.
 
 ## Repository layout
 
 ```
 apps/
-  gba/ snes/ nes/ nds/ ps1/   the source of each edition's Android app (GPL v3)
+  vintage/   the GBA, SNES and NES app; nds/ ps1/ the DS and PS1 apps (GPL v3)
 plus/
   gba/   companions.json, the pack zips and their source folders
   snes/  ...

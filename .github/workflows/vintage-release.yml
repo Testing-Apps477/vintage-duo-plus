@@ -1,0 +1,31 @@
+name: Vintage Duo Plus release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/vintage/**'
+      - '.github/workflows/vintage-release.yml'
+      - '.github/workflows/app-release.yml'
+  pull_request:
+    paths:
+      - 'apps/vintage/**'
+      - '.github/workflows/vintage-release.yml'
+      - '.github/workflows/app-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: vintage-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    uses: ./.github/workflows/app-release.yml
+    with:
+      app: vintage
+      engine: engine/mgba engine/snes9x engine/fceumm
+      label: 'Vintage Duo Plus'
+      apk-name: Vintage-Duo-Plus.apk
+      notes: "Vintage Duo Plus: GBA, GB, GBC, SNES and NES in one app, full-screen Single Screen build."
+    secrets:
+      keystore: ${{ secrets.VDP_KEYSTORE_B64 }}
+      keystore-password: ${{ secrets.VDP_KEYSTORE_PASSWORD }}

@@ -12,13 +12,13 @@ on:
         type: string
         required: true
       engine:
-        description: The app's emulator core submodule, relative to apps/<app>
+        description: The app's emulator core submodules, relative to apps/<app>, separated by spaces
         type: string
         required: true
       app-id:
-        description: The Single Screen application id the Full build renames
+        description: The Single Screen application id the Full build renames (empty to keep the app's own)
         type: string
-        required: true
+        default: ''
       label-from:
         description: Launcher label to replace in single_screen.xml (empty to leave it)
         type: string
@@ -52,9 +52,14 @@ jobs:
         working-directory: apps/${{ inputs.app }}
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch this app's emulator core only
+      - name: Fetch this app's emulator cores only
         working-directory: .
-        run: git submodule update --init --recursive --depth 1 "apps/${{ inputs.app }}/${{ inputs.engine }}" || git submodule update --init --recursive "apps/${{ inputs.app }}/${{ inputs.engine }}"
+        env:
+          ENGINES: ${{ inputs.engine }}
+        run: |
+          for e in $ENGINES; do
+            git submodule update --init --recursive --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init --recursive "apps/${{ inputs.app }}/$e"
+          done
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -74,8 +79,10 @@ jobs:
           LABEL_FROM: ${{ inputs.label-from }}
           LABEL: ${{ inputs.label }}
         run: |
-          sed -i "s/\"$APP_ID\"/\"$APP_ID.fullscreen\"/" app/build.gradle.kts
-          grep -q "$APP_ID.fullscreen" app/build.gradle.kts
+          if [ -n "$APP_ID" ]; then
+            sed -i "s/\"$APP_ID\"/\"$APP_ID.fullscreen\"/" app/build.gradle.kts
+            grep -q "$APP_ID.fullscreen" app/build.gradle.kts
+          fi
           if [ -n "$LABEL_FROM" ]; then
             sed -i "s/>$LABEL_FROM</>$LABEL</" plus/src/main/res/values/single_screen.xml
           fi
