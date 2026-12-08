@@ -1,0 +1,14 @@
+{
+  "id": "donkey-kong-country-2-companion",
+  "name": "Donkey Kong Country 2",
+  "version": "1.0.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 2,
+  "match": {
+    "crc32": ["006364DB", "4E2D90F4", "46272B03", "24AAE139"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua"
+}

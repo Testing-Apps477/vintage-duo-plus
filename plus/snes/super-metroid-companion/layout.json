@@ -1,0 +1,1424 @@
+{
+ "type": "box",
+ "class": "screen-root",
+ "children": [
+  {
+   "type": "column",
+   "class": "waiting",
+   "children": [
+    {
+     "type": "text",
+     "class": "waiting-title",
+     "text": "SUPER METROID"
+    },
+    {
+     "type": "text",
+     "class": "waiting-text",
+     "text": "{waiting}"
+    }
+   ],
+   "visibleIf": "$waiting"
+  },
+  {
+   "type": "pages",
+   "initial": "map",
+   "visibleIf": "$ready",
+   "pages": [
+    {
+     "name": "map",
+     "child": {
+      "type": "column",
+      "class": "page page-map",
+      "children": [
+       {
+        "type": "row",
+        "class": "topbar",
+        "children": [
+         {
+          "type": "text",
+          "class": "plate area",
+          "text": "{area}",
+          "bindStyle": {
+           "background-color": "{areaColor}"
+          }
+         },
+         {
+          "type": "text",
+          "class": "room",
+          "text": "{room}"
+         },
+         {
+          "type": "text",
+          "class": "time",
+          "text": "{time}"
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "hud",
+        "children": [
+         {
+          "type": "column",
+          "class": "energy",
+          "children": [
+           {
+            "type": "row",
+            "class": "energy-head",
+            "children": [
+             {
+              "type": "text",
+              "class": "label",
+              "text": "ENERGY"
+             },
+             {
+              "type": "text",
+              "class": "energy-num",
+              "text": "{energyText}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "tanks",
+            "items": "$tanks",
+            "template": {
+             "type": "box",
+             "class": "tank",
+             "classIf": {
+              "full": "$full"
+             },
+             "children": []
+            }
+           }
+          ],
+          "classIf": {
+           "low": "$energyLow"
+          }
+         },
+         {
+          "type": "box",
+          "class": "grow",
+          "children": []
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-m",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{missiles}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-s",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{supers}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-p",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{pbs}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "class": "content content-map",
+        "children": [
+         {
+          "type": "row",
+          "class": "banner",
+          "children": [
+           {
+            "type": "text",
+            "class": "banner-text",
+            "text": "{map.items}"
+           },
+           {
+            "type": "text",
+            "class": "banner-text dim",
+            "text": "{map.exploredText}"
+           },
+           {
+            "type": "box",
+            "class": "grow",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "banner-text dim",
+            "text": "{map.coords}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "map-wrap",
+          "children": [
+           {
+            "type": "box",
+            "class": "map-frame",
+            "children": [
+             {
+              "type": "box",
+              "class": "map-pan",
+              "children": [
+               {
+                "type": "image",
+                "class": "map-img",
+                "src": "$map.image"
+               },
+               {
+                "type": "box",
+                "class": "samus",
+                "children": [
+                 {
+                  "type": "box",
+                  "class": "samus-ring",
+                  "children": []
+                 },
+                 {
+                  "type": "box",
+                  "class": "samus-dot",
+                  "children": []
+                 }
+                ],
+                "bindStyle": {
+                 "left": "{map.x}px",
+                 "top": "{map.y}px"
+                },
+                "visibleIf": "$map.onMap"
+               }
+              ],
+              "visibleIf": "$map.has"
+             },
+             {
+              "type": "box",
+              "class": "map-empty",
+              "children": [
+               {
+                "type": "text",
+                "class": "map-empty-text",
+                "text": "{map.status}"
+               }
+              ],
+              "visibleIf": "$map.none"
+             }
+            ],
+            "zoom": {
+             "min": 1,
+             "max": 3,
+             "state": "mapZoom"
+            }
+           },
+           {
+            "type": "row",
+            "class": "zoom-ctl",
+            "children": [
+             {
+              "type": "button",
+              "class": "zoom-key",
+              "onClick": {
+               "zoom": "out",
+               "state": "mapZoom"
+              },
+              "children": [
+               {
+                "type": "text",
+                "class": "zoom-key-t",
+                "text": "-"
+               }
+              ]
+             },
+             {
+              "type": "button",
+              "class": "zoom-key",
+              "onClick": {
+               "zoom": "in",
+               "state": "mapZoom"
+              },
+              "children": [
+               {
+                "type": "text",
+                "class": "zoom-key-t",
+                "text": "+"
+               }
+              ]
+             }
+            ],
+            "visibleIf": "$map.has"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "legend",
+          "children": [
+           {
+            "type": "box",
+            "class": "lg lg-explored",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "lg-text",
+            "text": "EXPLORED"
+           },
+           {
+            "type": "box",
+            "class": "lg lg-known",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "lg-text",
+            "text": "MAPPED"
+           },
+           {
+            "type": "box",
+            "class": "lg lg-item",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "lg-text",
+            "text": "ITEM"
+           },
+           {
+            "type": "box",
+            "class": "lg lg-station",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "lg-text",
+            "text": "STATION"
+           },
+           {
+            "type": "box",
+            "class": "lg lg-samus",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "lg-text",
+            "text": "SAMUS"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "navbar",
+        "children": [
+         {
+          "type": "button",
+          "class": "tab tab-l",
+          "onClick": [
+           {
+            "navigate": "{prev}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "key",
+            "text": "L"
+           },
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{prevTitle}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "plate nav-mid",
+          "children": [
+           {
+            "type": "text",
+            "class": "nav-title",
+            "text": "MAP"
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "tab tab-r",
+          "onClick": [
+           {
+            "navigate": "{next}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{nextTitle}"
+           },
+           {
+            "type": "text",
+            "class": "key",
+            "text": "R"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "status",
+     "child": {
+      "type": "column",
+      "class": "page page-status",
+      "children": [
+       {
+        "type": "row",
+        "class": "topbar",
+        "children": [
+         {
+          "type": "text",
+          "class": "plate area",
+          "text": "{area}",
+          "bindStyle": {
+           "background-color": "{areaColor}"
+          }
+         },
+         {
+          "type": "text",
+          "class": "room",
+          "text": "{room}"
+         },
+         {
+          "type": "text",
+          "class": "time",
+          "text": "{time}"
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "hud",
+        "children": [
+         {
+          "type": "column",
+          "class": "energy",
+          "children": [
+           {
+            "type": "row",
+            "class": "energy-head",
+            "children": [
+             {
+              "type": "text",
+              "class": "label",
+              "text": "ENERGY"
+             },
+             {
+              "type": "text",
+              "class": "energy-num",
+              "text": "{energyText}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "tanks",
+            "items": "$tanks",
+            "template": {
+             "type": "box",
+             "class": "tank",
+             "classIf": {
+              "full": "$full"
+             },
+             "children": []
+            }
+           }
+          ],
+          "classIf": {
+           "low": "$energyLow"
+          }
+         },
+         {
+          "type": "box",
+          "class": "grow",
+          "children": []
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-m",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{missiles}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-s",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{supers}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-p",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{pbs}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "class": "content content-status",
+        "children": [
+         {
+          "type": "row",
+          "class": "status-cols",
+          "children": [
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "BEAM"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "toggles",
+              "items": "$beams",
+              "template": {
+               "type": "row",
+               "class": "toggle",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "node",
+                 "children": []
+                },
+                {
+                 "type": "text",
+                 "class": "toggle-name",
+                 "text": "{short}"
+                }
+               ],
+               "classIf": {
+                "on": "$on",
+                "off": "$off",
+                "missing": "$missing"
+               }
+              }
+             },
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "SUIT"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "toggles",
+              "items": "$suits",
+              "template": {
+               "type": "row",
+               "class": "toggle",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "node",
+                 "children": []
+                },
+                {
+                 "type": "text",
+                 "class": "toggle-name",
+                 "text": "{short}"
+                }
+               ],
+               "classIf": {
+                "on": "$on",
+                "off": "$off",
+                "missing": "$missing"
+               }
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "ITEMS"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "toggles",
+              "items": "$items",
+              "template": {
+               "type": "row",
+               "class": "toggle",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "node",
+                 "children": []
+                },
+                {
+                 "type": "text",
+                 "class": "toggle-name",
+                 "text": "{short}"
+                }
+               ],
+               "classIf": {
+                "on": "$on",
+                "off": "$off",
+                "missing": "$missing"
+               }
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col col-narrow",
+            "children": [
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "MAX"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "cap",
+              "children": [
+               {
+                "type": "text",
+                "class": "cap-name",
+                "text": "MISSILES"
+               },
+               {
+                "type": "text",
+                "class": "cap-num",
+                "text": "{maxMissiles}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "cap",
+              "children": [
+               {
+                "type": "text",
+                "class": "cap-name",
+                "text": "SUPERS"
+               },
+               {
+                "type": "text",
+                "class": "cap-num",
+                "text": "{maxSupers}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "cap",
+              "children": [
+               {
+                "type": "text",
+                "class": "cap-name",
+                "text": "P.BOMBS"
+               },
+               {
+                "type": "text",
+                "class": "cap-num",
+                "text": "{maxPbs}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "cap",
+              "children": [
+               {
+                "type": "text",
+                "class": "cap-name",
+                "text": "RESERVE"
+               },
+               {
+                "type": "text",
+                "class": "cap-num",
+                "text": "{reserve}/{maxReserve}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "COLLECTED"
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "class": "big-percent",
+              "text": "{percent}"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "navbar",
+        "children": [
+         {
+          "type": "button",
+          "class": "tab tab-l",
+          "onClick": [
+           {
+            "navigate": "{prev}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "key",
+            "text": "L"
+           },
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{prevTitle}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "plate nav-mid",
+          "children": [
+           {
+            "type": "text",
+            "class": "nav-title",
+            "text": "STATUS"
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "tab tab-r",
+          "onClick": [
+           {
+            "navigate": "{next}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{nextTitle}"
+           },
+           {
+            "type": "text",
+            "class": "key",
+            "text": "R"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "sectors",
+     "child": {
+      "type": "column",
+      "class": "page page-sectors",
+      "children": [
+       {
+        "type": "row",
+        "class": "topbar",
+        "children": [
+         {
+          "type": "text",
+          "class": "plate area",
+          "text": "{area}",
+          "bindStyle": {
+           "background-color": "{areaColor}"
+          }
+         },
+         {
+          "type": "text",
+          "class": "room",
+          "text": "{room}"
+         },
+         {
+          "type": "text",
+          "class": "time",
+          "text": "{time}"
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "hud",
+        "children": [
+         {
+          "type": "column",
+          "class": "energy",
+          "children": [
+           {
+            "type": "row",
+            "class": "energy-head",
+            "children": [
+             {
+              "type": "text",
+              "class": "label",
+              "text": "ENERGY"
+             },
+             {
+              "type": "text",
+              "class": "energy-num",
+              "text": "{energyText}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "tanks",
+            "items": "$tanks",
+            "template": {
+             "type": "box",
+             "class": "tank",
+             "classIf": {
+              "full": "$full"
+             },
+             "children": []
+            }
+           }
+          ],
+          "classIf": {
+           "low": "$energyLow"
+          }
+         },
+         {
+          "type": "box",
+          "class": "grow",
+          "children": []
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-m",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{missiles}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-s",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{supers}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-p",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{pbs}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "class": "content content-sectors",
+        "children": [
+         {
+          "type": "list",
+          "class": "sectors",
+          "items": "$sectors",
+          "template": {
+           "type": "row",
+           "class": "sector",
+           "children": [
+            {
+             "type": "text",
+             "class": "sector-name",
+             "text": "{name}",
+             "bindStyle": {
+              "background-color": "{color}"
+             }
+            },
+            {
+             "type": "column",
+             "class": "sector-body",
+             "children": [
+              {
+               "type": "row",
+               "class": "sector-line",
+               "children": [
+                {
+                 "type": "bar",
+                 "class": "sector-bar",
+                 "value": "$got",
+                 "maxKey": "$total",
+                 "label": ""
+                },
+                {
+                 "type": "text",
+                 "class": "sector-num",
+                 "text": "{text}"
+                }
+               ],
+               "visibleIf": "$hasItems"
+              },
+              {
+               "type": "list",
+               "class": "sector-bosses",
+               "items": "$bosses",
+               "template": {
+                "type": "text",
+                "class": "sector-boss",
+                "text": "{name}",
+                "classIf": {
+                 "dead": "$dead",
+                 "major": "$major"
+                }
+               }
+              }
+             ]
+            }
+           ],
+           "classIf": {
+            "here": "$here",
+            "complete": "$complete"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "navbar",
+        "children": [
+         {
+          "type": "button",
+          "class": "tab tab-l",
+          "onClick": [
+           {
+            "navigate": "{prev}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "key",
+            "text": "L"
+           },
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{prevTitle}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "plate nav-mid",
+          "children": [
+           {
+            "type": "text",
+            "class": "nav-title",
+            "text": "SECTORS"
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "tab tab-r",
+          "onClick": [
+           {
+            "navigate": "{next}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{nextTitle}"
+           },
+           {
+            "type": "text",
+            "class": "key",
+            "text": "R"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "log",
+     "child": {
+      "type": "column",
+      "class": "page page-log",
+      "children": [
+       {
+        "type": "row",
+        "class": "topbar",
+        "children": [
+         {
+          "type": "text",
+          "class": "plate area",
+          "text": "{area}",
+          "bindStyle": {
+           "background-color": "{areaColor}"
+          }
+         },
+         {
+          "type": "text",
+          "class": "room",
+          "text": "{room}"
+         },
+         {
+          "type": "text",
+          "class": "time",
+          "text": "{time}"
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "hud",
+        "children": [
+         {
+          "type": "column",
+          "class": "energy",
+          "children": [
+           {
+            "type": "row",
+            "class": "energy-head",
+            "children": [
+             {
+              "type": "text",
+              "class": "label",
+              "text": "ENERGY"
+             },
+             {
+              "type": "text",
+              "class": "energy-num",
+              "text": "{energyText}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "tanks",
+            "items": "$tanks",
+            "template": {
+             "type": "box",
+             "class": "tank",
+             "classIf": {
+              "full": "$full"
+             },
+             "children": []
+            }
+           }
+          ],
+          "classIf": {
+           "low": "$energyLow"
+          }
+         },
+         {
+          "type": "box",
+          "class": "grow",
+          "children": []
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-m",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{missiles}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-s",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{supers}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "ammo ammo-p",
+          "children": [
+           {
+            "type": "box",
+            "class": "ammo-icon",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "ammo-num",
+            "text": "{pbs}"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "column",
+        "class": "content content-log",
+        "children": [
+         {
+          "type": "row",
+          "class": "log-cols",
+          "children": [
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "MISSION"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "log-row",
+              "children": [
+               {
+                "type": "text",
+                "class": "log-name",
+                "text": "GAME TIME"
+               },
+               {
+                "type": "text",
+                "class": "log-value",
+                "text": "{time}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "log-row",
+              "children": [
+               {
+                "type": "text",
+                "class": "log-name",
+                "text": "ITEMS COLLECTED"
+               },
+               {
+                "type": "text",
+                "class": "log-value",
+                "text": "{percent}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "log-row",
+              "children": [
+               {
+                "type": "text",
+                "class": "log-name",
+                "text": "MAIN BOSSES"
+               },
+               {
+                "type": "text",
+                "class": "log-value",
+                "text": "{majors}"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "FOUND"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "log-list",
+              "items": "$counts",
+              "template": {
+               "type": "row",
+               "class": "log-row",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "log-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "log-value",
+                 "text": "{text}"
+                }
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "row",
+              "class": "banner",
+              "children": [
+               {
+                "type": "text",
+                "class": "banner-text",
+                "text": "BOSSES"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "log-list",
+              "items": "$bosses",
+              "template": {
+               "type": "row",
+               "class": "log-row boss",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "log-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "log-value",
+                 "text": "{state}"
+                }
+               ],
+               "classIf": {
+                "dead": "$dead",
+                "major": "$major"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "row",
+        "class": "navbar",
+        "children": [
+         {
+          "type": "button",
+          "class": "tab tab-l",
+          "onClick": [
+           {
+            "navigate": "{prev}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "key",
+            "text": "L"
+           },
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{prevTitle}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "plate nav-mid",
+          "children": [
+           {
+            "type": "text",
+            "class": "nav-title",
+            "text": "LOG"
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "tab tab-r",
+          "onClick": [
+           {
+            "navigate": "{next}"
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "tab-name",
+            "text": "{nextTitle}"
+           },
+           {
+            "type": "text",
+            "class": "key",
+            "text": "R"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

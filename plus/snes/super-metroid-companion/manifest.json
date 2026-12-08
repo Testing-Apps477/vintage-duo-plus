@@ -1,0 +1,14 @@
+{
+  "id": "super-metroid-companion",
+  "name": "Super Metroid",
+  "version": "1.1.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 2,
+  "match": {
+    "crc32": ["D63ED5F8", "45913E52"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua"
+}
