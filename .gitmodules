@@ -1,11 +1,11 @@
-[submodule "apps/gba/engine/mgba"]
-	path = apps/gba/engine/mgba
+[submodule "apps/vintage/engine/mgba"]
+	path = apps/vintage/engine/mgba
 	url = https://github.com/mgba-emu/mgba.git
-[submodule "apps/snes/engine/snes9x"]
-	path = apps/snes/engine/snes9x
+[submodule "apps/vintage/engine/snes9x"]
+	path = apps/vintage/engine/snes9x
 	url = https://github.com/libretro/snes9x.git
-[submodule "apps/nes/engine/fceumm"]
-	path = apps/nes/engine/fceumm
+[submodule "apps/vintage/engine/fceumm"]
+	path = apps/vintage/engine/fceumm
 	url = https://github.com/libretro/libretro-fceumm.git
 [submodule "apps/nds/engine/melonDS"]
 	path = apps/nds/engine/melonDS
