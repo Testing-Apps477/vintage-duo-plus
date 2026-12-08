@@ -70,7 +70,12 @@ image { image-rendering: pixelated; }
 .mk.k-hint, .mk.k-warp { background-color: #505070; }
 .mk.hid { border-style: dashed; border-color: var(--red); opacity: 0.9; }
 .mk.done { opacity: 0.45; }
-.mk.sel { border: 2.168px solid var(--gold); }
+.mk.sel { background-color: var(--gold); border: 2.168px solid #ffffff; }
+.mk.sel .mk-t { color: #000000; }
+/* SHOW ON MAP: a blinking frame around the whole screen */
+.target { position: absolute; width: 34.471px; height: 24.498px; border: 3.252px solid var(--gold); border-radius: 2.168px; background-color: #fcbc3c40; }
+.target.blink { border-color: var(--red); background-color: #e83c3040; }
+.target-in { position: absolute; left: 2.168px; top: 2.168px; width: 23.631px; height: 13.658px; border: 1.084px solid #ffffff; border-radius: 2.168px; }
 .mk:pressed { opacity: 0.6; }
 .link { position: absolute; width: 8.672px; height: 8.672px; background-color: var(--green); border: 1.084px solid #ffffff; border-radius: 4.336px; }
 .maploading { position: absolute; left: 0; top: 73.712px; width: 520.32px; text-align: center; font-size: 23.848px; color: var(--gold); }
@@ -104,9 +109,9 @@ image { image-rendering: pixelated; }
 .pick.sel { background-color: #2a1408; border-color: var(--gold); }
 .pick.sel .pick-t { color: var(--ink); }
 .d-title { position: absolute; left: 281.84px; top: 36.856px; font-size: 26.016px; color: var(--gold); white-space: nowrap; }
-.dframe { position: absolute; left: 10.84px; top: 101.896px; width: 515.984px; height: 212.464px; background-color: #000000; border: 2.168px solid var(--edge); }
-.dmap { position: absolute; left: 0; top: 0; width: 511.648px; height: 208.128px; overflow: hidden; }
-.drooms, .ddoors { position: absolute; left: 0; top: 0; width: 511.648px; height: 208.128px; }
+.dframe { position: absolute; left: 10.84px; top: 101.896px; width: 515.984px; height: 190.784px; background-color: #000000; border: 2.168px solid var(--edge); }
+.dmap { position: absolute; left: 0; top: 0; width: 511.648px; height: 186.448px; overflow: hidden; }
+.drooms, .ddoors { position: absolute; left: 0; top: 0; width: 511.648px; height: 186.448px; }
 .droom { position: absolute; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: #1a1a30; border: 1.084px solid #3a3a60; border-radius: 0; }
 .droom.seen { background-color: #26365a; border-color: #5a6aa0; }
 .droom.key { background-color: #4a2a10; }
@@ -120,21 +125,21 @@ image { image-rendering: pixelated; }
 .door.bomb { background-color: var(--red); }
 .door.shutter { background-color: var(--blue); }
 .door.false { background-color: var(--violet); }
-.dhide { position: absolute; left: 0; top: 0; width: 511.648px; height: 208.128px; align-items: center; justify-content: center; gap: 13.008px; }
+.dhide { position: absolute; left: 0; top: 0; width: 511.648px; height: 186.448px; align-items: center; justify-content: center; gap: 13.008px; }
 .dhide-t { font-size: 23.848px; color: var(--dim); }
 .showbtn, .hidebtn { padding: 4.336px 21.68px; margin: 0; background-color: #2a1408; border: 2.168px solid var(--gold); border-radius: 4.336px; }
 .showbtn-t, .hidebtn-t { font-family: "Silk"; font-size: 15.176px; color: var(--gold); }
 .showbtn:pressed, .hidebtn:pressed { background-color: #4a2410; }
 .hidebtn { position: absolute; left: 450.944px; top: 34.688px; width: 78.048px; height: 28.184px; padding: 0; align-items: center; justify-content: center; }
-.d-count { position: absolute; left: 13.008px; top: 316.528px; font-family: "Silk"; font-size: 10.84px; color: var(--dim); }
-.dcard { position: absolute; left: 6.504px; top: 331.704px; width: 524.656px; height: 84.552px; padding: 4.336px 8.672px; background-color: var(--panel); border: 2.168px solid var(--edge); border-radius: 4.336px; gap: 2.168px; }
-.dkey { position: absolute; left: 8.672px; top: 338.208px; width: 520.32px; flex-direction: row; flex-wrap: wrap; gap: 10.84px; align-items: center; }
+.d-count { position: absolute; left: 13.008px; top: 294.848px; font-family: "Silk"; font-size: 10.84px; color: var(--dim); }
+.dcard { position: absolute; left: 6.504px; top: 342.544px; width: 524.656px; height: 73.712px; padding: 4.336px 8.672px; background-color: var(--panel); border: 2.168px solid var(--edge); border-radius: 4.336px; gap: 2.168px; }
+.dkey { position: absolute; left: 8.672px; top: 310.024px; width: 520.32px; flex-direction: row; gap: 10.84px; align-items: center; }
 .dk { flex-direction: row; gap: 4.336px; align-items: center; }
 .dkm { width: 17.344px; height: 6.504px; background-color: #c8c8d8; }
 .dkm.locked { background-color: var(--gold); } .dkm.bomb { background-color: var(--red); }
 .dkm.shutter { background-color: var(--blue); } .dkm.false { background-color: var(--violet); }
 .dk-t { font-family: "Silk"; font-size: 10.84px; color: var(--dim); }
-.dk-tags { width: 520.32px; margin-top: 6.504px; }
+.dk-tags { position: absolute; left: 8.672px; top: 325.2px; width: 520.32px; white-space: nowrap; }
 
 /* SCREEN */
 .s-title { position: absolute; left: 8.672px; top: 34.688px; font-size: 23.848px; color: var(--gold); white-space: nowrap; }
@@ -147,6 +152,12 @@ image { image-rendering: pixelated; }
 .sinfo { position: absolute; left: 294.848px; top: 60.704px; width: 234.144px; height: 195.12px; overflow: auto; gap: 4.336px; }
 .sinfo .sec-h { position: relative; }
 .comp-h { left: 8.672px; top: 262.328px; }
+.ctabs { position: absolute; left: 346.88px; top: 255.824px; width: 182.112px; height: 21.68px; flex-direction: row; gap: 4.336px; }
+.ctab { flex: 1; height: 21.68px; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 2.168px solid var(--edge); border-radius: 4.336px; }
+.ctab-t { font-family: "Silk"; font-size: 10.84px; color: var(--dim); }
+.ctab.on { background-color: #2a1408; border-color: var(--gold); }
+.ctab.on .ctab-t { color: var(--gold); }
+.ctab:pressed { background-color: var(--panel2); }
 .compass { position: absolute; left: 6.504px; top: 279.672px; width: 524.656px; height: 136.584px; overflow: auto; gap: 2.168px; }
 .crows { width: 524.656px; gap: 2.168px; }
 .crow { flex-direction: row; align-items: center; gap: 6.504px; width: 524.656px; height: 23.848px; padding: 0 6.504px; background-color: var(--panel); border-radius: 2.168px; }

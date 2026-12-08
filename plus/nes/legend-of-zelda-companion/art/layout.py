@@ -59,6 +59,8 @@ world = box("world", [
                                              classIf={"lv": "$lv", "hid": "$hid", "done": "$done", "sel": "$sel",
                                                       "k-sword": "$k_sword", "k-shop": "$k_shop", "k-heart": "$k_heart",
                                                       "k-money": "$k_money", "k-hint": "$k_hint", "k-it": "$k_it", "k-item": "$k_item", "k-warp": "$k_warp"})),
+            box("target", [box("target-in", [])], visibleIf="$w.target", bindStyle={"left": "{w.tgtL}", "top": "{w.tgtT}"},
+                classIf={"blink": "$w.blink"}),
             box("link", [], visibleIf="$w.link", bindStyle={"left": "{w.linkL}", "top": "{w.linkT}"}),
         ], zoom={"min": 1, "max": 6, "state": "mapZoom"}),
         text("maploading", "{w.loadText}", visibleIf="$w.loading"),
@@ -104,8 +106,8 @@ dungeon = box("dungeon", [
         box("dk", [box("dkm open", []), text("dk-t", "OPEN")]), box("dk", [box("dkm locked", []), text("dk-t", "LOCKED")]),
         box("dk", [box("dkm bomb", []), text("dk-t", "BOMB")]), box("dk", [box("dkm shutter", []), text("dk-t", "SHUTTER")]),
         box("dk", [box("dkm false", []), text("dk-t", "FAKE WALL")]),
-        text("dk-t dk-tags", "k key  m map  c compass  ! item  T triforce  B boss"),
-    ], visibleIf="$d.hidden"),
+    ]),
+    text("dk-t dk-tags", "k key  m map  c compass  ! item  T triforce  B boss"),
 ], visibleIf="$viewDungeon")
 
 map_page = box("page", [seg(), world, dungeon])
@@ -120,6 +122,10 @@ screen_page = box("page", [
     ]),
     box("sinfo", [text("sec-h", "ON THIS SCREEN"), line_list("lines", "$s.lines")]),
     text("sec-h comp-h", "{s.compassTitle}"),
+    box("ctabs", [
+        button("ctab", [{"set": {"cTab": "places"}}], [text("ctab-t", "PLACES")], classIf={"on": "$s.tabPlaces"}),
+        button("ctab", [{"set": {"cTab": "levels"}}], [text("ctab-t", "LEVELS")], classIf={"on": "$s.tabLevels"}),
+    ], visibleIf="$s.ow"),
     box("compass", [
         lst("crows", "$s.compass", box("crow", [
             text("c-name", "{name}"),
@@ -127,7 +133,7 @@ screen_page = box("page", [
             text("c-dir", "{dir}"),
             text("c-note", "{note}"),
         ], classIf={"key": "$key"})),
-        text("c-none", "Nothing left to find here.", visibleIf="$s.noCompass"),
+        text("c-none", "{s.noneText}", visibleIf="$s.noCompass"),
     ]),
 ])
 

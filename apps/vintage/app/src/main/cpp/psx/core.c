@@ -108,6 +108,7 @@ struct CoreState {
     bool hasDisk;
     retro_audio_buffer_status_callback_t audioStatus;
     double lastRunSeconds;        /* how long the last retro_run took, for auto frameskip */
+    bool presented;               /* the last retro_run drew a new picture (not a duplicate) */
 };
 
 static struct CoreState g;
@@ -301,6 +302,7 @@ static inline uint32_t pixel_at(const uint8_t* row, unsigned x) {
 
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     if (!data || !g.video || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
+    g.presented = true;
     /* Kept as drawn; anything larger than the buffer (never, at the core's own limits) keeps its top-left part. */
     unsigned outW = width < VIDEO_MAX_W ? width : VIDEO_MAX_W;
     unsigned outH = height < VIDEO_MAX_H ? height : VIDEO_MAX_H;
@@ -668,6 +670,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     if (!g.loaded) return;
     g.keys = (uint32_t) keys;
     report_audio_status();
+    g.presented = false;
     double started = now_seconds();
     g.api.run();
     g.lastRunSeconds = now_seconds() - started;
@@ -764,6 +767,11 @@ JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jintArray out) {
     jint xy[2] = {0, 0};
     (*env)->SetIntArrayRegion(env, out, 0, 2, xy);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_framePresented(JNIEnv* env, jobject thiz) {
+    return g.presented ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jobject JNICALL

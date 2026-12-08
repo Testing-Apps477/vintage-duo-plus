@@ -70,7 +70,12 @@ image { image-rendering: pixelated; }
 .mk.k-hint, .mk.k-warp { background-color: #505070; }
 .mk.hid { border-style: dashed; border-color: var(--red); opacity: 0.9; }
 .mk.done { opacity: 0.45; }
-.mk.sel { border: 1ap solid var(--gold); }
+.mk.sel { background-color: var(--gold); border: 1ap solid #ffffff; }
+.mk.sel .mk-t { color: #000000; }
+/* SHOW ON MAP: a blinking frame around the whole screen */
+.target { position: absolute; width: 15.9ap; height: 11.3ap; border: 1.5ap solid var(--gold); border-radius: 1ap; background-color: #fcbc3c40; }
+.target.blink { border-color: var(--red); background-color: #e83c3040; }
+.target-in { position: absolute; left: 1ap; top: 1ap; width: 10.9ap; height: 6.3ap; border: 0.5ap solid #ffffff; border-radius: 1ap; }
 .mk:pressed { opacity: 0.6; }
 .link { position: absolute; width: 4ap; height: 4ap; background-color: var(--green); border: 0.5ap solid #ffffff; border-radius: 2ap; }
 .maploading { position: absolute; left: 0; top: 34ap; width: 240ap; text-align: center; font-size: 11ap; color: var(--gold); }
@@ -104,9 +109,9 @@ image { image-rendering: pixelated; }
 .pick.sel { background-color: #2a1408; border-color: var(--gold); }
 .pick.sel .pick-t { color: var(--ink); }
 .d-title { position: absolute; left: 130ap; top: 17ap; font-size: 12ap; color: var(--gold); white-space: nowrap; }
-.dframe { position: absolute; left: 5ap; top: 47ap; width: 238ap; height: 98ap; background-color: #000000; border: 1ap solid var(--edge); }
-.dmap { position: absolute; left: 0; top: 0; width: 236ap; height: 96ap; overflow: hidden; }
-.drooms, .ddoors { position: absolute; left: 0; top: 0; width: 236ap; height: 96ap; }
+.dframe { position: absolute; left: 5ap; top: 47ap; width: 238ap; height: 88ap; background-color: #000000; border: 1ap solid var(--edge); }
+.dmap { position: absolute; left: 0; top: 0; width: 236ap; height: 86ap; overflow: hidden; }
+.drooms, .ddoors { position: absolute; left: 0; top: 0; width: 236ap; height: 86ap; }
 .droom { position: absolute; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: #1a1a30; border: 0.5ap solid #3a3a60; border-radius: 0; }
 .droom.seen { background-color: #26365a; border-color: #5a6aa0; }
 .droom.key { background-color: #4a2a10; }
@@ -120,21 +125,21 @@ image { image-rendering: pixelated; }
 .door.bomb { background-color: var(--red); }
 .door.shutter { background-color: var(--blue); }
 .door.false { background-color: var(--violet); }
-.dhide { position: absolute; left: 0; top: 0; width: 236ap; height: 96ap; align-items: center; justify-content: center; gap: 6ap; }
+.dhide { position: absolute; left: 0; top: 0; width: 236ap; height: 86ap; align-items: center; justify-content: center; gap: 6ap; }
 .dhide-t { font-size: 11ap; color: var(--dim); }
 .showbtn, .hidebtn { padding: 2ap 10ap; margin: 0; background-color: #2a1408; border: 1ap solid var(--gold); border-radius: 2ap; }
 .showbtn-t, .hidebtn-t { font-family: "Silk"; font-size: 7ap; color: var(--gold); }
 .showbtn:pressed, .hidebtn:pressed { background-color: #4a2410; }
 .hidebtn { position: absolute; left: 208ap; top: 16ap; width: 36ap; height: 13ap; padding: 0; align-items: center; justify-content: center; }
-.d-count { position: absolute; left: 6ap; top: 146ap; font-family: "Silk"; font-size: 5ap; color: var(--dim); }
-.dcard { position: absolute; left: 3ap; top: 153ap; width: 242ap; height: 39ap; padding: 2ap 4ap; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; gap: 1ap; }
-.dkey { position: absolute; left: 4ap; top: 156ap; width: 240ap; flex-direction: row; flex-wrap: wrap; gap: 5ap; align-items: center; }
+.d-count { position: absolute; left: 6ap; top: 136ap; font-family: "Silk"; font-size: 5ap; color: var(--dim); }
+.dcard { position: absolute; left: 3ap; top: 158ap; width: 242ap; height: 34ap; padding: 2ap 4ap; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; gap: 1ap; }
+.dkey { position: absolute; left: 4ap; top: 143ap; width: 240ap; flex-direction: row; gap: 5ap; align-items: center; }
 .dk { flex-direction: row; gap: 2ap; align-items: center; }
 .dkm { width: 8ap; height: 3ap; background-color: #c8c8d8; }
 .dkm.locked { background-color: var(--gold); } .dkm.bomb { background-color: var(--red); }
 .dkm.shutter { background-color: var(--blue); } .dkm.false { background-color: var(--violet); }
 .dk-t { font-family: "Silk"; font-size: 5ap; color: var(--dim); }
-.dk-tags { width: 240ap; margin-top: 3ap; }
+.dk-tags { position: absolute; left: 4ap; top: 150ap; width: 240ap; white-space: nowrap; }
 
 /* SCREEN */
 .s-title { position: absolute; left: 4ap; top: 16ap; font-size: 11ap; color: var(--gold); white-space: nowrap; }
@@ -147,6 +152,12 @@ image { image-rendering: pixelated; }
 .sinfo { position: absolute; left: 136ap; top: 28ap; width: 108ap; height: 90ap; overflow: auto; gap: 2ap; }
 .sinfo .sec-h { position: relative; }
 .comp-h { left: 4ap; top: 121ap; }
+.ctabs { position: absolute; left: 160ap; top: 118ap; width: 84ap; height: 10ap; flex-direction: row; gap: 2ap; }
+.ctab { flex: 1; height: 10ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }
+.ctab-t { font-family: "Silk"; font-size: 5ap; color: var(--dim); }
+.ctab.on { background-color: #2a1408; border-color: var(--gold); }
+.ctab.on .ctab-t { color: var(--gold); }
+.ctab:pressed { background-color: var(--panel2); }
 .compass { position: absolute; left: 3ap; top: 129ap; width: 242ap; height: 63ap; overflow: auto; gap: 1ap; }
 .crows { width: 242ap; gap: 1ap; }
 .crow { flex-direction: row; align-items: center; gap: 3ap; width: 242ap; height: 11ap; padding: 0 3ap; background-color: var(--panel); border-radius: 1ap; }

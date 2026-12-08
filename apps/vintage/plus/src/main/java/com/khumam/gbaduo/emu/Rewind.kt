@@ -79,11 +79,15 @@ object RewindNative : RewindBackend {
  * Drives one game's rewind on the emu thread. While playing, [afterFrame] records a point
  * every [granularity] frames. While the rewind button is held, [stepBack] loads the
  * previous point each displayed frame (the caller then runs one frame to draw it, which
- * is not recorded). Reaching the oldest point keeps showing it.
+ * is not recorded). Reaching the oldest point keeps showing it. With [holdFrames] above 1, each point stays
+ * on screen that many displayed frames ([HOLD] in between), so far-apart points rewind at a steady pace.
  */
-class Rewinder(private val backend: RewindBackend, private val granularity: Int) {
+class Rewinder(private val backend: RewindBackend, private val granularity: Int, private val holdFrames: Int = 1) {
 
     private var framesSincePoint = 0
+
+    /** Displayed frames since the last point was loaded: the first step of a rewind loads at once. */
+    private var held = Int.MAX_VALUE
 
     /** The newest point was recorded after the frame on screen now: it is the present, not the past. */
     private var newestIsNow = false
@@ -91,18 +95,24 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int)
     /** After every frame the player played (not rewound ones). */
     fun afterFrame() {
         newestIsNow = false
+        held = Int.MAX_VALUE
         if (++framesSincePoint < granularity) return
         framesSincePoint = 0
         newestIsNow = backend.push()
     }
 
     /**
-     * One step back: [EMPTY], [OLDEST] or [STEPPED]. The first step of a rewind passes over a point that is the
+     * One step back: [EMPTY], [OLDEST], [STEPPED], or [HOLD] when the point on screen stays for this frame. The first step of a rewind passes over a point that is the
      * present: loading it and running the frame that draws it showed a frame ahead of the one on screen, so every
      * rewind used to start by jumping forward.
      */
     fun stepBack(): Int {
         framesSincePoint = 0
+        if (held < holdFrames - 1) {
+            held++
+            return HOLD
+        }
+        held = 0
         if (newestIsNow) {
             newestIsNow = false
             val present = backend.pop()
@@ -117,12 +127,13 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int)
         const val EMPTY = 0
         const val OLDEST = 1
         const val STEPPED = 2
+        const val HOLD = 3
 
         /** Null when rewind is off, the game runs in hardcore mode, or the history could not be made. */
-        fun start(settings: RewindSettings?, hardcore: Boolean, backend: RewindBackend = RewindNative): Rewinder? {
+        fun start(settings: RewindSettings?, hardcore: Boolean, backend: RewindBackend = RewindNative, holdFrames: Int = 1): Rewinder? {
             if (settings == null || !settings.enabled || hardcore) return null
             if (!backend.start(settings.bufferBytes)) return null
-            return Rewinder(backend, settings.granularity.coerceAtLeast(1))
+            return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1))
         }
     }
 }

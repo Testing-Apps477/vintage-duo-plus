@@ -80,4 +80,19 @@ class RewinderTest {
         assertEquals(Rewinder.OLDEST, rewinder.stepBack())
         assertEquals(1, backend.pops)
     }
+
+    @Test fun heldPointsStayForHoldFrames() {
+        val backend = FakeBackend()
+        val rewinder = Rewinder.start(on, hardcore = false, backend = backend, holdFrames = 3)!!
+        repeat(4) { rewinder.afterFrame() }
+        assertEquals(Rewinder.STEPPED, rewinder.stepBack()) // the first step loads at once
+        assertEquals(Rewinder.HOLD, rewinder.stepBack())
+        assertEquals(Rewinder.HOLD, rewinder.stepBack())
+        assertEquals(Rewinder.STEPPED, rewinder.stepBack())
+        assertEquals(2, backend.pops)
+        // Played again, then rewound: the first step loads at once again.
+        rewinder.afterFrame()
+        assertEquals(Rewinder.STEPPED, rewinder.stepBack())
+        assertEquals(3, backend.pops)
+    }
 }

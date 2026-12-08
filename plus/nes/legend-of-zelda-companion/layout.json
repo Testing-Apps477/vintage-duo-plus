@@ -246,6 +246,25 @@
                },
                {
                 "type": "box",
+                "class": "target",
+                "children": [
+                 {
+                  "type": "box",
+                  "class": "target-in",
+                  "children": []
+                 }
+                ],
+                "visibleIf": "$w.target",
+                "bindStyle": {
+                 "left": "{w.tgtL}",
+                 "top": "{w.tgtT}"
+                },
+                "classIf": {
+                 "blink": "$w.blink"
+                }
+               },
+               {
+                "type": "box",
                 "class": "link",
                 "children": [],
                 "visibleIf": "$w.link",
@@ -790,14 +809,13 @@
                 "text": "FAKE WALL"
                }
               ]
-             },
-             {
-              "type": "text",
-              "class": "dk-t dk-tags",
-              "text": "k key  m map  c compass  ! item  T triforce  B boss"
              }
-            ],
-            "visibleIf": "$d.hidden"
+            ]
+           },
+           {
+            "type": "text",
+            "class": "dk-t dk-tags",
+            "text": "k key  m map  c compass  ! item  T triforce  B boss"
            }
           ],
           "visibleIf": "$viewDungeon"
@@ -894,6 +912,55 @@
          },
          {
           "type": "box",
+          "class": "ctabs",
+          "children": [
+           {
+            "type": "button",
+            "class": "ctab",
+            "onClick": [
+             {
+              "set": {
+               "cTab": "places"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ctab-t",
+              "text": "PLACES"
+             }
+            ],
+            "classIf": {
+             "on": "$s.tabPlaces"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ctab",
+            "onClick": [
+             {
+              "set": {
+               "cTab": "levels"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ctab-t",
+              "text": "LEVELS"
+             }
+            ],
+            "classIf": {
+             "on": "$s.tabLevels"
+            }
+           }
+          ],
+          "visibleIf": "$s.ow"
+         },
+         {
+          "type": "box",
           "class": "compass",
           "children": [
            {
@@ -933,7 +1000,7 @@
            {
             "type": "text",
             "class": "c-none",
-            "text": "Nothing left to find here.",
+            "text": "{s.noneText}",
             "visibleIf": "$s.noCompass"
            }
           ]

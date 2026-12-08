@@ -212,6 +212,7 @@ class PlayerActivity : Activity() {
         if (BuildConfig.SINGLE_SCREEN) android.util.Log.i("SSStartup", "ROM read: ${android.os.SystemClock.elapsedRealtime() - started} ms")
         val header = RomHeader.parse(rom.fileName, rom.bytes.copyOf(minOf(rom.bytes.size, RomHeader.SIZE)))
         val crc32 = RomIndex.crc32Of(rom.bytes)
+        if (header.platform == Platform.NES) com.khumam.gbaduo.companion.CrcAliases.nesCoreCrc32(rom.bytes)?.let { com.khumam.gbaduo.companion.CrcAliases.put(crc32, it) }
         GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
         val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
         LegacyMigration.migrate(filesDir, fileName, crc32, storage)
@@ -770,12 +771,13 @@ class PlayerActivity : Activity() {
     private val companionHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val directionMask = com.khumam.gbaduo.emu.GbaKeys.UP or com.khumam.gbaduo.emu.GbaKeys.DOWN or com.khumam.gbaduo.emu.GbaKeys.LEFT or com.khumam.gbaduo.emu.GbaKeys.RIGHT
 
+    // Drawn while a direction is held too (walking): the game thread already sends fewer snapshots then.
     private fun requestCompanionDraw() {
-        if (!::input.isInitialized || input.peekKeys() and directionMask != 0) return
+        if (!::input.isInitialized) return
         if (!companionDrawQueued.compareAndSet(false, true)) return
         companionHandler.post {
             companionDrawQueued.set(false)
-            if (!isFinishing && input.peekKeys() and directionMask == 0) latestCompanionSnapshot.take()?.let {
+            if (!isFinishing) latestCompanionSnapshot.take()?.let {
                 syncSingleScreenDisplayOptions()
                 companionScreen?.update(it)
             }

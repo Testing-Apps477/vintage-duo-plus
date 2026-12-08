@@ -42,7 +42,7 @@ android {
         // Workflow builds count up within a version, so each one installs as an update over the last.
         versionCode = 1.let { base -> if (updateBuild > 0) base * 10_000 + updateBuild else base }
         // Packs ask for a minimum app version against the GBA Duo base this is built on (1.0.5).
-        versionName = "1.0.5-vintage.4" + if (singleScreen) "-ss" else ""
+        versionName = "1.0.5-vintage.5" + if (singleScreen) "-ss" else ""
         buildConfigField("boolean", "SINGLE_SCREEN", singleScreen.toString())
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         buildConfigField("int", "UPDATE_BUILD", updateBuild.toString())

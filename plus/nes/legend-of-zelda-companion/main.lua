@@ -274,6 +274,12 @@ local function worldPage(ui, st, out)
   m.loading = not (m.hasA and m.hasB)
   m.loadText = "Drawing the map from your cartridge... " .. math.floor(WORLD.progress() * 100 / 128) .. "%"
   m.link = not st.uw
+  local tgt = tonumber(ui.mapRoom)
+  m.target = tgt ~= nil and tgt >= 0 and tgt < 128
+  if m.target then
+    m.tgtL, m.tgtT = pct((tgt % 16) * 6.25 - 0.4), pct((tgt // 16) * 12.5 - 0.8)
+    m.blink = tick % 2 == 0
+  end
   m.linkL = pct(((st.room % 16) * 256 + st.x + 8) * 100 / W - 0.833)
   m.linkT = pct(((st.room // 16) * 176 + st.y - 0x3D + 8) * 100 / H - 2.424)
   -- the info card: the tapped place, else the screen Link is on
@@ -314,7 +320,7 @@ local function dungeonPage(ui, st, out)
     miny, maxy = math.min(miny, room.y), math.max(maxy, room.y)
   end
   local cols, rows = maxx - minx + 1, maxy - miny + 1
-  local BW, BH = 236, 96
+  local BW, BH = 236, 86
   local cw = math.min(BW / cols, BH * 16 / 11 / rows)
   local ch = cw * 11 / 16
   local ox, oy = (BW - cw * cols) / 2, (BH - ch * rows) / 2
@@ -359,7 +365,11 @@ local function dungeonPage(ui, st, out)
   out.d = d
 end
 
-local function compass(st)
+-- What a hidden entrance needs before you can open it.
+local HOW_NEED = { wall = "bombs", bush = "candle", rock = "bracelet", flute = "recorder" }
+local function owDist(a, b) return math.abs(a % 16 - b % 16) + math.abs(a // 16 - b // 16) end
+
+local function compass(st, tab)
   local out = {}
   if st.uw then
     local L = level(st.level, st.quest)
@@ -377,19 +387,47 @@ local function compass(st)
     end
     local bossN = dist[L.info.boss]
     if bossN then out[#out + 1] = { name = "Boss room", key = true, dist = bossN == 0 and "This room" or plural(bossN, "screen"), dir = direction(st.room, L.info.boss), n = bossN, sortKey = 500 + bossN, note = "" } end
+  elseif tab == "levels" then
+    -- every level not yet beaten, always 1 to 9, with what it still needs
+    local byLevel = {}
+    for _, p in ipairs(places(st.quest).list) do if p.level then byLevel[p.level] = byLevel[p.level] or p end end
+    for n = 1, 9 do
+      local p = byLevel[n]
+      local done = n <= 8 and st.inv.triforce & (1 << (n - 1)) ~= 0
+      if p and not done then
+        local L = D.LEVEL_Q1[n]
+        local m = missing(st.inv, st.quest == 0 and L and L.needs or (n == 9 and { "triforce8" } or {}))
+        local hn = HOW_NEED[p.how]
+        if hn and p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 and not have(st.inv, hn) then
+          local t = D.NEED_TEXT[hn]
+          local dup = false
+          for _, x in ipairs(m) do if x == t then dup = true end end
+          if not dup then m[#m + 1] = t end
+        end
+        local d = owDist(st.room, p.room)
+        out[#out + 1] = { name = "Level " .. n .. "  " .. label(p.room), key = #m == 0, dist = d == 0 and "This screen" or plural(d, "screen"),
+                          dir = direction(st.room, p.room), n = d, sortKey = n,
+                          note = #m == 0 and "Ready" or ("Needs " .. table.concat(m, ", ")) }
+      end
+    end
   else
+    -- places you can get into now, nearest first (levels have their own list)
     for _, p in ipairs(places(st.quest).list) do
       local want = false
-      if p.level then want = not (p.level <= 8 and st.inv.triforce & (1 << (p.level - 1)) ~= 0)
-      elseif p.cave == 0x12 then want = st.inv.sword < 2
-      elseif p.cave == 0x13 then want = st.inv.sword < 3
+      if p.level then want = false
+      elseif p.cave == 0x12 then want = st.inv.sword < 2 and have(st.inv, "hearts5")
+      elseif p.cave == 0x13 then want = st.inv.sword < 3 and have(st.inv, "hearts12")
       elseif p.cave == 0x10 then want = st.inv.sword < 1
       elseif p.cave == 0x18 then want = st.inv.letter == 0
       elseif p.cave == 0x11 or p.item then want = u8(OW_FLAGS + p.room) & 0x10 == 0 end
+      if want and p.item == 0x1A then want = st.inv.raft > 0 or st.inv.ladder > 0 end
+      if want and p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 then
+        local hn = HOW_NEED[p.how]
+        if hn then want = have(st.inv, hn) end
+      end
       if want then
-        local dx, dy = math.abs(p.room % 16 - st.room % 16), math.abs(p.room // 16 - st.room // 16)
-        local n = dx + dy
-        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = p.level ~= nil, dist = n == 0 and "This screen" or plural(n, "screen"),
+        local n = owDist(st.room, p.room)
+        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = false, dist = n == 0 and "This screen" or plural(n, "screen"),
                           dir = direction(st.room, p.room), n = n, sortKey = n, note = p.hidden and (D.HOW[p.how] or "") or "" }
       end
     end
@@ -431,9 +469,13 @@ local function screenPage(ui, st, out)
     if #lines == 0 then lines[#lines + 1] = { t = "Nothing hidden on this screen", cls = "dim" } end
   end
   s.lines, s.marks = lines, marks
-  s.compass = compass(st)
+  local tab = ui.cTab == "levels" and "levels" or "places"
+  s.ow = not st.uw
+  s.tabPlaces, s.tabLevels = tab == "places", tab == "levels"
+  s.compass = compass(st, tab)
   s.noCompass = #s.compass == 0
-  s.compassTitle = st.uw and "COMPASS · items left in this level" or "COMPASS · places still to visit"
+  s.noneText = st.uw and "Nothing left to find here." or (tab == "levels" and "Every level is beaten." or "Nothing you can get into right now.")
+  s.compassTitle = st.uw and "COMPASS · items left in this level" or (tab == "levels" and "COMPASS · levels in order" or "COMPASS · places you can visit")
   out.s = s
 end
 

@@ -29,7 +29,7 @@ data class PackVariant(
 ) {
     /** Whether a ROM with this code and checksum is one of this variant's (the version is only known in game). */
     fun matches(gameCode: String, crc32: Long): Boolean =
-        gameCode in gameCodes && (crc32s.isEmpty() || crc32 in crc32s)
+        gameCode in gameCodes && (crc32s.isEmpty() || CrcAliases.matches(crc32s, crc32))
 
     fun matches(gameCode: String, version: Int, crc32: Long): Boolean =
         matches(gameCode, crc32) && (versions.isEmpty() || version in versions)
@@ -78,8 +78,8 @@ data class PackManifest(
      * app reports ""), so a SNES pack names its ROMs by `crc32`.
      */
     fun matches(gameCode: String, crc32: Long): Boolean =
-        (gameCode in gameCodes && (crc32s.isEmpty() || crc32 in crc32s)) ||
-            (gameCodes.isEmpty() && crc32 in crc32s) ||
+        (gameCode in gameCodes && (crc32s.isEmpty() || CrcAliases.matches(crc32s, crc32))) ||
+            (gameCodes.isEmpty() && CrcAliases.matches(crc32s, crc32)) ||
             variants.any { it.matches(gameCode, crc32) }
 
     /** The first variant made for this exact ROM, or null (no variants, or the pack was assigned to another build). */

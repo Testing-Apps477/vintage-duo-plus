@@ -270,9 +270,12 @@ class EmuThread(
         audioOut.start()
         running = true
         loadAutoState()
-        // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most (half a second), added to the history on a
-        // worker thread (see rewind_jni.c).
-        rewinder = Rewinder.start(if (dsScreens) rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) } else rewind, hardcore)
+        // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most (a quarter second), added to the history on a
+        // worker thread (see rewind_jni.c). Each point then stays on screen DS_REWIND_HOLD frames, so the rewind plays
+        // back at an even pace instead of leaping half a second every frame.
+        rewinder = if (dsScreens) {
+            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore, holdFrames = DS_REWIND_HOLD)
+        } else Rewinder.start(rewind, hardcore)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2
         var hintThreads = intArrayOf(emuTid)
@@ -342,9 +345,17 @@ class EmuThread(
                 if (rewindNow) {
                     // Load the previous point, then run one frame from it so the picture shows it. That frame is
                     // not recorded, and neither game.lua nor achievements see it: only played frames count.
-                    if (rewinder?.stepBack() == Rewinder.EMPTY) return@repeat // nothing recorded yet: hold still
+                    val step = rewinder?.stepBack()
+                    if (step == Rewinder.EMPTY || step == Rewinder.HOLD) return@repeat // nothing to load: hold still
                     NativeCore.runFrame(0)
                     framesRun++
+                    // A PS1 game drawing at 30 fps shows a new picture every other frame. Loading a point and
+                    // running one frame could land on the frame without one every time, and the picture froze
+                    // for the whole rewind: run on to the frame that has it.
+                    if (console == Console.PSX) {
+                        var extra = 0
+                        while (!NativeCore.framePresented() && extra < PSX_REWIND_EXTRA_FRAMES) { NativeCore.runFrame(0); framesRun++; extra++ }
+                    }
                     audioOut.pump(1)
                     return@repeat
                 }
@@ -512,10 +523,11 @@ class EmuThread(
         }
         framesSinceSnapshot++
         val interval = (60 / pack.tickHz).coerceAtLeast(1)
-        // Automatic pack reads/Lua work share the emulation thread. Defer them
-        // during physical cursor movement, just like the UI draw; taps still run immediately.
+        // Automatic pack reads/Lua work share the emulation thread. Spread them out during physical cursor
+        // movement, just like the UI draw, but never stop them: in a game where a direction is held most of the
+        // time (walking), the companion still follows. Taps still run immediately.
         val directions = GbaKeys.UP or GbaKeys.DOWN or GbaKeys.LEFT or GbaKeys.RIGHT
-        if (!due && input.peekKeys() and directions != 0) return
+        if (!due && input.peekKeys() and directions != 0 && framesSinceSnapshot < maxOf(interval, MOVING_SNAPSHOT_FRAMES)) return
         if (due || framesSinceSnapshot >= interval) {
             framesSinceSnapshot = 0
             val pending = CompanionSnapshot.gather(pack, NativeCoreMemoryReader, NativeCore.frameCounter(), scriptActive, WideState(wideMode, wideAvailable), ambientOn, ambientAvailable, writePermission, unsupportedReason)
@@ -806,7 +818,13 @@ class EmuThread(
         const val SAVE_CHECK_FRAMES = 180
 
         /** Rewind records a point at most this often on the DS (a state is ~19 MB). */
-        const val DS_REWIND_FRAMES = 30
+        const val DS_REWIND_FRAMES = 15
+
+        /** Displayed frames each DS rewind point stays on screen: 15 frames back every 4 is under 4x speed. */
+        const val DS_REWIND_HOLD = 4
+
+        /** PS1: frames run past a rewind point at most, looking for one with a new picture. */
+        const val PSX_REWIND_EXTRA_FRAMES = 3
 
         /** How often (in frames) the performance hint session's thread list is looked at again. */
         const val HINT_THREADS_EVERY_FRAMES = 60L
@@ -817,6 +835,8 @@ class EmuThread(
         /** game.lua errors are logged at most this often (5 seconds). */
         const val GAME_ERROR_LOG_FRAMES = 300
 
+        /** While a direction is held, the companion still updates this often (frames): 4 times a second. */
+        private const val MOVING_SNAPSHOT_FRAMES = 15
         val GBA_FRAME_WIDTH get() = Console.current.frameWidth
         val GBA_FRAME_HEIGHT get() = Console.current.frameHeight
     }

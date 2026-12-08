@@ -40,6 +40,9 @@ object NativeCore {
     /** Runs one frame with the given key bitmask (see [GbaKeys]: X and Y are the SNES's and the DS's, or NES turbo A and B). */
     external fun runFrame(keys: Int)
 
+    /** PS1 only: whether the last [runFrame] drew a new picture (false for a repeated one). */
+    external fun framePresented(): Boolean
+
     /** DS, any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191) while [down]. */
     external fun setTouch(x: Int, y: Int, down: Boolean)
 

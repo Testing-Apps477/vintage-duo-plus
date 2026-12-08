@@ -130,7 +130,7 @@ object PackCatalog {
         if (wanted.isEmpty() && crc32 == 0L) return emptyList()
         return packs.filter { pack ->
             pack.games.any { game ->
-                (wanted.isNotEmpty() && normalize(game.gameCode) == wanted) || (crc32 != 0L && crc32 in game.crc32s)
+                (wanted.isNotEmpty() && normalize(game.gameCode) == wanted) || (crc32 != 0L && CrcAliases.matches(game.crc32s, crc32))
             }
         }
     }

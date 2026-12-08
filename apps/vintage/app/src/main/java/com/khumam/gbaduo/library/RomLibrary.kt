@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.khumam.gbaduo.companion.CrcAliases
 import com.khumam.gbaduo.storage.LegacyMigration
 import com.khumam.gbaduo.storage.SaveFolder
 import java.io.File
@@ -98,7 +99,8 @@ class RomLibrary(private val context: Context) {
     fun crc32(entry: RomEntry): Long? {
         val uri = entry.uri ?: return null
         val key = uri.toString()
-        index.crc32(key, entry.size, entry.lastModified)?.let { return it }
+        index.crc32(key, entry.size, entry.lastModified)?.let { if (entry.platform != Platform.NES || CrcAliases.has(it)) return it }
+        if (entry.platform == Platform.NES) return nesCrc32(entry, uri, key)
         val crc = runCatching {
             if (entry.platform == Platform.PSX) {
                 // A disc's identity is its serial (or its title), the same the player gives it: see DiscFiles.identityCrc32.
@@ -108,6 +110,17 @@ class RomLibrary(private val context: Context) {
                 }
             } else context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it.buffered(256 * 1024)) }
         }.getOrNull() ?: return null
+        index.put(key, entry.size, entry.lastModified, crc)
+        return crc
+    }
+
+    /** NES: the whole file's CRC32, with the No-Intro one (no iNES header) recorded as its pack alias. */
+    private fun nesCrc32(entry: RomEntry, uri: Uri, key: String): Long? {
+        val rom = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { RomArchive.readRom(entry.fileName, it.buffered(256 * 1024)) }
+        }.getOrNull() ?: return null
+        val crc = RomIndex.crc32Of(rom.bytes)
+        CrcAliases.nesCoreCrc32(rom.bytes)?.let { CrcAliases.put(crc, it) }
         index.put(key, entry.size, entry.lastModified, crc)
         return crc
     }
