@@ -19,13 +19,15 @@ import com.khumam.gbaduo.update.AppRelease
 import com.khumam.gbaduo.update.AppUpdater
 import com.khumam.gbaduo.update.ForkUpdates
 import com.khumam.gbaduo.update.UpdateCheck
+import com.khumam.gbaduo.update.UpdateNotifications
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Settings > About: what GBADuo is, its version, source, and what it's built with.
- * Builds from the fork's release workflow also get Check for updates (see [ForkUpdates]).
+ * Settings > About: what Vintage Duo Plus is, its version, source, and its credits ([CreditsActivity]).
+ * Builds from the fork's release workflow also get Check for updates (see [ForkUpdates]) and the switch for
+ * the update popup ([UpdateNotifications]). [EXTRA_DOWNLOAD] (from that popup) checks and downloads at once.
  */
 class AboutActivity : PixelPage() {
 
@@ -37,7 +39,7 @@ class AboutActivity : PixelPage() {
         super.onCreate(savedInstanceState)
         page(getString(R.string.about_title), hints = listOf("A" to "Open", "B" to "Back"))
 
-        content.addView(hud(listOf("GBADuo" to "V${BuildConfig.VERSION_NAME}", "Build" to BuildConfig.VERSION_CODE.toString().padStart(3, '0'))),
+        content.addView(hud(listOf("Version" to "V${BuildConfig.VERSION_NAME}", "Build" to BuildConfig.VERSION_CODE.toString().padStart(3, '0'))),
             spaced(0, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         dialogBox(getString(R.string.app_name)) {
@@ -50,6 +52,12 @@ class AboutActivity : PixelPage() {
             updateArea = updates
             content.addView(updates, spaced(24))
             showCheckButton()
+            val notify = button(notifyLabel(), Pixel.YELLOW) {}
+            notify.setOnClickListener {
+                UpdateNotifications.setEnabled(this, !UpdateNotifications.enabled(this))
+                notify.text = notifyLabel()
+            }
+            content.addView(notify, spaced(12, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
         val source = button(getString(R.string.about_source), Pixel.YELLOW) {
@@ -59,15 +67,17 @@ class AboutActivity : PixelPage() {
 
         content.addView(label(getString(R.string.about_credits_title)), spaced(28))
         note(getString(R.string.about_credits), top = 6)
-        note("Community Plus edition, based on GBA Duo v1.0.5 by khumam and its contributors. " +
-            "Plus adds local companion creation, pixel-art shaders, cursor profiles and Studio Connection. " +
-            "Thanks to mGBA, Lua, RetroAchievements/rcheevos and Libretro shader contributors. " +
-            "GPL-3.0; third-party licenses and original authorship are retained.", top = 12)
-        content.addView(button("Original GBA Duo by khumam", Pixel.YELLOW) {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/khumam/gba-duo"))) }
+        content.addView(button(getString(R.string.about_credits_button), Pixel.YELLOW) {
+            startActivity(Intent(this, CreditsActivity::class.java))
         }, spaced(16, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(button(getString(R.string.credits_gba_duo_link), Pixel.YELLOW) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/khumam/gba-duo"))) }
+        }, spaced(12, ViewGroup.LayoutParams.WRAP_CONTENT))
         focusFirst(updates?.getChildAt(0) ?: source)
+        if (updates != null && savedInstanceState == null && intent.getBooleanExtra(EXTRA_DOWNLOAD, false)) check(downloadIfAvailable = true)
     }
+
+    private fun notifyLabel() = getString(if (UpdateNotifications.enabled(this)) R.string.update_notify_on else R.string.update_notify_off)
 
     override fun onDestroy() {
         io.shutdownNow()
@@ -88,7 +98,7 @@ class AboutActivity : PixelPage() {
         setTextColor(if (error) Pixel.CORAL else Pixel.ON_INK_SOFT)
     }
 
-    private fun check() {
+    private fun check(downloadIfAvailable: Boolean = false) {
         updateArea.removeAllViews()
         updateArea.addView(busyRow(getString(R.string.update_checking)))
         io.execute {
@@ -96,7 +106,7 @@ class AboutActivity : PixelPage() {
             main.post {
                 if (isDestroyed) return@post
                 when (result) {
-                    is UpdateCheck.Available -> showAvailable(result.release)
+                    is UpdateCheck.Available -> if (downloadIfAvailable) download(result.release) else showAvailable(result.release)
                     UpdateCheck.UpToDate -> showCheckButton(getString(R.string.update_up_to_date, installedLabel))
                     is UpdateCheck.Failed -> showCheckButton(getString(R.string.update_failed), error = true)
                 }
@@ -161,6 +171,11 @@ class AboutActivity : PixelPage() {
         runCatching { startActivity(intent) }.onFailure {
             updateArea.addView(statusLine(getString(R.string.update_install_failed), error = true))
         }
+    }
+
+    companion object {
+        /** From the update popup: check for the update and start downloading it straight away. */
+        const val EXTRA_DOWNLOAD = "download_update"
     }
 
     private fun View.findTextView(): TextView? =

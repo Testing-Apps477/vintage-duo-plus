@@ -31,7 +31,7 @@ object LauncherRomResolver {
                 when {
                     grant != null -> DocumentsContract.buildDocumentUriUsingTree(grant.uri, document!!)
                     path.startsWith('/') && File(path).canRead() -> Uri.fromFile(File(path))
-                    else -> throw IOException("Choose this ROM's folder in GBA Duo Dev once, then launch again.")
+                    else -> throw IOException("Choose this ROM's folder in Vintage Duo Plus once, then launch again.")
                 }
             }
             else -> throw IOException("Unsupported ROM URI. Use a content URI or an absolute file path.")
@@ -45,7 +45,7 @@ object LauncherRomResolver {
         if (!RomArchive.isLibraryFileName(name)) throw IOException("Supported ROM files: .gba, .gb, .gbc, .sfc, .smc, .nes, .nds, .zip, .7z, and PS1 .cue, .chd, .pbp, .m3u and .iso.")
         context.contentResolver.openInputStream(target)?.use {
             if (it.read() < 0) throw IOException("The ROM file is empty.")
-        } ?: throw IOException("Could not open the ROM. Grant access to its folder in GBA Duo Dev.")
+        } ?: throw IOException("Could not open the ROM. Grant access to its folder in Vintage Duo Plus.")
         return Target(target, name)
     }
 }

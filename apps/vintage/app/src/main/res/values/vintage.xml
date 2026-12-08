@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > About > Credits. -->
+    <string name="credits_title">Credits</string>
+    <string name="about_credits_button">Credits and thanks</string>
+    <string name="credits_thanks_tab">Thank you, khumam</string>
+    <string name="credits_thanks">Vintage Duo Plus exists because of GBA Duo, created by khumam. GBA Duo gave us the app itself, the companion screen idea, the companion pack format and engine, the pixel-art look and the first companion packs, and khumam published all of it as free software for everyone to build on. Every system this app plays today runs on that foundation. A huge thank you to khumam and to everyone who contributed to GBA Duo.</string>
+    <string name="credits_gba_duo_link">GBA Duo by khumam</string>
+    <string name="credits_kofi_link">Support khumam on Ko-fi</string>
+    <string name="credits_fork_title">GBA Duo Plus</string>
+    <string name="credits_fork">The community fork by levi-soft that Vintage Duo Plus is built on. It added local companion pack creation, pixel-art shaders, cursor profiles and Studio Connection, and its Single Screen edition is where the idea of playing the game and its companion together on one screen came from.</string>
+    <string name="credits_emulators_title">Emulators</string>
+    <string name="credits_emulators">GBA, GBC and GB: mGBA, by Vicki Pfau (endrift) and the mGBA contributors (MPL 2.0).\nSNES: Snes9x, by the Snes9x team and contributors (Snes9x license).\nNES: FCEUmm, by the FCE Ultra, FCEUmm and libretro contributors (GPL v2 or later).\nDS: melonDS, by Arisotura and the melonDS team, through rafaelvcaetano\'s melonDS-android-lib (GPL v3).\nPS1: PCSX ReARMed, by the PCSX, PCSX-Reloaded and PCSX ReARMed authors (GPL v2 or later), with libchdr by Romain Tisserand and contributors (BSD-3-Clause) for .chd discs.</string>
+    <string name="credits_built_with_title">Also built with</string>
+    <string name="credits_built_with">Lua 5.4 by Lua.org, PUC-Rio (MIT) runs companion pack scripts. rcheevos by RetroAchievements.org (MIT) runs achievements. The shader library is libretro\'s slang-shaders and their authors. Fonts: Silkscreen and IBM Plex Mono (SIL Open Font License 1.1).</string>
+    <string name="credits_inspiration_title">Inspiration and help</string>
+    <string name="credits_inspiration">RetroArch and the libretro project: the SNES, NES and PS1 cores run through the libretro API, in-app cheats come from libretro-database, and RetroArch\'s achievement popups inspired the app\'s own. WatermelonDS by SapphireRhodonite: the DS frame pacing and performance settings follow its approach. No-Intro, through libretro-database: the checksums SNES and NES packs match on.</string>
+    <string name="credits_packs_title">Companion packs</string>
+    <string name="credits_packs">Each pack credits its own sources, such as RAM maps, art and fonts. The full list is in the README.</string>
+    <string name="credits_readme_link">Full credits on GitHub</string>
+    <string name="credits_license">Vintage Duo Plus is free software under the GPL v3. The original authors\' copyright and every third-party license are kept.</string>
+
+    <!-- Update notifications. -->
+    <string name="update_notify_on">Update notifications: On</string>
+    <string name="update_notify_off">Update notifications: Off</string>
+    <string name="update_popup_title">Update available</string>
+    <string name="update_popup_download">Download and install</string>
+    <string name="update_popup_later">Not now</string>
+    <string name="update_popup_stop">Don\'t tell me about updates</string>
+    <string name="update_popup_stopped">Update notifications are off. Turn them back on in Settings > About.</string>
+
+    <!-- Fast-forward speed. -->
+    <string name="ff_speed_title">Fast-forward speed</string>
+    <string name="ff_speed_value">%dx</string>
+</resources>

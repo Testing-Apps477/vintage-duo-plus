@@ -31,11 +31,14 @@ internal class SingleScreenSkin(private val density: Float) {
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = logoSize
         paint.color = if (darkTheme) Color.rgb(229, 232, 234) else INK
-        canvas.drawText("GBA DUO", logoX, logoY, paint)
+        // Shrunk to fit the logo area when the name is wider than it.
+        val logoName = "VINTAGE DUO"
+        paint.measureText(logoName).let { w -> if (w > layout.logo.width * .9f) paint.textSize = logoSize * layout.logo.width * .9f / w }
+        canvas.drawText(logoName, logoX, logoY, paint)
         paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         paint.textSize = logoSize * .60f
         paint.color = if (darkTheme) Color.rgb(177, 185, 191) else Color.rgb(100, 104, 107)
-        canvas.drawText("P L U S   S S", logoX, logoY + logoSize * .85f, paint)
+        canvas.drawText("P L U S", logoX, logoY + logoSize * .85f, paint)
         val swatch = logoSize * .50f
         val paletteY = logoY - logoSize * 1.55f
         for ((index, color) in listOf(BLUE, RED, GREEN, YELLOW).withIndex()) {

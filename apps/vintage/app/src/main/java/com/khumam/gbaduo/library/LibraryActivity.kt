@@ -175,6 +175,7 @@ class LibraryActivity : Activity() {
         findViewById<PixelButton>(R.id.pack_button).setOnClickListener { selectedEntry()?.let(::openCompanionPacks) }
         findViewById<PixelButton>(R.id.game_settings_button).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
         emptyAction.setOnClickListener { startActivity(Intent(this, RomFoldersActivity::class.java)) }
+        if (savedInstanceState == null) com.khumam.gbaduo.update.UpdateNotifications.checkOnLaunch(this)
     }
 
     private fun bindViews() {

@@ -83,6 +83,7 @@
         </activity>
 
         <activity android:name=".settings.SettingsActivity" android:exported="false" />
+        <activity android:name=".settings.CreditsActivity" android:exported="false" />
         <activity android:name=".settings.DsBiosActivity" android:exported="false" />
         <activity android:name=".settings.DsPerformanceActivity" android:exported="false" />
         <activity android:name=".settings.PsxBiosActivity" android:exported="false" />

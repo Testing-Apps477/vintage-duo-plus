@@ -54,6 +54,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var companionSummary: TextView
     private lateinit var dsPerformanceSummary: TextView
     private lateinit var psxPerformanceSummary: TextView
+    private lateinit var ffSpeedSummary: TextView
 
     private val raListener: (RetroAchievements.State) -> Unit = { state ->
         raSummary.text = when (state) {
@@ -120,6 +121,8 @@ class SettingsActivity : PixelPage() {
             getString(R.string.controls_title), getString(R.string.controls_summary)) {
             startActivity(Intent(this, ControllerActivity::class.java))
         }
+        ffSpeedSummary = menuCard(R.drawable.ic_settings, Pixel.YELLOW, getString(R.string.ff_speed_title),
+            getString(R.string.ff_speed_value, com.khumam.gbaduo.player.FastForwardSpeed.get(this))) { chooseFfSpeed() }.second
 
         group(R.string.settings_group_picture)
         shaderSummary = menuCard(R.drawable.ic_settings, Pixel.YELLOW,
@@ -239,6 +242,12 @@ class SettingsActivity : PixelPage() {
     }
 
     /** The shape of the game picture, on whichever screen the game runs. */
+    private fun chooseFfSpeed() = pick(R.string.ff_speed_title, com.khumam.gbaduo.player.FastForwardSpeed.SPEEDS,
+        com.khumam.gbaduo.player.FastForwardSpeed.get(this), { getString(R.string.ff_speed_value, it) }) {
+        com.khumam.gbaduo.player.FastForwardSpeed.set(this, it)
+        ffSpeedSummary.text = getString(R.string.ff_speed_value, it)
+    }
+
     private fun chooseAspect() = pick(R.string.aspect_title, AspectRatio.entries, AspectSettings.default(this), { it.displayName }) {
         AspectSettings.setDefault(this, it)
         aspectSummary.text = getString(R.string.shader_summary_current, it.displayName)

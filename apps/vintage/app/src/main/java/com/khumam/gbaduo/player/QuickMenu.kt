@@ -34,7 +34,7 @@ class QuickMenu(
     /** DS single-screen: the screen layout's current name, and the list to pick another from (calls back when closed). */
     private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
 ) {
-    private var ffSpeed = 2
+    private var ffSpeed = FastForwardSpeed.get(context)
     private var shader = initialShader
     private var tilt = initialTilt
     private var integerScaling = initialIntegerScaling
@@ -56,7 +56,7 @@ class QuickMenu(
             if (!hardcore) {
                 add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
                 add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
-                add(context.getString(R.string.ff_speed, ffSpeed) to ::cycleFfSpeed)
+                add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
                 onCheats?.let { open ->
                     add("Cheats" to {
                         externalMenuShowing = true
@@ -138,10 +138,20 @@ class QuickMenu(
             .also { it.show() }
     }
 
-    private fun cycleFfSpeed() {
-        ffSpeed = when (ffSpeed) { 2 -> 3; 3 -> 4; else -> 2 }
-        onSetFfSpeed(ffSpeed)
-        emu.paused = false
+    /** The speeds to pick from, the current one ticked and under the cursor. */
+    private fun showFfSpeedPicker() {
+        val speeds = FastForwardSpeed.SPEEDS
+        val rows = speeds.map { speed ->
+            val label = context.getString(R.string.ff_speed_value, speed)
+            (if (speed == ffSpeed) "▶ $label" else label) to {
+                ffSpeed = speed
+                onSetFfSpeed(speed)
+                emu.paused = false
+            }
+        }
+        dialog = PixelMenuDialog(context, context.getString(R.string.ff_speed_title), rows, focusIndex = speeds.indexOf(ffSpeed).coerceAtLeast(0))
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
     }
 
     private fun cycleShader() {

@@ -350,6 +350,7 @@ class PlayerActivity : Activity() {
         StudioConnectionSettings.applyTo(this, emu)
         emu.hardcore = hardcore
         emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
+        emu.ffMultiplier = FastForwardSpeed.get(this)
         if (!hardcore) {
             // The cheats left on last time are on again from the first frame.
             val activeCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir).load().active()
@@ -461,7 +462,7 @@ class PlayerActivity : Activity() {
                         initialTilt = TiltShiftSettings.default(this@PlayerActivity),
                         initialIntegerScaling = ScaleSettings.integer(this@PlayerActivity),
                         hardcore = hardcore,
-                        onSetFfSpeed = { emu.ffMultiplier = it },
+                        onSetFfSpeed = { emu.ffMultiplier = it; FastForwardSpeed.set(this@PlayerActivity, it) },
                         onSetShader = { savedShader = it; storage.settings.put(GameSettingsKeys.SHADER, it.id); gameView.setShader(it); dsScreens?.extras?.forEach { v -> v.setShader(it) } },
                         onSetTiltShift = { TiltShiftSettings.setDefault(this@PlayerActivity, it); gameView.setTiltShift(it) },
                         onSetIntegerScaling = {
