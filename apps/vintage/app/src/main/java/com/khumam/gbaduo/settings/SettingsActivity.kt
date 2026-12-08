@@ -53,6 +53,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var studioSummary: TextView
     private lateinit var companionSummary: TextView
     private lateinit var dsPerformanceSummary: TextView
+    private lateinit var psxPerformanceSummary: TextView
 
     private val raListener: (RetroAchievements.State) -> Unit = { state ->
         raSummary.text = when (state) {
@@ -86,6 +87,15 @@ class SettingsActivity : PixelPage() {
         }
         dsPerformanceSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.ds_performance_title), "") {
             startActivity(Intent(this, DsPerformanceActivity::class.java))
+        }.second
+
+        // PlayStation: the player's own BIOS, and performance both ways.
+        group(R.string.settings_group_playstation)
+        menuCard(R.drawable.ic_folders, Pixel.CORAL, getString(R.string.psx_bios_title), getString(R.string.psx_bios_summary)) {
+            startActivity(Intent(this, PsxBiosActivity::class.java))
+        }
+        psxPerformanceSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.psx_performance_title), "") {
+            startActivity(Intent(this, PsxPerformanceActivity::class.java))
         }.second
 
         group(R.string.settings_group_saves)
@@ -147,6 +157,7 @@ class SettingsActivity : PixelPage() {
     override fun onStart() {
         super.onStart()
         dsPerformanceSummary.text = com.khumam.gbaduo.ds.DsSettings.summary(this)
+        psxPerformanceSummary.text = com.khumam.gbaduo.disc.PsxSettings.summary(this)
         RetroAchievements.addStateListener(raListener)
         val count = RomLibrary(this).folders.size
         foldersSummary.text = if (count == 0) getString(R.string.no_folders_yet) else getString(R.string.rom_folders_summary)

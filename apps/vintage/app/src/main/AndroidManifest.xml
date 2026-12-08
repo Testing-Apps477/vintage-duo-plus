@@ -73,6 +73,11 @@
                 <data android:mimeType="*/*" android:pathPattern=".*\\.unf" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.unif" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.nds" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.cue" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.chd" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.pbp" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.m3u" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.iso" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.zip" />
             </intent-filter>
         </activity>
@@ -80,6 +85,8 @@
         <activity android:name=".settings.SettingsActivity" android:exported="false" />
         <activity android:name=".settings.DsBiosActivity" android:exported="false" />
         <activity android:name=".settings.DsPerformanceActivity" android:exported="false" />
+        <activity android:name=".settings.PsxBiosActivity" android:exported="false" />
+        <activity android:name=".settings.PsxPerformanceActivity" android:exported="false" />
         <activity android:name=".artwork.ArtworkActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity android:name=".settings.RomFoldersActivity" android:exported="false" />

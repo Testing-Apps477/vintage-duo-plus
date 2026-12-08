@@ -69,6 +69,7 @@ class ArtworkFolderIndex private constructor(private val images: List<Image>) {
             Platform.SNES to setOf("snes", "sfc", "super nintendo", "nintendo - super nintendo entertainment system"),
             Platform.NES to setOf("nes", "famicom", "nintendo", "nintendo entertainment system", "nintendo - nintendo entertainment system"),
             Platform.NDS to setOf("nds", "ds", "nintendo ds", "nintendo - nintendo ds"),
+            Platform.PSX to setOf("psx", "ps1", "playstation", "sony - playstation"),
         )
 
         /** Cover-like folders, best first. */

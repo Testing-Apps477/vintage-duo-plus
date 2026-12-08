@@ -52,6 +52,11 @@ import com.khumam.gbaduo.emu.GameDisc
 import com.khumam.gbaduo.ds.DsBios
 import com.khumam.gbaduo.ds.DsSettings
 import com.khumam.gbaduo.ds.RomMount
+import com.khumam.gbaduo.disc.Bios
+import com.khumam.gbaduo.disc.DiscFiles
+import com.khumam.gbaduo.disc.DiscMount
+import com.khumam.gbaduo.disc.PsxSettings
+import com.khumam.gbaduo.emu.NativeDisc
 import com.khumam.gbaduo.emu.GameView
 import com.khumam.gbaduo.emu.InputMapper
 import com.khumam.gbaduo.emu.PerfOverlaySettings
@@ -180,14 +185,20 @@ class PlayerActivity : Activity() {
         else ready(runCatching { readGameSource(romUriString, romFileName) })
     }
 
-    /** The game to start: its ROM's bytes ([rom]), or for a DS game where the core opens it ([disc]). */
+    /** The game to start: its ROM's bytes ([rom]), or for a DS or PS1 game where the core opens it ([disc]). */
     private data class GameSource(val rom: RomArchive.Rom?, val disc: GameDisc?, val header: RomHeader, val crc32: Long, val storage: GameStorage)
 
     /** DS: the ROM, linked or unpacked where the core can open it; closed once the core has let go of the game. */
     @Volatile private var romMount: RomMount? = null
 
-    private fun readGameSource(uri: String, fileName: String): GameSource =
-        if (plannedConsole == Console.NDS) readDsGame(uri, fileName) else readRomGame(uri, fileName)
+    /** PS1: the disc's files, linked where the core can open them; closed once the core has let go of the game. */
+    @Volatile private var discMount: DiscMount? = null
+
+    private fun readGameSource(uri: String, fileName: String): GameSource = when (plannedConsole) {
+        Console.NDS -> readDsGame(uri, fileName)
+        Console.PSX -> readPsxGame(uri, fileName)
+        else -> readRomGame(uri, fileName)
+    }
 
     private fun readRomGame(uri: String, fileName: String): GameSource {
         val started = android.os.SystemClock.elapsedRealtime()
@@ -228,6 +239,27 @@ class PlayerActivity : Activity() {
         return GameSource(null, disc, header, crc32, storage)
     }
 
+    /**
+     * PS1: lays the game's files out for the core (see DiscMount) and works out who the game is: its disc's serial
+     * ("SLUS-00892"), or its title without a serial, which keeps its memory card and states together.
+     */
+    private fun readPsxGame(uri: String, fileName: String): GameSource {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val mount = DiscMount.open(this, Uri.parse(uri), fileName)
+        discMount = mount
+        GameMarksStore.recordPlayed(this, fileName)   // feeds the home screen's Recent filter
+        val serial = NativeDisc.serial(mount.firstDisc).orEmpty()
+        val title = mount.listed.title
+        val crc32 = DiscFiles.identityCrc32(serial, title)
+        android.util.Log.i("PS1Startup", "disc ${mount.path}: serial '$serial', ${android.os.SystemClock.elapsedRealtime() - started} ms")
+        val header = RomHeader(Platform.PSX, title, serial)
+        GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
+        val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        storage.ensureDirs()
+        val disc = GameDisc(mount.path, Bios.linkInto(this, mount.dir).absolutePath, serial, crc32)
+        return GameSource(null, disc, header, crc32, storage)
+    }
+
     private fun startGame(source: GameSource) {
         if (isFinishing || isDestroyed) return
         // Each console has its own native library and a process can load only one: another console's game needs a
@@ -236,9 +268,11 @@ class PlayerActivity : Activity() {
         // was read: when that guess was wrong (an archive), start again knowing the console.
         val console = source.header.platform.console
         val isDs = console == Console.NDS
-        val setUpWrong = isDs != (source.disc != null) || (BuildConfig.SINGLE_SCREEN && isDs != (dsScreens != null))
+        val opensFile = isDs || console == Console.PSX
+        val setUpWrong = opensFile != (source.disc != null) || (BuildConfig.SINGLE_SCREEN && isDs != (dsScreens != null))
         if (!NativeLibs.canRun(console) || setUpWrong) {
             romMount?.close()
+            discMount?.close()
             ProcessRestart.relaunch(this, Intent(intent).putExtra(EXTRA_CONSOLE, console.id))
             return
         }
@@ -269,7 +303,7 @@ class PlayerActivity : Activity() {
 
         // With a save folder set, take in newer saves from it (another device) before the
         // core opens game.sav, then mirror changes out while playing.
-        input = InputMapper(ControlPrefs.load(this))
+        input = InputMapper(ControlPrefs.load(this).forConsole(Console.current))
         audioOut = AudioOut()
         val gameView = findViewById<GameView>(R.id.game_view)
         savedShader = ShaderSettings.forGame(this, storage.settings)
@@ -299,7 +333,12 @@ class PlayerActivity : Activity() {
         val ambientOn = storage.settings.getString(GameSettingsKeys.AMBIENT) == GameSettingsKeys.AMBIENT_ON
         gameView.setAmbient(ambientOn)
         // DS: the picture and performance settings, before the core first reads its options.
-        if (disc != null) { NativeLibs.load(Console.NDS); DsSettings.apply(this) }
+        when (Console.current) {
+            Console.NDS -> { NativeLibs.load(Console.NDS); DsSettings.apply(this) }
+            // PS1: the performance settings and BIOS choice, before the core first reads its options.
+            Console.PSX -> { NativeLibs.load(Console.PSX); PsxSettings.apply(this) }
+            else -> Unit
+        }
         emu = EmuThread(rom?.bytes, disc, storage.saveFile.absolutePath, gameView, audioOut, input, dsScreens?.second)
         dsScreens?.let { screens ->
             screens.emu = emu
@@ -339,6 +378,7 @@ class PlayerActivity : Activity() {
         // native startup is still using it. Both resources belong to this one session.
         emu.onStopped = {
             romMount?.close() // the core has let go of the ROM
+            discMount?.close()
             saveMirror?.finish()
             if (BuildConfig.SINGLE_SCREEN) audioOut.release()
         }
@@ -453,7 +493,11 @@ class PlayerActivity : Activity() {
                                     { host.setPictureInPicture(!host.pictureInPicture) }),
                             )
                         } ?: emptyList(),
-                        onPerformance = if (Console.current != Console.NDS) null else { done: () -> Unit -> DsSettings.showMenu(this@PlayerActivity, done) },
+                        onPerformance = when (Console.current) {
+                            Console.NDS -> fun(done: () -> Unit) { DsSettings.showMenu(this@PlayerActivity, done) }
+                            Console.PSX -> fun(done: () -> Unit) { PsxSettings.showMenu(this@PlayerActivity, done) }
+                            else -> null
+                        },
                         screenLayout = singleScreen?.let { host ->
                             dsScreens?.let { screens ->
                                 Pair({ "Screen layout: " + (DsLayout.current(host, emu.mainScreen)?.label ?: host.screenModeLabel) },
@@ -985,7 +1029,7 @@ class PlayerActivity : Activity() {
             emu.join(1000)
         }
         if (::audioOut.isInitialized && (!BuildConfig.SINGLE_SCREEN || !::emu.isInitialized)) audioOut.release()
-        if (!::emu.isInitialized || !emu.isAlive) romMount?.close()
+        if (!::emu.isInitialized || !emu.isAlive) { romMount?.close(); discMount?.close() }
         window.decorView.removeCallbacks(reclaimFocus)
         companionPresentation?.dismiss()
         companionOverlay?.destroy()

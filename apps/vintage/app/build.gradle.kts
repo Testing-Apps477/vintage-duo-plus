@@ -42,7 +42,7 @@ android {
         // Workflow builds count up within a version, so each one installs as an update over the last.
         versionCode = 1.let { base -> if (updateBuild > 0) base * 10_000 + updateBuild else base }
         // Packs ask for a minimum app version against the GBA Duo base this is built on (1.0.5).
-        versionName = "1.0.5-vintage.2" + if (singleScreen) "-ss" else ""
+        versionName = "1.0.5-vintage.3" + if (singleScreen) "-ss" else ""
         buildConfigField("boolean", "SINGLE_SCREEN", singleScreen.toString())
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         buildConfigField("int", "UPDATE_BUILD", updateBuild.toString())
@@ -120,6 +120,8 @@ android {
 }
 
 dependencies {
+    // The PlayStation core (libretro.so), which cpp/psx/core.c opens with dlopen.
+    implementation(project(":psxcore"))
     implementation("androidx.documentfile:documentfile:1.0.1")
     // .7z ROM archives (RomArchive); xz is its LZMA/LZMA2 codec.
     implementation("org.apache.commons:commons-compress:1.27.1")

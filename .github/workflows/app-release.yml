@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       app:
-        description: Folder under apps/, also the release tag prefix (gba, snes, nes, nds, ps1)
+        description: Folder under apps/, also the release tag prefix (vintage)
         type: string
         required: true
       engine:

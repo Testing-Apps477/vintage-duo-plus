@@ -94,13 +94,19 @@ class RomLibrary(private val context: Context) {
         return entries
     }
 
-    /** Blocking (reads the whole ROM on a cache miss): call off the main thread. */
+    /** Blocking (reads the whole ROM, or a disc's directory, on a cache miss): call off the main thread. */
     fun crc32(entry: RomEntry): Long? {
         val uri = entry.uri ?: return null
         val key = uri.toString()
         index.crc32(key, entry.size, entry.lastModified)?.let { return it }
         val crc = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it.buffered(256 * 1024)) }
+            if (entry.platform == Platform.PSX) {
+                // A disc's identity is its serial (or its title), the same the player gives it: see DiscFiles.identityCrc32.
+                com.khumam.gbaduo.disc.DiscMount.open(context, uri, entry.fileName).use { mount ->
+                    val serial = com.khumam.gbaduo.emu.NativeDisc.serial(mount.firstDisc)
+                    com.khumam.gbaduo.disc.DiscFiles.identityCrc32(serial, mount.listed.title)
+                }
+            } else context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it.buffered(256 * 1024)) }
         }.getOrNull() ?: return null
         index.put(key, entry.size, entry.lastModified, crc)
         return crc
@@ -117,6 +123,8 @@ class RomLibrary(private val context: Context) {
      */
     fun createPatchedCopy(entry: RomEntry, patchName: String, patch: ByteArray): String {
         val uri = entry.uri ?: throw java.io.IOException("No file for ${entry.fileName}")
+        // A disc is hundreds of megabytes: PCSX ReARMed applies .ppf patches itself, nothing is rewritten here.
+        if (entry.platform == Platform.PSX) throw java.io.IOException("Discs can't be patched here yet")
         val rom = context.contentResolver.openInputStream(uri)?.use { RomArchive.readRom(entry.fileName, it) }
             ?: throw java.io.IOException("Could not read ${entry.fileName}")
         val patched = RomPatch.apply(rom.bytes, patch, patchName)
@@ -142,35 +150,63 @@ class RomLibrary(private val context: Context) {
         }
     }
 
-    /** A library file as its folder's children query describes it. */
-    private class RomFile(val uri: Uri, val name: String, val size: Long, val lastModified: Long)
+    /** A library file as its folder's children query describes it; [title] is a disc's (see DiscFiles), null for a ROM. */
+    private class RomFile(val uri: Uri, val name: String, val size: Long, val lastModified: Long, val title: String? = null)
 
+    /**
+     * Every ROM and zip, and each folder's PS1 discs as [com.khumam.gbaduo.disc.DiscFiles.select] lists them: a game's
+     * .cue or .m3u, not its track files or the discs a playlist plays, and a set of discs named alike as its first disc.
+     */
     private fun collectRomFiles(resolver: ContentResolver, tree: Uri): List<RomFile> {
-        val out = ArrayList<RomFile>()
-        fun walk(docId: String, depth: Int) {
+        val roms = ArrayList<RomFile>()
+        val discs = ArrayList<RomFile>()
+        val placed = ArrayList<com.khumam.gbaduo.disc.DiscFiles.InFolder>()
+        fun walk(docId: String, folderName: String, parentId: String, depth: Int) {
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
-            val subfolders = ArrayList<String>()
+            val subfolders = ArrayList<Pair<String, String>>()
+            val discFiles = ArrayList<RomFile>()
             resolver.query(children, CHILD_COLUMNS, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getString(0) ?: continue
                     val name = c.getString(1) ?: continue
                     if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
                         // Hidden folders (.Trash, .thumbnails...) never hold the player's ROMs.
-                        if (!name.startsWith(".")) subfolders += id
+                        if (!name.startsWith(".")) subfolders += id to name
                     } else if (RomArchive.isLibraryFileName(name)) {
                         val size = if (c.isNull(3)) 0 else c.getLong(3)
                         val modified = if (c.isNull(4)) 0 else c.getLong(4)
-                        out += RomFile(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, size, modified)
+                        val file = RomFile(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, size, modified)
+                        if (com.khumam.gbaduo.disc.DiscFiles.isDisc(name)) discFiles += file else roms += file
                     }
                 }
             } ?: if (depth == 0) throw java.io.IOException("Could not list $tree") else return
-            if (depth < MAX_DEPTH) subfolders.forEach { walk(it, depth + 1) }
+            if (discFiles.isNotEmpty()) {
+                val byName = discFiles.associateBy { it.name }
+                val read: (String) -> String? = { name ->
+                    byName[name]?.takeIf { it.size in 0..SHEET_MAX_BYTES }?.let { file ->
+                        runCatching { resolver.openInputStream(file.uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+                    }
+                }
+                for (listed in com.khumam.gbaduo.disc.DiscFiles.select(discFiles.map { it.name }, read)) {
+                    val file = byName[listed.fileName] ?: continue
+                    discs += RomFile(file.uri, file.name, file.size, file.lastModified, listed.title)
+                    placed += com.khumam.gbaduo.disc.DiscFiles.InFolder(parentId, folderName, listed)
+                }
+            }
+            if (depth < MAX_DEPTH) subfolders.forEach { (id, name) -> walk(id, name, docId, depth + 1) }
         }
-        walk(DocumentsContract.getTreeDocumentId(tree), 0)
-        return out
+        walk(DocumentsContract.getTreeDocumentId(tree), "", "", 0)
+        // A game whose discs are each in a folder of their own is one entry too, under its first disc.
+        val (hidden, titles) = com.khumam.gbaduo.disc.DiscFiles.splitSets(placed)
+        return roms + discs.indices.filter { it !in hidden }.map { i ->
+            val file = discs[i]
+            titles[i]?.let { RomFile(file.uri, file.name, file.size, file.lastModified, it) } ?: file
+        }
     }
 
     private fun readEntry(resolver: ContentResolver, file: RomFile): RomEntry? {
+        // A disc has no header to read: its title is its file name's (a disc set's without the disc tag).
+        file.title?.let { return RomEntry(file.uri, file.name, it, "", Platform.PSX, file.size, file.lastModified) }
         val key = file.uri.toString()
         val header = index.header(key, file.size, file.lastModified) ?: run {
             // For a zip, the header (and the platform fallback) come from the ROM inside;
@@ -193,6 +229,9 @@ class RomLibrary(private val context: Context) {
             val patch = patchName.substringBeforeLast('.')
             return "$game [$patch].$ext".replace(Regex("[\\\\/:*?\"<>|]"), "_")
         }
+
+        /** Larger "sheets" (.cue, .m3u) aren't read: they aren't sheets. */
+        private const val SHEET_MAX_BYTES = 256L * 1024
 
         /** How many folders deep a library folder is scanned; a guard against runaway trees. */
         private const val MAX_DEPTH = 8

@@ -23,7 +23,8 @@ object TouchControlsSettings {
  * which `GbaKeys` bits a touch at a point presses. Pure (no Android types), so it is unit tested.
  *
  * D-pad bottom-left, A, B, X and Y bottom-right (the SNES diamond), L and R in the top
- * corners, Select and Start along the bottom middle, and a small menu button under L.
+ * corners, Select and Start along the bottom middle, and a small menu button under L. The PS1 has its
+ * shapes in the diamond (Triangle on top, Circle right, Cross bottom, Square left), and L2|L1 and R1|R2 up top.
  * [density] is px per dp.
  */
 class TouchLayout(val width: Float, val height: Float, density: Float) {
@@ -47,27 +48,34 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
     val dpadY = height - margin - dpadR
 
     private val console = com.khumam.gbaduo.emu.Console.current
-    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES || console == com.khumam.gbaduo.emu.Console.NDS
+    private val psx = console == com.khumam.gbaduo.emu.Console.PSX
+    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES || console == com.khumam.gbaduo.emu.Console.NDS || psx
 
     // The SNES diamond: X on top, A right, B bottom, Y left. The GBA and NES: B and A side by side, A higher.
     private val faceR = if (diamond) r * 0.82f else r
     private val faceStep = r * 1.3f
     private val faceX = width - margin - faceStep - faceR
-    val a = if (diamond) Round(GbaKeys.A, "A", faceX + faceStep, dpadY, faceR)
+    val a = if (diamond) Round(GbaKeys.A, if (psx) "○" else "A", faceX + faceStep, dpadY, faceR)
         else Round(GbaKeys.A, "A", width - margin - r, dpadY - r * 0.75f, r)
-    val b = if (diamond) Round(GbaKeys.B, "B", faceX, dpadY + faceStep, faceR)
+    val b = if (diamond) Round(GbaKeys.B, if (psx) "✕" else "B", faceX, dpadY + faceStep, faceR)
         else Round(GbaKeys.B, "B", width - margin - r * 3.4f, dpadY + r * 0.75f, r)
-    val xButton = Round(GbaKeys.X, "X", faceX, dpadY - faceStep, faceR)
-    val yButton = Round(GbaKeys.Y, "Y", faceX - faceStep, dpadY, faceR)
+    val xButton = Round(GbaKeys.X, if (psx) "△" else "X", faceX, dpadY - faceStep, faceR)
+    val yButton = Round(GbaKeys.Y, if (psx) "□" else "Y", faceX - faceStep, dpadY, faceR)
     private val face = if (diamond) listOf(a, b, xButton, yButton) else listOf(a, b)
     val menu = Round(MENU, "≡", margin + r * 0.7f, margin + r * 1.5f + r * 0.6f + 12f * density, r * 0.6f)
 
-    private val shoulderW = r * 3.4f
-    private val shoulderH = r * 1.5f
+    private val shoulderW = if (psx) r * 2.6f else r * 3.4f
+    private val shoulderH = if (psx) r * 1.3f else r * 1.5f
+    private val shoulderGap = r * 0.3f
     // The NES has no shoulder buttons: there they are turbo B and turbo A (core.c).
     private val nes = console == com.khumam.gbaduo.emu.Console.NES
-    val l = Pill(GbaKeys.L, if (nes) "TURBO B" else "L", margin, margin, margin + shoulderW, margin + shoulderH)
-    val rShoulder = Pill(GbaKeys.R, if (nes) "TURBO A" else "R", width - margin - shoulderW, margin, width - margin, margin + shoulderH)
+    // The PS1: L2 and R2 outside, L1 and R1 nearer the middle, as the pad's shoulders read from the front.
+    private val innerOffset = if (psx) shoulderW + shoulderGap else 0f
+    val l = Pill(GbaKeys.L, if (nes) "TURBO B" else if (psx) "L1" else "L", margin + innerOffset, margin, margin + innerOffset + shoulderW, margin + shoulderH)
+    val rShoulder = Pill(GbaKeys.R, if (nes) "TURBO A" else if (psx) "R1" else "R",
+        width - margin - innerOffset - shoulderW, margin, width - margin - innerOffset, margin + shoulderH)
+    private val l2 = Pill(GbaKeys.L2, "L2", margin, margin, margin + shoulderW, margin + shoulderH)
+    private val r2 = Pill(GbaKeys.R2, "R2", width - margin - shoulderW, margin, width - margin, margin + shoulderH)
 
     private val smallW = r * 2.2f
     private val smallH = r * 0.85f
@@ -77,7 +85,7 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
     val start = Pill(GbaKeys.START, "START", width / 2 + smallGap / 2, smallBottom - smallH, width / 2 + smallGap / 2 + smallW, smallBottom)
 
     val rounds = face + menu
-    val pills = listOf(l, rShoulder, select, start)
+    val pills = if (psx) listOf(l, l2, rShoulder, r2, select, start) else listOf(l, rShoulder, select, start)
 
     /** The bits a finger at ([x], [y]) presses, including [MENU]; 0 for empty space. */
     fun hit(x: Float, y: Float): Int {

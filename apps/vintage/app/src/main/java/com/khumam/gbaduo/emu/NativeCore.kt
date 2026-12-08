@@ -4,9 +4,9 @@ import java.nio.ByteBuffer
 
 /**
  * Thin JNI wrapper around the loaded console's native core: mGBA for GBA, GB and GBC, snes9x or FCEUmm (through
- * libretro) for SNES and NES, melonDS for the DS. Which one is [Console.current] when this is first touched (see
+ * libretro) for SNES and NES, melonDS for the DS, PCSX ReARMed (through libretro) for the PS1. Which one is [Console.current] when this is first touched (see
  * [NativeLibs]). One loaded game at a time (process-global). The game's layout size is [Console.frameWidth] x
- * [Console.frameHeight]. Calls marked DS exist only in the DS library.
+ * [Console.frameHeight]. Calls marked DS exist only in the DS library, PS1 only in the PS1 library; DS/PS1 in both.
  */
 object NativeCore {
     /** DS: [screenBuffer]'s screens. */
@@ -19,7 +19,7 @@ object NativeCore {
 
     external fun selfTest(): Boolean
 
-    /** Not the DS: loads [rom] bytes and attaches/creates SRAM at [savePath]. False on failure (bad ROM). */
+    /** GBA, SNES and NES: loads [rom] bytes and attaches/creates SRAM at [savePath]. False on failure (bad ROM). */
     external fun load(rom: ByteArray, savePath: String): Boolean
 
     /**
@@ -29,6 +29,13 @@ object NativeCore {
      * packs, cheats and [crc32] report. False when the core can't run it.
      */
     external fun loadFile(romPath: String, savePath: String, systemDir: String, crc32: Long): Boolean
+
+    /**
+     * PS1: starts the disc at [gamePath] (a file the core reads as it plays: see DiscMount), with the memory card in
+     * slot 1 at [savePath] and the BIOS files in [systemDir]. [serial] and [crc32] are the game's identity, which
+     * packs, cheats and [gameCode] / [crc32] report. False when the core can't run it.
+     */
+    external fun loadDisc(gamePath: String, savePath: String, systemDir: String, serial: String, crc32: Long): Boolean
 
     /** Runs one frame with the given key bitmask (see [GbaKeys]: X and Y are the SNES's and the DS's, or NES turbo A and B). */
     external fun runFrame(keys: Int)
@@ -40,7 +47,8 @@ object NativeCore {
     external fun setLidClosed(closed: Boolean)
 
     /**
-     * DS: sets a core option (see DsSettings): "renderer" software|opengl, "scale" 1-8, "better_polygons", "threaded",
+     * DS/PS1: sets a core option. PS1: a `pcsx_rearmed_*` name (see PsxSettings); null goes back to the core's
+     * default. DS (see DsSettings): "renderer" software|opengl, "scale" 1-8, "better_polygons", "threaded",
      * "jit" (from the next game) and "interpolation" on|off. Any thread, with or without a game: a running game picks
      * it up at its next frame.
      */
@@ -52,13 +60,16 @@ object NativeCore {
     /** The loaded game's frames a second (60.0988 for an NTSC SNES, 59.83 for the DS); 0 without a game. */
     external fun frameRate(): Double
 
-    /** DS: a cartridge has one "disc": 1 with a game, 0 without. */
+    /** DS/PS1: how many discs the game has (a DS cartridge is one; a PS1 .m3u, multi-disc .pbp or disc set more); 0 without a game. */
     external fun discCount(): Int
 
+    /** DS/PS1: the disc that is in, 0-based. */
     external fun discIndex(): Int
 
+    /** DS/PS1: disc [index]'s label (its file name), or null. */
     external fun discLabel(index: Int): String?
 
+    /** DS/PS1, emu thread, between frames: opens the lid, puts disc [index] in and closes it. */
     external fun setDisc(index: Int): Boolean
 
     /**
@@ -234,7 +245,7 @@ object GbaKeys {
     // SNES and DS X and Y; on the NES, turbo A and turbo B. The GBA has neither.
     const val X = 1 shl 10
     const val Y = 1 shl 11
-    // No console here has these yet: kept so shared code that names them builds; nothing presses them.
+    // The PlayStation's second shoulder buttons and the sticks' buttons (DualShock games only).
     const val L2 = 1 shl 12
     const val R2 = 1 shl 13
     const val L3 = 1 shl 14
@@ -242,4 +253,14 @@ object GbaKeys {
 
     /** Every button bit. */
     const val ALL = 0xfff
+}
+
+/** The app's own reads of a PlayStation disc (the core reads it on its own while it plays): disc.c, in its own library so any process can use it. */
+object NativeDisc {
+    init {
+        System.loadLibrary("vdp_disc")
+    }
+
+    /** The serial ("SLUS-00892") of the disc at [path] (.cue, .chd, .iso, .pbp, or an .m3u's first disc); null if none. Blocking. */
+    @JvmStatic external fun serial(path: String): String?
 }

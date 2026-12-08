@@ -158,6 +158,26 @@ data class ControlScheme(
         )
     }
 
+    /**
+     * The scheme as [console]'s game plays it; nothing is saved. The PS1 pad has L2 and R2 too: they go on the
+     * controller's L2 and R2 (when no other game button uses them), and a quick menu or fast-forward that was on
+     * those keys moves to the stick clicks, which the digital pad doesn't use.
+     */
+    fun forConsole(console: com.khumam.gbaduo.emu.Console): ControlScheme {
+        if (console != com.khumam.gbaduo.emu.Console.PSX) return this
+        val extra = mapOf(GbaKeys.L2 to KeyEvent.KEYCODE_BUTTON_L2, GbaKeys.R2 to KeyEvent.KEYCODE_BUTTON_R2)
+            .filter { (bit, key) -> bit !in buttons && key !in buttons.values }
+        if (extra.isEmpty()) return this
+        val taken = extra.values.toSet()
+        val spare = ArrayDeque(listOf(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)
+            .filter { key -> key !in buttons.values && actions.values.none { it is Binding.Single && it.keyCode == key } })
+        val moved = actions.mapNotNull { (action, binding) ->
+            if (binding !is Binding.Single || binding.keyCode !in taken) action to binding
+            else spare.removeFirstOrNull()?.let { action to Binding.Single(it) }
+        }.toMap()
+        return copy(buttons = buttons + extra, actions = moved)
+    }
+
     companion object {
         val DEFAULT = ControlScheme(
             buttons = mapOf(

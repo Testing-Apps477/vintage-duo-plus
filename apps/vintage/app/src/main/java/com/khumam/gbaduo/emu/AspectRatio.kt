@@ -6,7 +6,8 @@ import android.content.Context
  * The shape of the game picture (Settings > Aspect ratio). [ratio] is width / height; null means
  * "the game's own" for [ORIGINAL]: a SNES or NES game's 4:3 TV picture ([Console.displayAspect]), as RetroArch shows
  * it, or a handheld game's own pixel grid; the screen's own for [STRETCH], which fills it edge to edge.
- * [SQUARE_PIXELS] is the SNES and NES 256x224 grid with square pixels (the same as Original for the handhelds).
+ * [SQUARE_PIXELS] is the SNES and NES 256x224 grid with square pixels (the same as Original for the
+ * other consoles: see [forConsole]).
  */
 enum class AspectRatio(val id: String, val displayName: String, val ratio: Float?) {
     ORIGINAL("original", "Original", null),
@@ -18,6 +19,10 @@ enum class AspectRatio(val id: String, val displayName: String, val ratio: Float
 
     companion object {
         fun byId(id: String?): AspectRatio = entries.firstOrNull { it.id == id } ?: ORIGINAL
+
+        /** [chosen] as [console] can show it: Square pixels is a SNES/NES shape, Original for the rest. */
+        fun forConsole(chosen: AspectRatio, console: Console): AspectRatio =
+            if (chosen == SQUARE_PIXELS && console != Console.SNES && console != Console.NES) ORIGINAL else chosen
     }
 }
 

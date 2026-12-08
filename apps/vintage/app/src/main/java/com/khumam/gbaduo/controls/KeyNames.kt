@@ -31,7 +31,8 @@ object KeyNames {
      * What the pad calls its buttons. X and Y are the SNES's; the NES drives FCEUmm's turbo A and B with X and R and
      * with Y and L. With no game running (the settings pages) both uses are named.
      */
-    fun gameButton(bit: Int, console: com.khumam.gbaduo.emu.Console? = null): String = when (bit) {
+    fun gameButton(bit: Int, console: com.khumam.gbaduo.emu.Console? = null): String =
+        if (console == com.khumam.gbaduo.emu.Console.PSX) psxButton(bit) else when (bit) {
         GbaKeys.A -> "A"
         GbaKeys.B -> "B"
         GbaKeys.X -> when (console) { com.khumam.gbaduo.emu.Console.NES -> "Turbo A"; null -> "X (NES turbo A)"; else -> "X" }
@@ -44,6 +45,21 @@ object KeyNames {
         GbaKeys.DOWN -> "Down"
         GbaKeys.LEFT -> "Left"
         else -> "Right"
+    }
+
+    /** What the PlayStation pad calls its buttons: A is Circle, B Cross, X Triangle, Y Square, where the SNES had them. */
+    private fun psxButton(bit: Int): String = when (bit) {
+        GbaKeys.A -> "Circle"
+        GbaKeys.B -> "Cross"
+        GbaKeys.X -> "Triangle"
+        GbaKeys.Y -> "Square"
+        GbaKeys.L -> "L1"
+        GbaKeys.R -> "R1"
+        GbaKeys.L2 -> "L2"
+        GbaKeys.R2 -> "R2"
+        GbaKeys.L3 -> "L3"
+        GbaKeys.R3 -> "R3"
+        else -> gameButton(bit)
     }
 
     private fun fallback(keyCode: Int): String {

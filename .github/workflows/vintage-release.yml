@@ -22,10 +22,10 @@ jobs:
     uses: ./.github/workflows/app-release.yml
     with:
       app: vintage
-      engine: engine/mgba engine/snes9x engine/fceumm engine/melonDS
+      engine: engine/mgba engine/snes9x engine/fceumm engine/melonDS engine/pcsx_rearmed
       label: 'Vintage Duo Plus'
       apk-name: Vintage-Duo-Plus.apk
-      notes: "Vintage Duo Plus: GBA, GB, GBC, SNES and NES in one app, full-screen Single Screen build."
+      notes: "Vintage Duo Plus: GBA, GB, GBC, SNES, NES, DS and PS1 in one app, full-screen Single Screen build."
     secrets:
       keystore: ${{ secrets.VDP_KEYSTORE_B64 }}
       keystore-password: ${{ secrets.VDP_KEYSTORE_PASSWORD }}

@@ -1,4 +1,5 @@
 -keep class com.khumam.gbaduo.emu.NativeCore { *; }
+-keep class com.khumam.gbaduo.emu.NativeDisc { *; }
 -keep class com.khumam.gbaduo.debug.StudioMemory { *; }
 -keep class com.khumam.gbaduo.emu.RewindNative { *; }
 -keep class com.khumam.gbaduo.cheats.CheatNative { *; }

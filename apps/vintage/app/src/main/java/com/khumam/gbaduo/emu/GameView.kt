@@ -397,7 +397,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         fun fitFor(videoWidth: Int, videoHeight: Int, surfaceW: Int, surfaceH: Int): ViewportSize {
             val console = Console.current
             val tv = console.displayAspect
-            val chosen = (aspectOverride ?: aspect).let { if (it == AspectRatio.SQUARE_PIXELS && tv == null) AspectRatio.ORIGINAL else it }
+            val chosen = AspectRatio.forConsole(aspectOverride ?: aspect, console)
             return if (tv == null) ScreenFit.viewport(surfaceW, surfaceH, videoWidth, videoHeight, chosen, integerScale)
             else ScreenFit.viewport(
                 surfaceW, surfaceH, videoWidth, videoHeight, chosen, integerScale,

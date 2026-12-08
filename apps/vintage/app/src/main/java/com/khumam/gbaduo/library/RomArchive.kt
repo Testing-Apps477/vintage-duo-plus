@@ -25,12 +25,12 @@ object RomArchive {
     private const val SEVEN_Z_MEMORY_LIMIT_KB = 256 * 1024
 
     /**
-     * What the library lists: bare ROMs and zips (which may turn out to hold none).
-     * Not the 4 KB "._name" AppleDouble files macOS leaves beside each file it
+     * What the library lists: bare ROMs, zips (which may turn out to hold none) and PS1 discs (too big to unpack
+     * from an archive: never zipped). Not the 4 KB "._name" AppleDouble files macOS leaves beside each file it
      * copies to a FAT/exFAT card.
      */
     fun isLibraryFileName(name: String): Boolean =
-        !name.startsWith("._") && (RomHeader.isRomFileName(name) || isArchiveName(name))
+        !name.startsWith("._") && (RomHeader.isRomFileName(name) || isArchiveName(name) || com.khumam.gbaduo.disc.DiscFiles.isDisc(name))
 
     /**
      * The whole ROM: [input] itself for a bare ROM, the first ROM entry for a zip; null if a zip has none.

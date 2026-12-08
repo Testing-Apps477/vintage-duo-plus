@@ -7,6 +7,7 @@ enum class Platform(val id: String, val label: String) {
     SNES("snes", "SNES"),
     NES("nes", "NES"),
     NDS("nds", "DS"),
+    PSX("psx", "PS1"),
     ;
 
     /** The system whose core runs this platform's games. */
@@ -15,6 +16,7 @@ enum class Platform(val id: String, val label: String) {
         SNES -> com.khumam.gbaduo.emu.Console.SNES
         NES -> com.khumam.gbaduo.emu.Console.NES
         NDS -> com.khumam.gbaduo.emu.Console.NDS
+        PSX -> com.khumam.gbaduo.emu.Console.PSX
     }
 
     companion object {
@@ -57,6 +59,7 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
             in SNES_EXTENSIONS -> Platform.SNES
             in NES_EXTENSIONS -> Platform.NES
             in NDS_EXTENSIONS -> Platform.NDS
+            in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS -> Platform.PSX
             else -> null
         }
 
@@ -71,6 +74,9 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
                     val title = ascii(header, 0x00, 12)
                     return RomHeader(Platform.NDS, title.ifBlank { fileName.substringBeforeLast('.') }, ascii(header, 0x0C, 4))
                 }
+                // A PS1 disc has no cartridge header: the file name gives the title (the serial comes from the disc).
+                in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS ->
+                    return RomHeader(Platform.PSX, com.khumam.gbaduo.disc.DiscFiles.title(fileName).ifBlank { fileName }, "")
             }
             val platform = detectPlatform(fileName, header)
             return if (platform == Platform.GBA) parseGba(fileName, header) else parseGb(fileName, header, platform)

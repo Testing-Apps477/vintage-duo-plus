@@ -68,6 +68,7 @@ class LibretroArtworkProvider(
         Platform.SNES -> "Nintendo - Super Nintendo Entertainment System"
         Platform.NES -> "Nintendo - Nintendo Entertainment System"
         Platform.NDS -> "Nintendo - Nintendo DS"
+        Platform.PSX -> "Sony - PlayStation"
     }) + "/Named_Boxarts/"
 
     companion object {

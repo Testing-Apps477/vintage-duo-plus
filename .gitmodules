@@ -10,6 +10,6 @@
 [submodule "apps/vintage/engine/melonDS"]
 	path = apps/vintage/engine/melonDS
 	url = https://github.com/rafaelvcaetano/melonDS-android-lib.git
-[submodule "apps/ps1/engine/pcsx_rearmed"]
-	path = apps/ps1/engine/pcsx_rearmed
+[submodule "apps/vintage/engine/pcsx_rearmed"]
+	path = apps/vintage/engine/pcsx_rearmed
 	url = https://github.com/libretro/pcsx_rearmed.git

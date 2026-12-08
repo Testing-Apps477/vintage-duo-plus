@@ -23,8 +23,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * A DS game as the core opens it: the ROM at [path] (see RomMount), the folder with the player's own BIOS and
- * firmware ([systemDir], see DsBios) and the ROM's identity ([crc32]; 0 has the core work it out).
+ * A DS or PS1 game as the core opens it: the ROM or disc at [path] (see RomMount, DiscMount), the folder with the
+ * player's own BIOS ([systemDir], see DsBios, Bios) and the game's identity ([serial], a PS1 disc's; [crc32], 0 has
+ * the DS core work it out).
  */
 data class GameDisc(val path: String, val systemDir: String, val serial: String, val crc32: Long)
 
@@ -33,9 +34,9 @@ data class GameDisc(val path: String, val systemDir: String, val serial: String,
  * own rate (or faster under fast-forward) on its own thread.
  */
 class EmuThread(
-    /** The ROM for every console but the DS; null for a DS game, which the core opens from [disc]. */
+    /** The ROM for GBA, SNES and NES; null for a DS or PS1 game, which the core opens from [disc]. */
     romBytes: ByteArray?,
-    /** A DS game; null for the others. */
+    /** A DS or PS1 game; null for the others. */
     private val disc: GameDisc?,
     private val savePath: String,
     private val gameView: GameView,
@@ -45,8 +46,11 @@ class EmuThread(
     private val secondView: GameView? = null,
 ) : Thread("gbaduo-emu") {
 
+    /** The console this session plays. */
+    private val console = Console.current
+
     /** Both DS screens to draw (the main one and the other); the other consoles have one picture. */
-    private val dsScreens = disc != null
+    private val dsScreens = console == Console.NDS
 
     /**
      * Which DS screen [gameView] shows ([NativeCore.TOP_SCREEN] or [NativeCore.BOTTOM_SCREEN]); [secondView] and
@@ -458,7 +462,10 @@ class EmuThread(
 
     /** In its own frame so nothing in [run] keeps the ROM reachable once the core has copied it. */
     private fun loadCore(): Boolean {
-        disc?.let { return NativeCore.loadFile(it.path, savePath, it.systemDir, it.crc32) }
+        disc?.let {
+            return if (console == Console.PSX) NativeCore.loadDisc(it.path, savePath, it.systemDir, it.serial, it.crc32)
+            else NativeCore.loadFile(it.path, savePath, it.systemDir, it.crc32)
+        }
         val rom = romBytes ?: return false
         romBytes = null
         return NativeCore.load(rom, savePath)
@@ -751,7 +758,7 @@ class EmuThread(
 
     private fun servicePendingDisc() {
         val (index, finished) = pendingDisc.getAndSet(null) ?: return
-        finished?.invoke(dsScreens && NativeCore.setDisc(index))
+        finished?.invoke(disc != null && NativeCore.setDisc(index))
     }
 
     /** Thread-safe: restarts the game (a soft reset, like the console's reset button) between frames. */

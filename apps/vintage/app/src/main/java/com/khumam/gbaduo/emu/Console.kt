@@ -24,6 +24,8 @@ enum class Console(
     NES("nes", "NES", 256, 224, 4f / 3f, GbaKeys.ALL, "Nintendo - Nintendo Entertainment System", catalog("nes")),
     /** One DS screen; the game has two (see NativeCore.screenBuffer). */
     NDS("nds", "DS", 256, 192, 4f / 3f, GbaKeys.ALL, "Nintendo - Nintendo DS", catalog("nds")),
+    /** A TV picture: 256 to 640 wide and 224 to 480 tall, every mode shown at 4:3. L2/R2/L3/R3 too. */
+    PSX("psx", "PS1", 320, 240, 4f / 3f, 0xffff, "Sony - PlayStation", catalog("ps1")),
     ;
 
     val library: String get() = "vdp_$id"

@@ -42,7 +42,7 @@ object LauncherRomResolver {
             }
         } else target.lastPathSegment
         val name = fileName ?: throw IOException("Could not read the ROM filename.")
-        if (!RomArchive.isLibraryFileName(name)) throw IOException("Supported ROM files: .gba, .gb, .gbc, .sfc, .smc, .nes, .nds, .zip and .7z.")
+        if (!RomArchive.isLibraryFileName(name)) throw IOException("Supported ROM files: .gba, .gb, .gbc, .sfc, .smc, .nes, .nds, .zip, .7z, and PS1 .cue, .chd, .pbp, .m3u and .iso.")
         context.contentResolver.openInputStream(target)?.use {
             if (it.read() < 0) throw IOException("The ROM file is empty.")
         } ?: throw IOException("Could not open the ROM. Grant access to its folder in GBA Duo Dev.")

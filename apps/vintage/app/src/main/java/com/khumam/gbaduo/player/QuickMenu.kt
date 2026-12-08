@@ -10,7 +10,7 @@ import com.khumam.gbaduo.emu.TiltShift
 import java.text.DateFormat
 import java.util.Date
 
-/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, DS picture and performance, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
+/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, swap disc (PS1), DS or PS1 performance, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
 class QuickMenu(
     private val context: Context,
     private val emu: EmuThread,
@@ -29,7 +29,7 @@ class QuickMenu(
     private val onCheats: (((() -> Unit)) -> Unit)? = null,
     /** Single-screen only: each layout toggle's current label and the action that flips it. */
     private val screenToggles: List<Pair<() -> String, () -> Unit>> = emptyList(),
-    /** Opens the DS picture and performance settings; it calls back when closed. */
+    /** Opens the DS picture and performance, or PS1 performance, settings; it calls back when closed. */
     private val onPerformance: (((() -> Unit)) -> Unit)? = null,
     /** DS single-screen: the screen layout's current name, and the list to pick another from (calls back when closed). */
     private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
@@ -64,8 +64,17 @@ class QuickMenu(
                     })
                 }
             }
+            // A PS1 game on more than one disc: swap like opening the lid on the console.
+            val discs = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX)
+                com.khumam.gbaduo.emu.NativeCore.discCount() else 0
+            if (discs > 1) {
+                val current = com.khumam.gbaduo.emu.NativeCore.discIndex()
+                add(context.getString(R.string.swap_disc, current + 1, discs) to { showDiscPicker(discs, current) })
+            }
             onPerformance?.let { open ->
-                add(context.getString(R.string.ds_performance_menu) to {
+                val label = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX) R.string.psx_performance_menu
+                    else R.string.ds_performance_menu
+                add(context.getString(label) to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }
                 })
@@ -105,6 +114,26 @@ class QuickMenu(
             },
         )
         dialog = PixelMenuDialog(context, context.getString(R.string.restart_confirm_title), rows)
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
+    }
+
+    private fun showDiscPicker(count: Int, current: Int) {
+        val rows = (0 until count).map { index ->
+            val label = com.khumam.gbaduo.emu.NativeCore.discLabel(index)?.substringAfterLast('/')
+                ?.let { com.khumam.gbaduo.disc.DiscFiles.stem(it) } ?: "Disc ${index + 1}"
+            (if (index == current) "▶ $label" else label) to {
+                emu.requestDisc(index) { ok ->
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        android.widget.Toast.makeText(context,
+                            if (ok) context.getString(R.string.swap_disc_done, index + 1) else context.getString(R.string.swap_disc_failed),
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                emu.paused = false
+            }
+        }
+        dialog = PixelMenuDialog(context, context.getString(R.string.swap_disc_title), rows, focusIndex = current)
             .apply { setOnCancelListener { emu.paused = false } }
             .also { it.show() }
     }

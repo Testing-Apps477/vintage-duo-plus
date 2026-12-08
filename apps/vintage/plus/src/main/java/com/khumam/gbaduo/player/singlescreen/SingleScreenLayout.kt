@@ -314,8 +314,7 @@ internal object SingleScreenLayout {
     fun withDisplayOptions(base: Arrangement, nativeWidth: Int, nativeHeight: Int, chosenAspect: AspectRatio,
         integer: Boolean, wide: Boolean, originalShape: Float = nativeWidth.toFloat() / nativeHeight): Arrangement {
         // Square pixels is a SNES/NES choice; a handheld's own grid already is one.
-        val aspect = if (chosenAspect == AspectRatio.SQUARE_PIXELS && com.khumam.gbaduo.emu.Console.current.displayAspect == null)
-            AspectRatio.ORIGINAL else chosenAspect
+        val aspect = AspectRatio.forConsole(chosenAspect, com.khumam.gbaduo.emu.Console.current)
         val gba = nativeWidth == WideView.FRAME_WIDTH && nativeHeight == WideView.FRAME_HEIGHT
         val enabledWide = wide && gba
         if (aspect == AspectRatio.ORIGINAL && !integer && !enabledWide) return base

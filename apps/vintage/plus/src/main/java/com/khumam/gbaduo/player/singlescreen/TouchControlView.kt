@@ -38,12 +38,24 @@ internal class TouchControlView(
         else -> false
     }
 
+    private val psx get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX
+
+    /** The PS1 pad's shoulder buttons' names. */
+    private fun shoulderName(bit: Int): String = when (bit) {
+        GbaKeys.L2 -> "L2"
+        GbaKeys.R2 -> "R2"
+        GbaKeys.L -> "L1"
+        else -> "R1"
+    }
+
     init {
         isClickable = true
         isFocusable = false
         contentDescription = when (control) {
             Control.DPAD -> "D-pad"
-            Control.FACE -> "A and B"
+            Control.FACE -> if (psx) "Triangle, Circle, Cross and Square" else "A and B"
+            Control.L -> if (psx) "L2 and L1" else "L"
+            Control.R -> if (psx) "R1 and R2" else "R"
             Control.QUICK_SAVE -> "Quick save"
             Control.QUICK_LOAD -> "Quick load"
             Control.FAST_FORWARD -> "Fast-forward"
@@ -110,8 +122,9 @@ internal class TouchControlView(
             Control.DPAD -> TouchButtons.direction(x / width * 2 - 1, y / height * 2 - 1)
             Control.FACE -> faceButtons().filter { (_, rect) -> rect.contains(x, y) }
                 .fold(0) { mask, (bit, _) -> mask or bit }
-            Control.L -> GbaKeys.L
-            Control.R -> GbaKeys.R
+            // The PS1 has two shoulders per side, the second ones outside: L2 | L1 on the left, R1 | R2 on the right.
+            Control.L -> if (psx && x < width / 2f) GbaKeys.L2 else GbaKeys.L
+            Control.R -> if (psx && x >= width / 2f) GbaKeys.R2 else GbaKeys.R
             Control.SELECT -> GbaKeys.SELECT
             Control.START -> GbaKeys.START
             Control.MENU, Control.QUICK_SAVE, Control.QUICK_LOAD, Control.FAST_FORWARD, Control.THEME, Control.SWAP -> 0
@@ -133,7 +146,13 @@ internal class TouchControlView(
             }
             Control.FACE -> for ((bit, rect) in faceButtons()) {
                 val nes = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.NES
-                val (label, color) = when (bit) {
+                // The PlayStation's shapes in their colours: Circle red, Cross blue, Triangle green, Square pink.
+                val (label, color) = if (psx) when (bit) {
+                    GbaKeys.A -> "○" to SingleScreenSkin.RED
+                    GbaKeys.B -> "✕" to SingleScreenSkin.BLUE
+                    GbaKeys.X -> "△" to SingleScreenSkin.GREEN
+                    else -> "□" to SingleScreenSkin.PINK
+                } else when (bit) {
                     GbaKeys.A -> "A" to SingleScreenSkin.RED
                     GbaKeys.B -> "B" to if (nes) SingleScreenSkin.RED else SingleScreenSkin.YELLOW
                     GbaKeys.X -> "X" to SingleScreenSkin.BLUE
@@ -145,6 +164,14 @@ internal class TouchControlView(
             Control.L, Control.R -> if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.NES) {
                 button(canvas, RectF(2f, height * .15f, width - 2f, height * .85f),
                     if (control == Control.L) "TURBO B" else "TURBO A", pointers.keys != 0, false, unit * .3f)
+            } else if (psx) {
+                val gap = width * .03f
+                val left = RectF(2f, height * .15f, width / 2f - gap, height * .85f)
+                val right = RectF(width / 2f + gap, height * .15f, width - 2f, height * .85f)
+                val (leftBit, rightBit) = if (control == Control.L) GbaKeys.L2 to GbaKeys.L else GbaKeys.R to GbaKeys.R2
+                val font = min(unit * .43f, left.width() * .42f)
+                button(canvas, left, shoulderName(leftBit), pointers.keys and leftBit != 0, false, font)
+                button(canvas, right, shoulderName(rightBit), pointers.keys and rightBit != 0, false, font)
             } else button(canvas, RectF(2f, height * .15f, width - 2f, height * .85f),
                 control.name, pointers.keys != 0, false, unit * .43f)
             Control.THEME -> {

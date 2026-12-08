@@ -29,8 +29,8 @@ target_compile_definitions(lua PRIVATE LUA_PATTERN_STEP_HOOK=gbaduo_pattern_step
 
 # ---------------------------------------------------------------------------
 # Vendored rcheevos 12.5.0 (RetroAchievements runtime, MIT — see engine/rcheevos).
-# rc_client + rapi + rhash for ROM files. Left out: disc / encrypted / zip hashing
-# (GBA and GB/GBC hash the ROM itself), RAIntegration (Windows) and the libretro
+# rc_client + rapi + rhash for ROM files and PlayStation discs (read through psx/disc.c's CD reader).
+# Left out: encrypted / zip hashing (the ROM itself is hashed), RAIntegration (Windows) and the libretro
 # helpers. rcheevos makes no network calls itself: achievements.c hands them to Kotlin.
 # ---------------------------------------------------------------------------
 get_filename_component(RCHEEVOS_DIR "${ENGINE_DIR}/rcheevos" ABSOLUTE)
@@ -44,6 +44,8 @@ file(GLOB RCHEEVOS_SOURCES
     "${RCHEEVOS_DIR}/src/rapi/*.c"
     "${RCHEEVOS_DIR}/src/rhash/hash.c"
     "${RCHEEVOS_DIR}/src/rhash/hash_rom.c"
+    "${RCHEEVOS_DIR}/src/rhash/hash_disc.c"
+    "${RCHEEVOS_DIR}/src/rhash/cdreader.c"
     "${RCHEEVOS_DIR}/src/rhash/md5.c"
     "${RCHEEVOS_DIR}/src/rc_client.c"
     "${RCHEEVOS_DIR}/src/rc_compat.c"
@@ -55,7 +57,6 @@ target_include_directories(rcheevos PUBLIC "${RCHEEVOS_DIR}/include")
 target_compile_definitions(rcheevos PUBLIC
     RC_DISABLE_LUA
     RC_CLIENT_SUPPORTS_HASH
-    RC_HASH_NO_DISC
     RC_HASH_NO_ENCRYPTED
     RC_HASH_NO_ZIP)
 
@@ -76,3 +77,4 @@ add_subdirectory(gba)
 add_subdirectory(snes)
 add_subdirectory(nes)
 add_subdirectory(nds)
+add_subdirectory(psx)
