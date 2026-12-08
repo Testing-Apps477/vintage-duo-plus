@@ -1,11 +1,7 @@
 name: DS Duo Plus SS (Full) release
+# Releases only when run by hand (Actions > Run workflow): no signing key is set up for this app here,
+# and it is being folded into Vintage Duo Plus.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/nds/**'
-      - '.github/workflows/nds-release.yml'
-      - '.github/workflows/app-release.yml'
   pull_request:
     paths:
       - 'apps/nds/**'
