@@ -68,7 +68,15 @@ class ControlSchemeJsonTest {
 
     @Test
     fun actionClashingWithGameButtonIsDropped() {
-        val s = ControlSchemeJson.decode(json(goodButtons, """{"EXIT":{"key":$KEYCODE_BUTTON_A,"hotkey":false}}"""))
-        assertNull(s.actions[HotkeyAction.EXIT])
+        val s = ControlSchemeJson.decode(json(goodButtons, """{"COMPANION":{"key":$KEYCODE_BUTTON_A,"hotkey":false}}"""))
+        assertNull(s.actions[HotkeyAction.COMPANION])
+    }
+
+    @Test
+    fun oldSingleKeyHotkeyOnlyActionBecomesCombo() {
+        val text = """{"version":1,"profiles":{"builtin":{"buttons":$goodButtons,"hotkey":$KEYCODE_BUTTON_SELECT,""" +
+            """"actions":{"EXIT":{"key":$KEYCODE_BUTTON_A,"hotkey":false}},"ffMode":"HOLD"}}}"""
+        val s = ControlSchemeJson.decode(text)
+        assertEquals(Binding.WithHotkey(KEYCODE_BUTTON_A), s.actions[HotkeyAction.EXIT])
     }
 }

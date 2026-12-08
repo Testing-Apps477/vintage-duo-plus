@@ -17,6 +17,7 @@ import com.khumam.gbaduo.emu.ColorCorrection
 import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.PerfOverlay
 import com.khumam.gbaduo.emu.PerfOverlaySettings
+import com.khumam.gbaduo.emu.RewindSettings
 import com.khumam.gbaduo.emu.TiltShift
 import com.khumam.gbaduo.emu.TiltShiftSettings
 import com.khumam.gbaduo.emu.ScaleSettings
@@ -39,6 +40,9 @@ class SettingsActivity : PixelPage() {
     private lateinit var writesSummary: TextView
     private lateinit var autoSaveSummary: TextView
     private lateinit var autoLoadSummary: TextView
+    private lateinit var rewindSummary: TextView
+    private lateinit var rewindBufferSummary: TextView
+    private lateinit var rewindGranularitySummary: TextView
     private lateinit var scrapingSummary: TextView
     private lateinit var shaderSummary: TextView
     private lateinit var colorSummary: TextView
@@ -83,6 +87,13 @@ class SettingsActivity : PixelPage() {
             getString(R.string.auto_save_title), getString(R.string.auto_save_off)) { chooseAutoSave() }.second
         autoLoadSummary = menuCard(R.drawable.ic_save, Pixel.YELLOW,
             getString(R.string.auto_load_title), getString(R.string.auto_load_off)) { chooseAutoLoad() }.second
+        rewindSummary = menuCard(R.drawable.ic_save, Pixel.PINK,
+            getString(R.string.rewind_title), getString(R.string.rewind_off)) { chooseRewind() }.second
+        rewindBufferSummary = menuCard(R.drawable.ic_save, Pixel.PURPLE_LIGHT,
+            getString(R.string.rewind_buffer_title), "") { chooseRewindBuffer() }.second
+        rewindGranularitySummary = menuCard(R.drawable.ic_save, Pixel.MINT,
+            getString(R.string.rewind_granularity_title), "") { chooseRewindGranularity() }.second
+        note(getString(R.string.rewind_note), top = 8)
 
         group(R.string.settings_group_controls)
         menuCard(R.drawable.ic_settings, Pixel.MINT,
@@ -130,6 +141,7 @@ class SettingsActivity : PixelPage() {
         foldersSummary.text = if (count == 0) getString(R.string.no_folders_yet) else getString(R.string.rom_folders_summary)
         renderWrites()
         renderAutoState()
+        renderRewind()
         shaderSummary.text = getString(R.string.shader_summary_current, ShaderSettings.default(this).displayName)
         colorSummary.text = getString(R.string.shader_summary_current, ColorSettings.default(this).displayName)
         aspectSummary.text = getString(R.string.shader_summary_current, AspectSettings.default(this).displayName)
@@ -256,6 +268,37 @@ class SettingsActivity : PixelPage() {
         AutoState.setLoad(this, it)
         renderAutoState()
     }
+
+    private fun renderRewind() {
+        val rewind = RewindSettings.load(this)
+        rewindSummary.text = getString(when {
+            HardcoreMode.enabled(this) -> R.string.rewind_hardcore
+            rewind.enabled -> R.string.rewind_on
+            else -> R.string.rewind_off
+        })
+        rewindBufferSummary.text = getString(R.string.rewind_buffer_value, rewind.bufferMb)
+        rewindGranularitySummary.text = granularityName(rewind.granularity)
+    }
+
+    private fun granularityName(frames: Int) =
+        if (frames == 1) getString(R.string.rewind_granularity_one) else getString(R.string.rewind_granularity_many, frames)
+
+    private fun saveRewind(change: (RewindSettings) -> RewindSettings) {
+        RewindSettings.save(this, change(RewindSettings.load(this)))
+        renderRewind()
+    }
+
+    private fun chooseRewind() = pick(R.string.rewind_title, listOf(true, false), RewindSettings.load(this).enabled,
+        { getString(if (it) R.string.rewind_on else R.string.rewind_off) }) { on ->
+        saveRewind { it.copy(enabled = on) }
+        if (on && HardcoreMode.enabled(this)) Toast.makeText(this, R.string.rewind_hardcore, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun chooseRewindBuffer() = pick(R.string.rewind_buffer_title, RewindSettings.BUFFER_SIZES, RewindSettings.load(this).bufferMb,
+        { getString(R.string.rewind_buffer_value, it) }) { mb -> saveRewind { it.copy(bufferMb = mb) } }
+
+    private fun chooseRewindGranularity() = pick(R.string.rewind_granularity_title, RewindSettings.GRANULARITIES,
+        RewindSettings.load(this).granularity, ::granularityName) { frames -> saveRewind { it.copy(granularity = frames) } }
 
     private fun renderWrites() {
         writesSummary.text = getString(when {

@@ -10,7 +10,7 @@ import com.khumam.gbaduo.emu.TiltShift
 import java.text.DateFormat
 import java.util.Date
 
-/** Pause-and-choose overlay: save/load state slots, fast-forward speed, shader, tilt-shift, integer scaling, quit. */
+/** Pause-and-choose overlay: save/load state slots, fast-forward speed, shader, tilt-shift, integer scaling, restart, quit. */
 class QuickMenu(
     private val context: Context,
     private val emu: EmuThread,
@@ -25,8 +25,10 @@ class QuickMenu(
     private val onSetIntegerScaling: (Boolean) -> Unit,
     private val onQuit: () -> Unit,
     private val onAchievements: (((() -> Unit)) -> Unit)? = null,
-    /** Single-screen only: the current touch-controls label and the action that flips it. */
-    private val touchControls: Pair<() -> String, () -> Unit>? = null,
+    /** Opens the Cheats screen; it calls back when closed. Not offered in hardcore mode. */
+    private val onCheats: (((() -> Unit)) -> Unit)? = null,
+    /** Single-screen only: each layout toggle's current label and the action that flips it. */
+    private val screenToggles: List<Pair<() -> String, () -> Unit>> = emptyList(),
 ) {
     private var ffSpeed = 2
     private var shader = initialShader
@@ -43,7 +45,7 @@ class QuickMenu(
 
     fun show() {
         emu.paused = true
-        // Hardcore mode leaves out save state, load state and fast-forward.
+        // Hardcore mode leaves out save state, load state, fast-forward and cheats.
         val entries = buildList<Pair<String, () -> Unit>> {
             add(context.getString(R.string.resume) to { emu.paused = false })
             onShowCompanion?.let { show -> add(context.getString(R.string.companion_show) to show) }   // it keeps the game paused
@@ -51,21 +53,42 @@ class QuickMenu(
                 add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
                 add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
                 add(context.getString(R.string.ff_speed, ffSpeed) to ::cycleFfSpeed)
+                onCheats?.let { open ->
+                    add("Cheats" to {
+                        externalMenuShowing = true
+                        open { externalMenuShowing = false; emu.paused = false }
+                    })
+                }
             }
             add(context.getString(R.string.shader_label, shader.displayName) to ::cycleShader)
             add(context.getString(R.string.tilt_label, tilt.displayName) to ::cycleTiltShift)
             add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)
-            touchControls?.let { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
+            screenToggles.forEach { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
             onAchievements?.let { open ->
                 add("RetroAchievements" to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
+            add(context.getString(R.string.restart_game) to ::confirmRestart)
             add(context.getString(R.string.quit) to onQuit)
         }
 
         dialog = PixelMenuDialog(context, context.getString(R.string.quick_menu_title), entries)
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
+    }
+
+    /** Asks first, with the cursor on Cancel, so a stray press can't throw away unsaved progress. */
+    private fun confirmRestart() {
+        val rows = listOf<Pair<String, () -> Unit>>(
+            context.getString(R.string.restart_no) to { emu.paused = false },
+            context.getString(R.string.restart_yes) to {
+                emu.requestReset()
+                emu.paused = false
+            },
+        )
+        dialog = PixelMenuDialog(context, context.getString(R.string.restart_confirm_title), rows)
             .apply { setOnCancelListener { emu.paused = false } }
             .also { it.show() }
     }

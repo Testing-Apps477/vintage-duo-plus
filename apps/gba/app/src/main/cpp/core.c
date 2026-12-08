@@ -471,6 +471,14 @@ Java_com_khumam_gbaduo_emu_NativeCore_audio(JNIEnv* env, jobject thiz, jshortArr
     return available;
 }
 
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_reset(JNIEnv* env, jobject thiz) {
+    if (!g_state.core) {
+        return;
+    }
+    g_state.core->reset(g_state.core);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_saveState(JNIEnv* env, jobject thiz, jstring path) {
     if (!g_state.core) {

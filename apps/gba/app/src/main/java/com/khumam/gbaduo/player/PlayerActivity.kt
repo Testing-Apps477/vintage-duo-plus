@@ -227,6 +227,12 @@ class PlayerActivity : Activity() {
         emu = EmuThread(rom.bytes, storage.saveFile.absolutePath, gameView, audioOut, input)
         StudioConnectionSettings.applyTo(this, emu)
         emu.hardcore = hardcore
+        emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
+        if (!hardcore) {
+            // The cheats left on last time are on again from the first frame.
+            val activeCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir).load().active()
+            if (activeCheats.isNotEmpty()) emu.cheats.request(activeCheats)
+        }
         if (AutoState.save(this)) emu.autoSavePath = storage.autoState.absolutePath
         if (AutoState.load(this)) emu.autoLoadPath = storage.autoState.absolutePath
         emu.wideMode = when (storage.settings.getString(GameSettingsKeys.WIDE)) {
@@ -341,15 +347,28 @@ class PlayerActivity : Activity() {
                         },
                         onQuit = { finish() },
                         onAchievements = { done -> RetroAchievements.show(this@PlayerActivity, done) },
-                        touchControls = singleScreen?.let { host ->
-                            Pair({ if (host.touchControlsHidden) "Touch controls: Hidden" else "Touch controls: Shown" },
-                                { host.setTouchControlsHidden(!host.touchControlsHidden) })
+                        onCheats = if (hardcore) null else fun(done: () -> Unit) {
+                            com.khumam.gbaduo.cheats.CheatsDialog(
+                                this@PlayerActivity, com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir), emu.cheats,
+                                pickFile = ::pickCheatFile, onDone = done,
+                                retroArch = retroArchCheats(header.platform),
+                                gameNames = listOf(intent.getStringExtra(EXTRA_ROM_FILE_NAME).orEmpty(), header.title),
+                            ).show()
                         },
+                        screenToggles = singleScreen?.let { host ->
+                            listOf(
+                                Pair({ if (host.touchControlsHidden) "Touch controls: Hidden" else "Touch controls: Shown" },
+                                    { host.setTouchControlsHidden(!host.touchControlsHidden) }),
+                                Pair({ if (host.borderlessScreen) "Borderless screen: On" else "Borderless screen: Off" },
+                                    { host.setBorderlessScreen(!host.borderlessScreen) }),
+                            )
+                        } ?: emptyList(),
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
                     hotkeys = HotkeyActions(
                         activity = this@PlayerActivity, emu = emu, states = SaveStates(storage), storage = storage, hardcore = hardcore,
+                        rewindOn = emu.rewind?.enabled == true,
                         quickMenu = quickMenu!!, notes = notes, onQuit = { finish() },
                     )
                     setUpCompanion(header, crc32, storage)
@@ -770,6 +789,51 @@ class PlayerActivity : Activity() {
         companionActivity?.let { CompanionActivity.raise(this, it) }
     }
 
+    /** RetroArch's cheat database folder for the game's own platform (a GB game gets GB cheats, not GBA ones). */
+    private fun retroArchCheats(platform: Platform) = com.khumam.gbaduo.cheats.RetroArchCheats(
+        folder = when (platform) {
+            Platform.GBA -> "Nintendo - Game Boy Advance"
+            Platform.GBC -> "Nintendo - Game Boy Color"
+            Platform.GB -> "Nintendo - Game Boy"
+        },
+        platformLabel = platform.label,
+        cacheDir = cacheDir,
+    )
+
+    /** Waiting for the file picker the Cheats screen opened. */
+    private var cheatFileCallback: ((String?) -> Unit)? = null
+
+    private fun pickCheatFile(onText: (String?) -> Unit) {
+        cheatFileCallback = onText
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*" // .cht has no MIME type of its own
+        }
+        runCatching { startActivityForResult(intent, REQUEST_PICK_CHEATS) }.onFailure {
+            cheatFileCallback = null
+            Toast.makeText(this, "No file picker is available.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICK_CHEATS) return
+        val callback = cheatFileCallback ?: return
+        cheatFileCallback = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) { callback(null); return }
+        Thread {
+            val text = runCatching {
+                contentResolver.openInputStream(uri)?.use { com.khumam.gbaduo.cheats.ChtFile.readCapped(it) }
+            }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (text == null) Toast.makeText(this, "That file couldn't be read.", Toast.LENGTH_LONG).show()
+                callback(text)
+            }
+        }.start()
+    }
+
     /** When this screen last came to the front, for the playtime total; 0 while it is not in front. */
     private var resumedAtMs = 0L
 
@@ -825,6 +889,7 @@ class PlayerActivity : Activity() {
         const val EXTRA_ROM_URI = "rom_uri"
         const val EXTRA_ROM_FILE_NAME = "rom_file_name"
         private const val FOCUS_CHECK_DELAY_MS = 400L
+        private const val REQUEST_PICK_CHEATS = 4107
         private const val TEXT_ENTRY_FOCUS_DELAY_MS = 250L
     }
 }

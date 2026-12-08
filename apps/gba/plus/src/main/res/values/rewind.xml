@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hotkey_rewind">Rewind (hold)</string>
+    <string name="rewind_turned_off">Rewind is off: turn it on in Settings</string>
+    <string name="rewind_title">Rewind</string>
+    <string name="rewind_on">On: hold the rewind button to go back</string>
+    <string name="rewind_off">Off</string>
+    <string name="rewind_hardcore">Off: hardcore mode is on</string>
+    <string name="rewind_buffer_title">Rewind buffer size</string>
+    <string name="rewind_buffer_value">%1$d MB</string>
+    <string name="rewind_granularity_title">Rewind granularity</string>
+    <string name="rewind_granularity_one">Every frame</string>
+    <string name="rewind_granularity_many">Every %1$d frames</string>
+    <string name="rewind_note">Set the rewind button in Controller &gt; Hotkeys. A bigger buffer or a coarser granularity goes further back. Changes apply from the next game you start.</string>
+</resources>

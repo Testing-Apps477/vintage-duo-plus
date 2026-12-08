@@ -182,6 +182,11 @@ object RetroAchievements {
             try { runCatching { java.io.File("$path.ra").writeBytes(data) } } finally { data.fill(0) }
         }
     }
+    /** After the game was restarted: achievement progress starts over too, as on a fresh boot. */
+    fun gameReset() {
+        if (!initialized) return
+        RaNative.loadProgress(null)
+    }
     fun loadProgress(path: String) {
         if (!initialized) return
         val data = runCatching { java.io.File("$path.ra").takeIf { it.length() in 1..4_194_304 }?.readBytes() }.getOrNull()

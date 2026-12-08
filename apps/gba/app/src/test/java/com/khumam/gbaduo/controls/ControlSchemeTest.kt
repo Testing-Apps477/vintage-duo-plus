@@ -8,6 +8,7 @@ import android.view.KeyEvent.KEYCODE_BUTTON_L2
 import android.view.KeyEvent.KEYCODE_BUTTON_R1
 import android.view.KeyEvent.KEYCODE_BUTTON_R2
 import android.view.KeyEvent.KEYCODE_BUTTON_SELECT
+import android.view.KeyEvent.KEYCODE_BUTTON_START
 import android.view.KeyEvent.KEYCODE_BUTTON_X
 import android.view.KeyEvent.KEYCODE_BUTTON_Y
 import com.khumam.gbaduo.emu.GbaKeys
@@ -58,8 +59,33 @@ class ControlSchemeTest {
 
     @Test
     fun actionOnButtonKeyWithNothingToGiveRefused() {
-        val change = default.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_A))
+        val change = default.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_A))
         assertEquals(Change.Refused(Refusal.WOULD_LEAVE_BUTTON_EMPTY), change)
+    }
+
+    @Test
+    fun hotkeyOnlyActionsNeedAHotkeyButton() {
+        for (action in HotkeyAction.values().filter { it.hotkeyOnly }) {
+            assertEquals(Change.Refused(Refusal.NEEDS_HOTKEY_BUTTON), default.assignAction(action, Binding.Single(KEYCODE_BUTTON_X)))
+        }
+    }
+
+    @Test
+    fun hotkeyOnlyActionsShareGameButtons() {
+        var s = default.setHotkeyButton(KEYCODE_BUTTON_SELECT).scheme()
+        val change = s.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_A)) as Change.Done
+        assertNull(change.moved)
+        s = change.scheme
+        assertEquals(Binding.WithHotkey(KEYCODE_BUTTON_A), s.actions[HotkeyAction.QUICK_SAVE])
+        assertEquals(KEYCODE_BUTTON_A, s.buttons[GbaKeys.A])
+        s = s.assignAction(HotkeyAction.QUICK_LOAD, Binding.Single(KEYCODE_BUTTON_B)).scheme()
+        s = s.assignAction(HotkeyAction.NEXT_SLOT, Binding.WithHotkey(KEYCODE_BUTTON_R1)).scheme()
+        s = s.assignAction(HotkeyAction.PREV_SLOT, Binding.Single(KEYCODE_BUTTON_L1)).scheme()
+        s = s.assignAction(HotkeyAction.EXIT, Binding.Single(KEYCODE_BUTTON_START)).scheme()
+        assertEquals(default.buttons, s.buttons)
+        assertEquals(Binding.WithHotkey(KEYCODE_BUTTON_START), s.actions[HotkeyAction.EXIT])
+        assertEquals(HotkeyAction.PREV_SLOT, s.hotkeyActionFor(KEYCODE_BUTTON_L1))
+        assertNull(s.singleActionFor(KEYCODE_BUTTON_A))
     }
 
     @Test
@@ -110,12 +136,12 @@ class ControlSchemeTest {
 
     @Test
     fun resetButtonsDropsCollidingAction() {
-        var s = default.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_X)).scheme()
+        var s = default.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_X)).scheme()
         s = s.assignButton(GbaKeys.A, KEYCODE_BUTTON_Y).scheme()
-        s = s.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_A)).scheme()
+        s = s.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_A)).scheme()
         val reset = s.withDefaultButtons()
         assertEquals(KEYCODE_BUTTON_A, reset.buttons[GbaKeys.A])
-        assertNull(reset.actions[HotkeyAction.QUICK_SAVE])
+        assertNull(reset.actions[HotkeyAction.COMPANION])
     }
 
     @Test

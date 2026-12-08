@@ -71,7 +71,8 @@ object ControlSchemeJson {
             val item = json.optJSONObject(action.name) ?: continue
             val key = item.optInt("key", 0)
             if (key <= 0 || key == KeyEvent.KEYCODE_BACK || key == hotkey) continue
-            if (item.optBoolean("hotkey", false)) {
+            // Hotkey-only actions saved as a single key by an older build become hotkey + that key.
+            if (item.optBoolean("hotkey", false) || action.hotkeyOnly) {
                 if (hotkey != null && combos.add(key)) out[action] = Binding.WithHotkey(key)
             } else if (key !in buttons.values && singles.add(key)) {
                 out[action] = Binding.Single(key)

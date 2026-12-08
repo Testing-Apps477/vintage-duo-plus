@@ -91,4 +91,41 @@ class AchievementPopupsTest {
         assertTrue(Math.abs((card.left + card.right) / 2 - host.width / 2) <= 1)
         popup.detach()
     }
+
+    @Test fun largerSizeDrawsAWiderPopupWithBiggerText() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        fun shown(size: AchievementPopupStyle.Size): Pair<Int, Float> {
+            AchievementPopupStyle.setSize(activity, size)
+            val host = FrameLayout(activity)
+            activity.setContentView(host)
+            fun layout() {
+                host.measure(View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, 2400, 1280)
+            }
+            layout()
+            val popup = AchievementPopups(host)
+            popup.onEvent(RetroAchievements.EVENT_ACHIEVEMENT, "First steps", "Start the game.", 5, null)
+            layout()
+            val card = host.getChildAt(0)
+            val title = texts(card).first { it.text == "First steps" }
+            val result = card.width to title.textSize
+            popup.detach()
+            return result
+        }
+        val normal = shown(AchievementPopupStyle.Size.NORMAL)
+        val large = shown(AchievementPopupStyle.Size.LARGE)
+        assertTrue(large.first > normal.first)
+        assertEquals(normal.second * 1.25f, large.second, 0.5f)
+    }
+
+    @Test fun opacityDefaultsToTheOriginalPanelAndIsRemembered() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        assertEquals(70, AchievementPopupStyle.opacity(activity))
+        assertEquals(179, AchievementPopupStyle.alpha(70))
+        assertEquals(255, AchievementPopupStyle.alpha(100))
+        AchievementPopupStyle.setOpacity(activity, 100)
+        assertEquals(100, AchievementPopupStyle.opacity(activity))
+        assertEquals(AchievementPopupStyle.Size.NORMAL, AchievementPopupStyle.size(activity))
+    }
 }

@@ -14,6 +14,11 @@ internal class SingleScreenSkin(private val density: Float) {
     private val box = RectF()
 
     fun draw(canvas: Canvas, layout: SingleScreenLayout.Arrangement) {
+        if (layout.borderless) {
+            // No shell, frames or logo: the letterbox around the screens stays black.
+            canvas.drawColor(Color.BLACK)
+            return
+        }
         canvas.drawColor(if (darkTheme) Color.rgb(25, 28, 31) else SHELL)
         frame(canvas, layout.game)
         if (!layout.gameOnly) frame(canvas, layout.companion)

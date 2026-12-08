@@ -18,6 +18,7 @@ class HotkeyActions(
     private val states: SaveStates,
     private val storage: GameStorage,
     private val hardcore: Boolean,
+    private val rewindOn: Boolean,
     private val quickMenu: QuickMenu,
     private val notes: PlayerNotes,
     private val onQuit: () -> Unit,
@@ -30,6 +31,12 @@ class HotkeyActions(
                 if (hardcore) activity.runOnUiThread { notes.show(activity.getString(R.string.hardcore_blocked)) } else stateAction(action)
             HotkeyAction.EXIT -> confirmExit()
             HotkeyAction.FAST_FORWARD -> Unit // handled by the InputMapper
+            // Held rewind is read by the emu thread from the InputMapper; the press only explains why nothing happens.
+            HotkeyAction.REWIND -> when {
+                hardcore -> notes.show(activity.getString(R.string.hardcore_blocked))
+                !rewindOn -> notes.show(activity.getString(R.string.rewind_turned_off))
+                else -> Unit
+            }
             HotkeyAction.COMPANION -> Unit // handled by PlayerActivity, which owns the overlay
         }
     }

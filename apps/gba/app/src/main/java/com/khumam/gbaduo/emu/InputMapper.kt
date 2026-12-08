@@ -13,7 +13,10 @@ sealed interface KeyResult {
     /** Handled (a game key, or swallowed by a hotkey hold): nothing more to do. */
     object Consumed : KeyResult
 
-    /** A hotkey action to carry out. Never [HotkeyAction.FAST_FORWARD]: the mapper handles that itself. */
+    /**
+     * A hotkey action to carry out. Never [HotkeyAction.FAST_FORWARD]: the mapper handles that itself.
+     * [HotkeyAction.REWIND] comes once, as its button goes down; holding it is read with [InputMapper.rewind].
+     */
     data class Action(val action: HotkeyAction) : KeyResult
 }
 
@@ -27,7 +30,11 @@ sealed interface KeyResult {
  * actions, game buttons. While the hotkey button is held nothing new reaches the game; a
  * hotkey button that's also a game button reaches it as a short tap when released alone.
  */
-class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
+class InputMapper(
+    private val scheme: ControlScheme = ControlScheme.DEFAULT,
+    /** Monotonic nanoseconds; a test passes its own. */
+    private val clock: () -> Long = System::nanoTime,
+) {
 
     @Volatile private var pressed = 0
 
@@ -39,12 +46,16 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
     @Volatile private var ffHeld = false
     @Volatile private var ffToggled = false
     @Volatile private var touchFastForward = false
+    @Volatile private var rewindHeld = false
+    /** [clock] time until which a just-released rewind still counts as held; see [REWIND_RELEASE_GRACE_NANOS]. */
+    @Volatile private var rewindGraceUntil = clock()
 
     fun setTouchFastForward(enabled: Boolean) { touchFastForward = enabled }
 
     private var hotkeyDown = false
     private var comboUsed = false
     private var ffKey: Int? = null
+    private var rewindKey: Int? = null
     private val swallowed = mutableSetOf<Int>()
 
     private val tapFrames = AtomicInteger(0)
@@ -76,11 +87,13 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
                 fastForwardKey(keyCode, down = true)
                 return KeyResult.Consumed
             }
+            if (action == HotkeyAction.REWIND) rewindKeyChanged(keyCode, down = true)
             return KeyResult.Action(action)
         }
 
         if (!down && swallowed.remove(keyCode)) {
             if (keyCode == ffKey) fastForwardKey(keyCode, down = false)
+            if (keyCode == rewindKey) rewindKeyChanged(keyCode, down = false)
             return KeyResult.Consumed
         }
 
@@ -90,6 +103,7 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
                 fastForwardKey(keyCode, down)
                 return KeyResult.Consumed
             }
+            if (action == HotkeyAction.REWIND) rewindKeyChanged(keyCode, down)
             return if (down) KeyResult.Action(action) else KeyResult.Consumed
         }
 
@@ -112,6 +126,13 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
         }
     }
 
+    /** Rewind is held only, like RetroArch's: it lasts while its button is down (and [REWIND_RELEASE_GRACE_NANOS] after). */
+    private fun rewindKeyChanged(keyCode: Int, down: Boolean) {
+        if (!down && rewindHeld) rewindGraceUntil = clock() + REWIND_RELEASE_GRACE_NANOS
+        rewindHeld = down
+        rewindKey = if (down) keyCode else null
+    }
+
     /**
      * Lifts every held key and forgets any hotkey hold. Call when the game window loses
      * focus (or the quick menu opens): the matching key-up may then go to another window,
@@ -126,6 +147,9 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
         hotkeyDown = false
         comboUsed = false
         ffKey = null
+        rewindHeld = false
+        rewindGraceUntil = clock()
+        rewindKey = null
         swallowed.clear()
         tapFrames.set(0)
     }
@@ -145,7 +169,18 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
 
     fun fastForward(): Boolean = ffHeld || ffToggled || touchFastForward
 
+    /**
+     * Emu thread: whether the rewind button is held now. A release counts only once the button has stayed up for
+     * [REWIND_RELEASE_GRACE_NANOS]: an analog trigger (L2/R2 on most handhelds) sends a burst of up/down events while
+     * it is held near its threshold, and every frame played forward between two of them was recorded and then had to be
+     * rewound again, so the picture jittered back and forth and the rewind crawled.
+     */
+    fun rewind(): Boolean = rewindHeld || rewindGraceUntil - clock() > 0
+
     private companion object {
         const val TAP_FRAMES = 3
+
+        /** About six frames: longer than a trigger's chatter, too short to notice as a late stop. */
+        const val REWIND_RELEASE_GRACE_NANOS = 100_000_000L
     }
 }

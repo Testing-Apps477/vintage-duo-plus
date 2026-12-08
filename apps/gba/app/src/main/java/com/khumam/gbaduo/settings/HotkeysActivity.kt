@@ -22,8 +22,9 @@ import com.khumam.gbaduo.library.ui.Pixel
 import com.khumam.gbaduo.library.ui.PixelButton
 
 /**
- * Settings > Controller > Hotkeys: the hotkey button (none by default) and the seven
- * actions, each a single button or hotkey button + button.
+ * Settings > Controller > Hotkeys: the hotkey button (none by default) and the actions,
+ * each a single button or hotkey button + button. Quick save/load, the slot moves and exit
+ * are always hotkey button + button, so they may share a game button.
  */
 class HotkeysActivity : CapturePage() {
 
@@ -45,6 +46,7 @@ class HotkeysActivity : CapturePage() {
             getString(R.string.controls_hotkey_button), "") { changeHotkeyButton() }
         hotkeyValue = hotkeyText
         hotkeyNote = note("", top = 8)
+        note(getString(R.string.controls_hotkey_only_note), top = 8)
         clearHotkey = button(getString(R.string.controls_clear_hotkey), Pixel.WHITE_SOFT) { setHotkeyButton(null) }
         content.addView(clearHotkey, spaced(10, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -120,6 +122,10 @@ class HotkeysActivity : CapturePage() {
     }
 
     private fun change(action: HotkeyAction) {
+        if (action.hotkeyOnly && scheme.hotkeyButton == null) {
+            showStatus(getString(R.string.controls_refused_needs_hotkey), error = true)
+            return
+        }
         beginCapture(KeyCapture(scheme.hotkeyButton, allowCombo = scheme.hotkeyButton != null), getString(action.labelRes())) { binding ->
             binding ?: return@beginCapture
             when (val result = scheme.assignAction(action, binding)) {
@@ -140,6 +146,7 @@ class HotkeysActivity : CapturePage() {
                     when (result.reason) {
                         Refusal.BACK_KEY -> getString(R.string.controls_refused_back)
                         Refusal.IS_HOTKEY_BUTTON -> getString(R.string.controls_refused_hotkey)
+                        Refusal.NEEDS_HOTKEY_BUTTON -> getString(R.string.controls_refused_needs_hotkey)
                         Refusal.WOULD_LEAVE_BUTTON_EMPTY -> {
                             val key = binding.keyCode
                             val owner = scheme.gameBitFor(key)?.let { KeyNames.gameButton(it) } ?: ""

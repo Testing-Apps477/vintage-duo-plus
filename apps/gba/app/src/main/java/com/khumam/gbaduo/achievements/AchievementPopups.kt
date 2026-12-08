@@ -41,6 +41,8 @@ class AchievementPopups(
     private val easeOut = PathInterpolator(0.25f, 1f, 0.5f, 1f)
     private val motion = Pixel.motionEnabled(context)
     private val images = AchievementImages(java.io.File(context.cacheDir, "ra-badges"))
+    /** The chosen popup size, read as each popup is shown so a settings change applies to the next. */
+    private var scale = 1f
 
     private data class Popup(
         val label: String,
@@ -49,6 +51,8 @@ class AchievementPopups(
         val points: Int,
         val imageUrl: String?,
         val millis: Long,
+        /** Unlocks and mastery play the unlock sound as they appear, if it is on. */
+        val sound: Boolean = false,
     )
 
     fun attach() {
@@ -80,9 +84,9 @@ class AchievementPopups(
     override fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?) {
         when (type) {
             RetroAchievements.EVENT_ACHIEVEMENT ->
-                enqueue(Popup(context.getString(R.string.ra_unlocked), title ?: "", description, points, badgeUrl, 5000))
+                enqueue(Popup(context.getString(R.string.ra_unlocked), title ?: "", description, points, badgeUrl, 5000, sound = true))
             RetroAchievements.EVENT_GAME_COMPLETED ->
-                enqueue(Popup(context.getString(R.string.ra_mastered), title ?: "", null, 0, null, 5000))
+                enqueue(Popup(context.getString(R.string.ra_mastered), title ?: "", null, 0, null, 5000, sound = true))
             RetroAchievements.EVENT_DISCONNECTED ->
                 enqueue(Popup(context.getString(R.string.ra_title), context.getString(R.string.ra_disconnected), null, 0, null, 3500))
             RetroAchievements.EVENT_RECONNECTED ->
@@ -99,6 +103,7 @@ class AchievementPopups(
 
     private fun showNext() {
         val popup = queue.removeFirstOrNull() ?: return
+        scale = AchievementPopupStyle.size(context).scale
         val view = build(popup)
         showing = view
         val area = popupArea()
@@ -106,6 +111,8 @@ class AchievementPopups(
         container.addView(view, FrameLayout.LayoutParams(
             width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START,
         ).apply { setMargins(area.left + (area.width() - width) / 2, area.top + dp(16f), 0, 0) })
+        // With the popup, not the event, so a queued unlock sounds when it is shown.
+        if (popup.sound) UnlockSound.playForUnlock(context)
 
         val duration = if (motion) 220L else 0L
         // A translated view can be clipped by GLSurfaceView's transparent region on Thor.
@@ -142,8 +149,9 @@ class AchievementPopups(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val fill = (Pixel.INK and 0x00FFFFFF) or (179 shl 24)
-            val box = PixelBoxDrawable(context, fill, shadowDp = 4f, borderDp = 3f, border = Pixel.YELLOW)
+            val alpha = AchievementPopupStyle.alpha(AchievementPopupStyle.opacity(context))
+            val fill = (Pixel.INK and 0x00FFFFFF) or (alpha shl 24)
+            val box = PixelBoxDrawable(context, fill, shadowDp = 4f * scale, borderDp = 3f * scale, border = Pixel.YELLOW)
             background = box
             setPadding(dp(12f), dp(10f), dp(16f) + box.shadow.toInt(), dp(10f) + box.shadow.toInt())
             isBaselineAligned = false
@@ -152,7 +160,7 @@ class AchievementPopups(
         if (popup.imageUrl != null) {
             val badge = ImageView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(56f), dp(56f)).apply { marginEnd = dp(12f) }
-                background = PixelBoxDrawable(context, Pixel.PURPLE_DARK, shadowDp = 0f, borderDp = 2f, border = Pixel.ON_INK_SOFT)
+                background = PixelBoxDrawable(context, Pixel.PURPLE_DARK, shadowDp = 0f, borderDp = 2f * scale, border = Pixel.ON_INK_SOFT)
                 setPadding(dp(2f), dp(2f), dp(2f), dp(2f))
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
@@ -164,7 +172,7 @@ class AchievementPopups(
         column.addView(TextView(context).apply {
             text = popup.label.uppercase()
             typeface = Fonts.display(context, bold = true)
-            textSize = 11f
+            textSize = 11f * scale
             letterSpacing = 0.1f
             setTextColor(Pixel.YELLOW)
             maxLines = 2
@@ -174,7 +182,7 @@ class AchievementPopups(
         column.addView(TextView(context).apply {
             text = popup.title
             typeface = Fonts.body(context, 600)
-            textSize = 15f
+            textSize = 15f * scale
             setTextColor(Pixel.ON_INK)
             maxWidth = dp(420f)
             maxLines = 2
@@ -185,7 +193,7 @@ class AchievementPopups(
             column.addView(TextView(context).apply {
                 text = popup.detail
                 typeface = Fonts.body(context)
-                textSize = 12f
+                textSize = 12f * scale
                 setTextColor(Pixel.ON_INK_SOFT)
                 maxWidth = dp(420f)
                 maxLines = 3
@@ -198,7 +206,7 @@ class AchievementPopups(
             panel.addView(TextView(context).apply {
                 text = context.resources.getQuantityString(R.plurals.ra_points, popup.points, popup.points)
                 typeface = Fonts.display(context, bold = true)
-                textSize = 11f
+                textSize = 11f * scale
                 setTextColor(Pixel.INK)
                 background = PixelBoxDrawable(context, Pixel.YELLOW, shadowDp = 0f, borderDp = 0f)
                 setPadding(dp(8f), dp(3f), dp(8f), dp(3f))
@@ -210,5 +218,5 @@ class AchievementPopups(
         return panel
     }
 
-    private fun dp(v: Float) = Pixel.dp(context, v).toInt()
+    private fun dp(v: Float) = Pixel.dp(context, v * scale).toInt()
 }

@@ -26,6 +26,66 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class InputMapperTest {
+    @Test fun rewindLastsWhileItsButtonIsHeld() {
+        val scheme = (ControlScheme.DEFAULT.assignAction(HotkeyAction.REWIND, Binding.Single(KEYCODE_BUTTON_X)) as Change.Done).scheme
+        var now = 0L
+        val mapper = InputMapper(scheme) { now }
+        assertEquals(KeyResult.Action(HotkeyAction.REWIND), mapper.onKey(KEYCODE_BUTTON_X, true))
+        assertTrue(mapper.rewind())
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_X, true, repeatCount = 1))
+        assertTrue(mapper.rewind())
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_X, false))
+        now += AFTER_GRACE
+        assertFalse(mapper.rewind())
+        mapper.onKey(KEYCODE_BUTTON_X, true)
+        mapper.releaseAll()
+        assertFalse(mapper.rewind())
+    }
+
+    @Test fun rewindRidesOverATriggersChatter() {
+        val scheme = (ControlScheme.DEFAULT.assignAction(HotkeyAction.REWIND, Binding.Single(KEYCODE_BUTTON_L2)) as Change.Done).scheme
+        var now = 0L
+        val mapper = InputMapper(scheme) { now }
+        mapper.onKey(KEYCODE_BUTTON_L2, true)
+        // An analog trigger held near its threshold: up and down again a few milliseconds apart.
+        repeat(5) {
+            now += 8_000_000L
+            mapper.onKey(KEYCODE_BUTTON_L2, false)
+            assertTrue(mapper.rewind())
+            now += 8_000_000L
+            assertTrue(mapper.rewind())
+            mapper.onKey(KEYCODE_BUTTON_L2, true)
+            assertTrue(mapper.rewind())
+        }
+        // Really let go: rewind ends a moment later.
+        mapper.onKey(KEYCODE_BUTTON_L2, false)
+        now += 50_000_000L
+        assertTrue(mapper.rewind())
+        now += 60_000_000L
+        assertFalse(mapper.rewind())
+        assertEquals(0, mapper.keys())
+    }
+
+    @Test fun rewindComboKeepsGoingUntilItsButtonIsReleased() {
+        var scheme = (ControlScheme.DEFAULT.setHotkeyButton(KEYCODE_BUTTON_SELECT) as Change.Done).scheme
+        scheme = (scheme.assignAction(HotkeyAction.REWIND, Binding.WithHotkey(KEYCODE_BUTTON_L1)) as Change.Done).scheme
+        var now = 0L
+        val mapper = InputMapper(scheme) { now }
+        mapper.onKey(KEYCODE_BUTTON_SELECT, true)
+        assertEquals(KeyResult.Action(HotkeyAction.REWIND), mapper.onKey(KEYCODE_BUTTON_L1, true))
+        assertTrue(mapper.rewind())
+        mapper.onKey(KEYCODE_BUTTON_SELECT, false)
+        assertTrue(mapper.rewind())
+        assertEquals(0, mapper.keys() and GbaKeys.L) // L stays away from the game
+        mapper.onKey(KEYCODE_BUTTON_L1, false)
+        now += AFTER_GRACE
+        assertFalse(mapper.rewind())
+        // L alone is still the game's L.
+        mapper.onKey(KEYCODE_BUTTON_L1, true)
+        assertFalse(mapper.rewind())
+        assertEquals(GbaKeys.L, mapper.keys())
+    }
+
     @Test fun touchFastForwardAndPhysicalR2ReleaseIndependently() {
         val mapper = InputMapper()
         mapper.setTouchFastForward(true)
@@ -165,6 +225,32 @@ class InputMapperTest {
     }
 
     @Test
+    fun hotkeyOnlyActionOnGameButtonFiresOnlyWithHotkey() {
+        var s = ControlScheme.DEFAULT
+        s = s.done(s.setHotkeyButton(KEYCODE_BUTTON_X))
+        s = s.done(s.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_A)))
+        s = s.done(s.assignAction(HotkeyAction.EXIT, Binding.Single(KEYCODE_BUTTON_START)))
+        val mapper = InputMapper(s)
+
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_A, down = true))
+        assertEquals(GbaKeys.A, mapper.keys())
+        mapper.onKey(KEYCODE_BUTTON_A, down = false)
+        assertEquals(0, mapper.keys())
+
+        mapper.onKey(KEYCODE_BUTTON_X, down = true)
+        assertEquals(KeyResult.Action(HotkeyAction.QUICK_SAVE), mapper.onKey(KEYCODE_BUTTON_A, down = true))
+        assertEquals(0, mapper.keys())
+        mapper.onKey(KEYCODE_BUTTON_A, down = false)
+        assertEquals(KeyResult.Action(HotkeyAction.EXIT), mapper.onKey(KEYCODE_BUTTON_START, down = true))
+        mapper.onKey(KEYCODE_BUTTON_START, down = false)
+        mapper.onKey(KEYCODE_BUTTON_X, down = false)
+        assertEquals(0, mapper.keys())
+
+        mapper.onKey(KEYCODE_BUTTON_START, down = true)
+        assertEquals(GbaKeys.START, mapper.keys())
+    }
+
+    @Test
     fun hotkeyTapReachesGame() {
         val mapper = InputMapper(withHotkey())
         mapper.onKey(KEYCODE_BUTTON_SELECT, down = true)
@@ -231,5 +317,10 @@ class InputMapperTest {
         mapper.releaseAll()
         assertEquals(0, mapper.keys())
         assertEquals(false, mapper.fastForward())
+    }
+
+    private companion object {
+        /** Past InputMapper's release grace. */
+        const val AFTER_GRACE = 200_000_000L
     }
 }

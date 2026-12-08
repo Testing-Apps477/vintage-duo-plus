@@ -4,7 +4,16 @@ import android.view.KeyEvent
 import com.khumam.gbaduo.emu.GbaKeys
 
 /** The things a hotkey can do, in the order the Hotkeys page lists them. */
-enum class HotkeyAction { QUICK_MENU, COMPANION, FAST_FORWARD, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, EXIT }
+enum class HotkeyAction {
+    QUICK_MENU, COMPANION, FAST_FORWARD, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, EXIT;
+
+    /**
+     * True for actions that only ever fire while the hotkey button is held. Their button may
+     * be any key (a game button included): pressed alone it does its normal job.
+     */
+    val hotkeyOnly: Boolean
+        get() = this == QUICK_SAVE || this == QUICK_LOAD || this == NEXT_SLOT || this == PREV_SLOT || this == EXIT
+}
 
 enum class FastForwardMode { HOLD, TOGGLE }
 
@@ -30,7 +39,7 @@ sealed interface Target {
 /** A key that changed owner as a side effect of an assignment. [keyCode] 0 means the owner was cleared instead. */
 data class Moved(val keyCode: Int, val to: Target)
 
-enum class Refusal { BACK_KEY, IS_HOTKEY_BUTTON, WOULD_LEAVE_BUTTON_EMPTY }
+enum class Refusal { BACK_KEY, IS_HOTKEY_BUTTON, WOULD_LEAVE_BUTTON_EMPTY, NEEDS_HOTKEY_BUTTON }
 
 sealed interface Change {
     data class Done(val scheme: ControlScheme, val moved: Moved?) : Change
@@ -77,9 +86,19 @@ data class ControlScheme(
         return Change.Done(copy(buttons = buttons + (bit to keyCode)), null)
     }
 
-    /** [binding] null unassigns [action]. */
-    fun assignAction(action: HotkeyAction, binding: Binding?): Change {
-        if (binding == null) return Change.Done(copy(actions = actions - action), null)
+    /**
+     * [binding] null unassigns [action]. For a [HotkeyAction.hotkeyOnly] action a single key
+     * becomes hotkey button + that key, so it never takes a key away from the game.
+     */
+    fun assignAction(action: HotkeyAction, requested: Binding?): Change {
+        if (requested == null) return Change.Done(copy(actions = actions - action), null)
+        val binding = if (action.hotkeyOnly && requested is Binding.Single) {
+            if (requested.keyCode == KeyEvent.KEYCODE_BACK) return Change.Refused(Refusal.BACK_KEY)
+            if (hotkeyButton == null) return Change.Refused(Refusal.NEEDS_HOTKEY_BUTTON)
+            Binding.WithHotkey(requested.keyCode)
+        } else {
+            requested
+        }
         val key = binding.keyCode
         if (key == KeyEvent.KEYCODE_BACK) return Change.Refused(Refusal.BACK_KEY)
         if (key == hotkeyButton) return Change.Refused(Refusal.IS_HOTKEY_BUTTON)

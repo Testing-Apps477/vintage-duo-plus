@@ -34,6 +34,36 @@ class SingleScreenLayoutTest {
         assertEquals(1600f, gameOnly.game.width, .01f)
         assertEquals(0f, gameOnly.companion.width, 0f)
     }
+    @Test fun borderlessDropsTheBarAndFloatsMenuAndSwapOverTheCompanion() {
+        val menu = SingleScreenLayout.Control.MENU
+        val swap = SingleScreenLayout.Control.SWAP
+        for ((w, h) in listOf(1600f to 2560f, 360f to 800f, 2560f to 1600f, 800f to 360f)) {
+            for (swapped in listOf(false, true)) for (aspect in listOf(1.5f, 160f / 144f)) {
+                val framed = SingleScreenLayout.arrange(w, h, 1f, aspect, 0f, swapped, fill = true)
+                val layout = SingleScreenLayout.arrange(w, h, 1f, aspect, 0f, swapped, fill = true, borderless = true)
+                assertTrue(layout.borderless)
+                assertEquals(aspect, layout.game.width / layout.game.height, .001f)
+                assertTrue("$w x $h game grows", layout.game.width >= framed.game.width - .01f)
+                val visible = layout.controls.filterValues { it.width > 0f }
+                assertEquals(setOf(menu, swap), visible.keys)
+                for (r in visible.values) {
+                    val c = layout.companion
+                    assertTrue("$w x $h: $r inside companion $c",
+                        r.x >= c.x - .01f && r.y >= c.y - .01f && r.right <= c.right + .01f && r.bottom <= c.bottom + .01f)
+                }
+                // The screens reach the window edge: no bar is left at the bottom.
+                assertEquals(h, maxOf(layout.game.bottom, layout.companion.bottom, layout.gameArea.bottom), .01f)
+            }
+        }
+        for ((w, h) in listOf(2560f to 1600f, 1600f to 2560f, 800f to 360f)) {
+            val layout = SingleScreenLayout.arrange(w, h, 1f, 1.5f, gameOnly = true, fill = true, borderless = true)
+            val fullest = minOf(w, h * 1.5f)
+            assertEquals(fullest, layout.game.width, .01f)
+            assertEquals(1.5f, layout.game.width / layout.game.height, .001f)
+            for (r in listOf(layout.controls.getValue(menu), layout.controls.getValue(swap)))
+                assertTrue("$w x $h: $r", r.width > 0f && r.x >= 0f && r.right <= w + .01f && r.bottom <= h + .01f)
+        }
+    }
     @Test fun gameOnlyPortraitBalancesTheScreenShouldersAndThumbsAboveTheBottomUtilities() {
         for ((w, h) in listOf(360f to 800f, 412f to 915f, 408f to 997f, 320f to 480f, 600f to 800f)) {
             for (aspect in listOf(1.5f, 160f / 144f)) {

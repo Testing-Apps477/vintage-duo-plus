@@ -49,6 +49,11 @@ internal class SingleScreenPlayerHost(
     private var companionPackActive = false
     /** Screens fill the window and only Menu and Swap stay on screen. */
     internal val fillsScreen get() = companionPackActive && touchControlsHidden
+    /** The player's choice: drop the bar and frames and float Menu and Swap over the screens. */
+    internal var borderlessScreen = displayPreferences.getBoolean("borderless_screen", false)
+        private set
+    /** Borderless only applies on top of the filled layout. */
+    internal val isBorderless get() = fillsScreen && borderlessScreen
     private var companionAttached = false
     private val held = HashMap<Control, Int>()
     private val controls = Control.entries.associateWith { control ->
@@ -145,11 +150,21 @@ internal class SingleScreenPlayerHost(
         applyControlVisibility()
     }
 
+    /** Turning borderless on also hides the touch controls, since it builds on that layout. */
+    fun setBorderlessScreen(borderless: Boolean) {
+        if (borderless == borderlessScreen) return
+        borderlessScreen = borderless
+        displayPreferences.edit().putBoolean("borderless_screen", borderless).apply()
+        if (borderless && !touchControlsHidden) setTouchControlsHidden(true) else applyControlVisibility()
+    }
+
     private fun applyControlVisibility() {
         releaseControls()
         val fill = fillsScreen
+        val floating = isBorderless
         controls.forEach { (control, view) ->
             view.visibility = if (!fill || control == Control.MENU || control == Control.SWAP) VISIBLE else GONE
+            view.alpha = if (floating && (control == Control.MENU || control == Control.SWAP)) FLOATING_ALPHA else 1f
         }
         requestLayout()
         invalidate()
@@ -249,7 +264,8 @@ internal class SingleScreenPlayerHost(
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
         val base = SingleScreenLayout.arrange(w.toFloat(), h.toFloat(), resources.displayMetrics.density,
-            gameAspect, portraitTopInset, screensSwapped, gameOnly = screenMode == ScreenMode.GAME_ONLY, fill = fillsScreen)
+            gameAspect, portraitTopInset, screensSwapped, gameOnly = screenMode == ScreenMode.GAME_ONLY, fill = fillsScreen,
+            borderless = isBorderless)
         arrangement = SingleScreenLayout.withDisplayOptions(base, nativeWidth, nativeHeight, aspect, integerScaling, wideView)
         fun measure(view: View, rect: SingleScreenLayout.Rect) = view.measure(
             MeasureSpec.makeMeasureSpec(rect.width.roundToInt(), MeasureSpec.EXACTLY),
@@ -275,6 +291,10 @@ internal class SingleScreenPlayerHost(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         skin.draw(canvas, arrangement)
+    }
+
+    private companion object {
+        const val FLOATING_ALPHA = .45f
     }
 
     private fun label(value: String) = TextView(context).apply {
