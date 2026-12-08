@@ -6,6 +6,7 @@ enum class Platform(val id: String, val label: String) {
     GBC("gbc", "GBC"),
     SNES("snes", "SNES"),
     NES("nes", "NES"),
+    NDS("nds", "DS"),
     ;
 
     /** The system whose core runs this platform's games. */
@@ -13,6 +14,7 @@ enum class Platform(val id: String, val label: String) {
         GBA, GB, GBC -> com.khumam.gbaduo.emu.Console.GBA
         SNES -> com.khumam.gbaduo.emu.Console.SNES
         NES -> com.khumam.gbaduo.emu.Console.NES
+        NDS -> com.khumam.gbaduo.emu.Console.NDS
     }
 
     companion object {
@@ -28,7 +30,7 @@ enum class Platform(val id: String, val label: String) {
 data class RomHeader(val platform: Platform, val title: String, val gameCode: String) {
 
     companion object {
-        /** Enough bytes to cover both the GBA header (0x00–0xBF) and the GB header (0x100–0x14F). */
+        /** Enough bytes to cover the GBA header (0x00–0xBF), the GB header (0x100–0x14F) and the DS's title and code (0x00–0x0F). */
         const val SIZE = 0x150
 
         private val EXTENSIONS = setOf("gba", "gb", "gbc")
@@ -36,7 +38,9 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
         private val SNES_EXTENSIONS = setOf("sfc", "smc", "swc", "fig")
         /** NES ROMs: iNES / NES 2.0 (.nes) and UNIF (.unf, .unif) files. */
         private val NES_EXTENSIONS = setOf("nes", "unf", "unif")
-        private val ALL_EXTENSIONS = EXTENSIONS + SNES_EXTENSIONS + NES_EXTENSIONS
+        /** DS ROMs. */
+        private val NDS_EXTENSIONS = setOf("nds")
+        private val ALL_EXTENSIONS = EXTENSIONS + SNES_EXTENSIONS + NES_EXTENSIONS + NDS_EXTENSIONS
 
         /** First 4 bytes of the Nintendo logo every GB/GBC cartridge carries at 0x104. */
         private val GB_LOGO_START = byteArrayOf(0xCE.toByte(), 0xED.toByte(), 0x66, 0x66)
@@ -45,12 +49,28 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
 
         fun isRomFileName(name: String): Boolean = extensionOf(name) in ALL_EXTENSIONS
 
+        /** The platform a ROM's file name points to, before its header is read; null for an archive or anything else. */
+        fun platformForName(name: String): Platform? = when (extensionOf(name)) {
+            "gba" -> Platform.GBA
+            "gb" -> Platform.GB
+            "gbc" -> Platform.GBC
+            in SNES_EXTENSIONS -> Platform.SNES
+            in NES_EXTENSIONS -> Platform.NES
+            in NDS_EXTENSIONS -> Platform.NDS
+            else -> null
+        }
+
         fun parse(fileName: String, header: ByteArray): RomHeader {
             // SNES and NES headers hold no usable title (a SNES header also sits past what the library reads):
             // the file name gives it, and packs match these games by checksum.
             when (extensionOf(fileName)) {
                 in SNES_EXTENSIONS -> return RomHeader(Platform.SNES, fileName.substringBeforeLast('.').ifBlank { fileName }, "")
                 in NES_EXTENSIONS -> return RomHeader(Platform.NES, fileName.substringBeforeLast('.').ifBlank { fileName }, "")
+                // A DS cartridge: the title at 0x00 (12 characters) and the four-letter game code at 0x0C ("A2DE").
+                in NDS_EXTENSIONS -> {
+                    val title = ascii(header, 0x00, 12)
+                    return RomHeader(Platform.NDS, title.ifBlank { fileName.substringBeforeLast('.') }, ascii(header, 0x0C, 4))
+                }
             }
             val platform = detectPlatform(fileName, header)
             return if (platform == Platform.GBA) parseGba(fileName, header) else parseGb(fileName, header, platform)

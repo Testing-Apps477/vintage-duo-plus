@@ -10,7 +10,7 @@ enum class Console(
     /** The game's picture as the app lays it out. */
     val frameWidth: Int,
     val frameHeight: Int,
-    /** The shape the console's TV showed the picture at, or null for square pixels (the handhelds). */
+    /** The shape the console's screen showed the picture at (a TV's, or the DS's 4:3), or null for the GBA's square pixels. */
     val displayAspect: Float?,
     /** Every button bit the core reads (see [GbaKeys]). */
     val keyMask: Int,
@@ -22,11 +22,13 @@ enum class Console(
     GBA("gba", "GBA", 240, 160, null, 0x3ff, "Nintendo - Game Boy Advance", catalog("gba")),
     SNES("snes", "SNES", 256, 224, 4f / 3f, GbaKeys.ALL, "Nintendo - Super Nintendo Entertainment System", catalog("snes")),
     NES("nes", "NES", 256, 224, 4f / 3f, GbaKeys.ALL, "Nintendo - Nintendo Entertainment System", catalog("nes")),
+    /** One DS screen; the game has two (see NativeCore.screenBuffer). */
+    NDS("nds", "DS", 256, 192, 4f / 3f, GbaKeys.ALL, "Nintendo - Nintendo DS", catalog("nds")),
     ;
 
     val library: String get() = "vdp_$id"
 
-    /** SNES and NES frames may be drawn at more than their size (SNES hi-res and interlaced modes). */
+    /** Frames that may be drawn at more than their size (SNES hi-res and interlaced modes, the DS renderer's scale). */
     val tvConsole: Boolean get() = displayAspect != null
 
     companion object {

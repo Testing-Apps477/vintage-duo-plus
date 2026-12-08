@@ -73,6 +73,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.GB -> Pixel.SCREEN
         Platform.SNES -> Pixel.SCREEN
         Platform.NES -> Pixel.SCREEN
+        Platform.NDS -> Pixel.SCREEN
     }
 
     /** The label's header band: one of the brand accents, picked from the title so it's stable. */
@@ -84,6 +85,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.GB -> "GAME BOY"
         Platform.SNES -> "SUPER NINTENDO"
         Platform.NES -> "NINTENDO"
+        Platform.NDS -> "NINTENDO DS"
     }
 
     override fun onDraw(canvas: Canvas) {

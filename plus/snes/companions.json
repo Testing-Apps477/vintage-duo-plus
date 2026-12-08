@@ -27,17 +27,18 @@
       "id": "secret-of-mana-companion",
       "title": "Secret of Mana Companion",
       "description": "Secret of Mana dashboard: party, places and more, with optional game changes.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.2.0.zip",
-      "sha256": "92793827ab82201a92af649af3f1e8e54c66bdda86771b3a40f8bb3333fbecdc",
+      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.2.1.zip",
+      "sha256": "bde6f2cfc95333217199dc9989a5dccf80039ef0a88ac25014d4842fc6c62828",
       "games": [
         {
           "title": "Secret of Mana",
           "crc32": [
             "D0176B24",
-            "89990EF7"
+            "89990EF7",
+            "74AF624C"
           ]
         }
       ],

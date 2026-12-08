@@ -52,6 +52,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var perfSummary: TextView
     private lateinit var studioSummary: TextView
     private lateinit var companionSummary: TextView
+    private lateinit var dsPerformanceSummary: TextView
 
     private val raListener: (RetroAchievements.State) -> Unit = { state ->
         raSummary.text = when (state) {
@@ -76,6 +77,15 @@ class SettingsActivity : PixelPage() {
         scrapingSummary = menuCard(R.drawable.ic_settings, Pixel.PINK,
             getString(R.string.scraping_title), getString(R.string.scraping_summary)) {
             startActivity(Intent(this, ScrapingActivity::class.java))
+        }.second
+
+        // Nintendo DS: the player's own BIOS (optional), and picture and performance both ways.
+        group(R.string.settings_group_ds)
+        menuCard(R.drawable.ic_folders, Pixel.CORAL, getString(R.string.ds_bios_title), getString(R.string.ds_bios_summary)) {
+            startActivity(Intent(this, DsBiosActivity::class.java))
+        }
+        dsPerformanceSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.ds_performance_title), "") {
+            startActivity(Intent(this, DsPerformanceActivity::class.java))
         }.second
 
         group(R.string.settings_group_saves)
@@ -136,6 +146,7 @@ class SettingsActivity : PixelPage() {
 
     override fun onStart() {
         super.onStart()
+        dsPerformanceSummary.text = com.khumam.gbaduo.ds.DsSettings.summary(this)
         RetroAchievements.addStateListener(raListener)
         val count = RomLibrary(this).folders.size
         foldersSummary.text = if (count == 0) getString(R.string.no_folders_yet) else getString(R.string.rom_folders_summary)

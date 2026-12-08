@@ -134,6 +134,25 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         renderer.discardPrepared()
     }
 
+    /**
+     * Where ([x], [y]) in this view lands on the picture drawn now, as fractions of its width and height (0..1 inside it;
+     * outside it they run past). Null before the first layout. Any thread: the DS touch screen maps the stylus with it.
+     */
+    fun pictureFraction(x: Float, y: Float): android.graphics.PointF? {
+        val surfaceW = renderer.surfaceWidth.takeIf { it > 0 } ?: width
+        val surfaceH = renderer.surfaceHeight.takeIf { it > 0 } ?: height
+        if (surfaceW <= 0 || surfaceH <= 0) return null
+        val (videoW, videoH) = renderer.videoSize
+        val size = renderer.fitFor(videoW, videoH, surfaceW, surfaceH)
+        if (size.width <= 0 || size.height <= 0) return null
+        val left = (surfaceW - size.width) / 2f
+        val top = (surfaceH - size.height) / 2f
+        // The surface is the view's own size; scale anyway in case it is not yet.
+        val sx = x * surfaceW / width.coerceAtLeast(1)
+        val sy = y * surfaceH / height.coerceAtLeast(1)
+        return android.graphics.PointF((sx - left) / size.width, (sy - top) / size.height)
+    }
+
     /** Thread-safe; the switch happens on the GL thread before the next frame draws. */
     fun setShader(choice: ShaderChoice) {
         renderer.pendingChoice = choice
@@ -370,16 +389,18 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         }
 
         /**
-         * The picture's size on this surface: the chosen [AspectRatio], "Original" being the console's TV shape (4:3 for
-         * the SNES and NES) or, for the handhelds, the game's own pixel grid.
+         * The picture's size on this surface: the chosen [AspectRatio], "Original" being the console's screen shape (4:3
+         * for the SNES, NES and DS) or, for the GBA and GB, the game's own pixel grid.
          */
-        private fun fit(videoWidth: Int, videoHeight: Int): ViewportSize {
+        private fun fit(videoWidth: Int, videoHeight: Int): ViewportSize = fitFor(videoWidth, videoHeight, surfaceWidth, surfaceHeight)
+
+        fun fitFor(videoWidth: Int, videoHeight: Int, surfaceW: Int, surfaceH: Int): ViewportSize {
             val console = Console.current
             val tv = console.displayAspect
             val chosen = (aspectOverride ?: aspect).let { if (it == AspectRatio.SQUARE_PIXELS && tv == null) AspectRatio.ORIGINAL else it }
-            return if (tv == null) ScreenFit.viewport(surfaceWidth, surfaceHeight, videoWidth, videoHeight, chosen, integerScale)
+            return if (tv == null) ScreenFit.viewport(surfaceW, surfaceH, videoWidth, videoHeight, chosen, integerScale)
             else ScreenFit.viewport(
-                surfaceWidth, surfaceHeight, videoWidth, videoHeight, chosen, integerScale,
+                surfaceW, surfaceH, videoWidth, videoHeight, chosen, integerScale,
                 originalShape = tv * videoWidth / console.frameWidth * console.frameHeight / videoHeight,
             )
         }

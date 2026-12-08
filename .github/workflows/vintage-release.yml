@@ -22,7 +22,7 @@ jobs:
     uses: ./.github/workflows/app-release.yml
     with:
       app: vintage
-      engine: engine/mgba engine/snes9x engine/fceumm
+      engine: engine/mgba engine/snes9x engine/fceumm engine/melonDS
       label: 'Vintage Duo Plus'
       apk-name: Vintage-Duo-Plus.apk
       notes: "Vintage Duo Plus: GBA, GB, GBC, SNES and NES in one app, full-screen Single Screen build."

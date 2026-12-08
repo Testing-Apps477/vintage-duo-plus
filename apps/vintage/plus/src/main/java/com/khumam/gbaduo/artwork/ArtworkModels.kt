@@ -5,7 +5,7 @@ import java.util.Locale
 /** Artwork never substitutes another game's identity for this actual ROM. */
 data class ArtworkIdentity(val platform: String, val crc32: Long) {
     init {
-        require(platform in setOf("gb", "gbc", "gba", "snes", "nes")) { "Unsupported artwork platform" }
+        require(platform in setOf("gb", "gbc", "gba", "snes", "nes", "nds")) { "Unsupported artwork platform" }
         require(crc32 in 0..0xffffffffL) { "Invalid ROM checksum" }
     }
 

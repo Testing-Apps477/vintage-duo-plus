@@ -59,8 +59,8 @@ object RomArchive {
         return if (extra.isEmpty()) buffer else buffer + extra
     }
 
-    /** Largest ROM the GBA can map (32 MB); bigger "sizes" aren't trusted. */
-    private const val MAX_ROM_SIZE = 32L * 1024 * 1024
+    /** Largest DS cartridge (512 MB; the GBA maps 32 MB); bigger "sizes" aren't trusted. */
+    private const val MAX_ROM_SIZE = 512L * 1024 * 1024
 
     /** The first [RomHeader.SIZE] bytes of the ROM (fewer if it's shorter); null if a zip has none. */
     fun readHeader(fileName: String, input: InputStream): Rom? =

@@ -70,5 +70,6 @@ internal class SingleScreenSkin(private val density: Float) {
         val YELLOW = Color.rgb(255, 213, 65)
         val BLUE = Color.rgb(57, 135, 223)
         val GREEN = Color.rgb(69, 182, 119)
+        val PINK = Color.rgb(232, 120, 178)
     }
 }

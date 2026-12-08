@@ -9,12 +9,18 @@ import android.media.AudioTrack
  * Streams interleaved stereo PCM16 from the core to the speaker. Call [pump] once per emulated frame.
  *
  * Latency is kept low and steady:
- * - the core's audio comes out at the speaker's own rate (no resampling in the mixer, and the low-latency path);
+ * - the core's audio comes out at the speaker's own rate (no resampling in the mixer; the low-latency path but on the DS);
  * - a small rate control nudges that rate by at most [MAX_DRIFT] so the speaker's buffer stays near [TARGET_MS].
  *   The game is paced by the system clock and the speaker by its own; without this the buffer drifts until it is
  *   full (the sound lags the picture by the whole buffer) or empty (crackles). 0.5% is far below what an ear hears.
  */
-class AudioOut {
+class AudioOut(
+    /**
+     * The DS's way: a normal (not low-latency) track that is never waited on, the speaker's own resampler for the rate
+     * control, and the slack a stall added given back over time. The other consoles keep their tuned path.
+     */
+    private val dsMode: Boolean = Console.current == Console.NDS,
+) {
     /** What the core is asked to produce (NativeCore.setAudioRate), in frames a second. */
     val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
         .takeIf { it in MIN_RATE..MAX_RATE } ?: FALLBACK_RATE
@@ -24,7 +30,7 @@ class AudioOut {
     ).coerceAtLeast(0) / 4
 
     /** Where the rate control starts holding the queued audio: a few frames of slack for an uneven frame. */
-    private val baseTargetFrames = maxOf(minBufferFrames, sampleRate * TARGET_MS / 1000)
+    private val baseTargetFrames = maxOf(minBufferFrames, sampleRate * (if (dsMode) DS_TARGET_MS else TARGET_MS) / 1000)
 
     /**
      * Where the rate control holds the queued audio now. A device that keeps running dry (a slow phone, a long frame)
@@ -48,8 +54,10 @@ class AudioOut {
                 .build(),
         )
         // Room above the target so a write never waits in normal play; the rate control keeps it from filling.
+        // Not the low-latency mode: its tracks can be a few milliseconds long whatever is asked for, so a DS frame's
+        // sound (16.7 ms) didn't fit, every write waited on the speaker and the speaker ran dry between frames.
         .setBufferSizeInBytes(maxOf(minBufferFrames * 2, baseTargetFrames * 3) * 4)
-        .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        .apply { if (!dsMode) setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
         // A low-latency track may start with a usable size far below what was allocated; the target needs all of it,
@@ -132,10 +140,18 @@ class AudioOut {
         return written - played
     }
 
+    /**
+     * The rate the core's sound should play out at, as if the core produced [value] samples a second. The core always
+     * produces at [sampleRate]; the speaker takes them a touch faster or slower instead (the track's own resampler).
+     * Retuning the core's resampler nearly every frame clicked on the DS: a crackle on new notes and sound effects. The
+     * other consoles' cores resample to [value] themselves (NativeCore.setAudioRate).
+     */
     private fun setRate(value: Double) {
         if (value == rate) return
         rate = value
-        NativeCore.setAudioRate(value)
+        if (!dsMode) { NativeCore.setAudioRate(value); return }
+        val playback = Math.round(sampleRate.toDouble() * sampleRate / value).toInt()
+        runCatching { track.playbackRate = playback }
     }
 
     /**
@@ -145,8 +161,10 @@ class AudioOut {
     fun pump(speed: Int = 1) {
         if (speed != lastSpeed) {
             stretch.reset()
-            // Leaving fast-forward: drop the stretched backlog so the sound is back with the picture at once.
-            if (lastSpeed > 1 && speed <= 1) restart()
+            // DS: fast-forward keeps the track at its target too (below), so leaving it plays straight on: no flush, no
+            // refill of silence and no count of played frames to rebuild, which put the sound out of step for a while.
+            // The others: leaving fast-forward drops the stretched backlog so the sound is back with the picture at once.
+            if (!dsMode && lastSpeed > 1 && speed <= 1) restart()
             if (speed > 1) setRate(sampleRate.toDouble())
             lastSpeed = speed
         }
@@ -157,17 +175,20 @@ class AudioOut {
             val underruns = runCatching { track.underrunCount }.getOrDefault(lastUnderruns)
             val ranDry = queuedBefore <= 0 || underruns > lastUnderruns
             lastUnderruns = underruns
-            if (ranDry) raiseTarget()
+            if (ranDry) raiseTarget() else if (dsMode) lowerTarget()
             // Ran dry (a long stall on a slow device): put the slack back, or every later frame would crackle too.
             if (queuedBefore <= 0) prime(targetFrames / 2)
-            val done = track.write(scratch, 0, frames * 2)
+            // DS: never wait on the speaker: the game keeps its own time and the rate control keeps the buffer level.
+            val done = if (dsMode) track.write(scratch, 0, frames * 2, AudioTrack.WRITE_NON_BLOCKING)
+            else track.write(scratch, 0, frames * 2)
             if (done > 0) written += done / 2
             steer()
             return
         }
         val out = stretch.process(scratch, frames, speed, stretched)
-        // Never block the emulator on the speaker while fast-forwarding: what doesn't fit is dropped.
-        if (out > 0) {
+        // Never block the emulator on the speaker while fast-forwarding, and keep no more than the target queued, so
+        // the sound is with the picture as soon as fast-forward ends: what doesn't fit is dropped.
+        if (out > 0 && (!dsMode || queued() < targetFrames)) {
             val done = track.write(stretched, 0, out * 2, AudioTrack.WRITE_NON_BLOCKING)
             if (done > 0) written += done / 2
         }
@@ -179,6 +200,18 @@ class AudioOut {
         if (targetFrames >= maxTargetFrames || now - lastRaiseNanos < RAISE_COOLDOWN_NS) return
         lastRaiseNanos = now
         targetFrames = minOf(maxTargetFrames, targetFrames + sampleRate * RAISE_MS / 1000)
+    }
+
+    /**
+     * No stall for [LOWER_AFTER_NS]: give back [RAISE_MS] of the slack a stall added, so one slow moment doesn't leave
+     * the sound behind the picture for the rest of the session.
+     */
+    private fun lowerTarget() {
+        if (targetFrames <= baseTargetFrames) return
+        val now = System.nanoTime()
+        if (now - lastRaiseNanos < LOWER_AFTER_NS) return
+        lastRaiseNanos = now
+        targetFrames = maxOf(baseTargetFrames, targetFrames - sampleRate * RAISE_MS / 1000)
     }
 
     /** Below the target: produce a touch more; above it: a touch less. Proportional, capped at [MAX_DRIFT]. */
@@ -194,9 +227,11 @@ class AudioOut {
         const val MAX_RATE = 48000
         const val FALLBACK_RATE = 48000
         const val TARGET_MS = 50
+        const val DS_TARGET_MS = 60
         const val MAX_DRIFT = 0.005
         const val STEPS = 10_000
         const val RAISE_MS = 10
         const val RAISE_COOLDOWN_NS = 2_000_000_000L
+        const val LOWER_AFTER_NS = 10_000_000_000L
     }
 }

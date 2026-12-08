@@ -36,7 +36,7 @@ internal object SingleScreenLayout {
 
     fun arrange(width: Float, height: Float, density: Float, gameAspect: Float = 1.5f,
         portraitTopInset: Float = 0f, swapped: Boolean = false, gameOnly: Boolean = false,
-        fill: Boolean = false, borderless: Boolean = false): Arrangement {
+        fill: Boolean = false, borderless: Boolean = false, joined: Boolean = false): Arrangement {
         val w = width.coerceAtLeast(1f)
         val topInset = if (width < height) portraitTopInset.coerceIn(0f, (height - 1f).coerceAtLeast(0f)) else 0f
         val h = (height - topInset).coerceAtLeast(1f)
@@ -49,7 +49,9 @@ internal object SingleScreenLayout {
             else -> Mode.PHONE_LANDSCAPE
         }
         val gap = min(8f * density, h * .015f)
-        if (fill) return fillArrangement(w, h, density, gameAspect, swapped, gameOnly, mode, topInset, borderless)
+        if (fill) return fillArrangement(w, h, density, gameAspect, swapped, gameOnly, mode, topInset, borderless, joined)
+        // Joined: the two DS screens touch, as on the console (no gap between the stacked panes).
+        val pairGap = if (joined) 0f else gap
         val footer = min(56f * density, h * .14f)
         val hit = min(48f * density, min(w * .135f, h * .16f))
         val firstAspect = if (swapped) 4f / 3f else gameAspect
@@ -183,7 +185,7 @@ internal object SingleScreenLayout {
                 val paneWidth = min(columnWidth, screenHeight / stackedRatio)
                 val top = gap + (screenHeight - paneWidth * stackedRatio) / 2
                 first = Rect((w - paneWidth) / 2, top, paneWidth, paneWidth / firstAspect)
-                second = Rect(first.x, first.bottom + gap, paneWidth, paneWidth / secondAspect)
+                second = Rect(first.x, first.bottom + pairGap, paneWidth, paneWidth / secondAspect)
                 val pad = min(rail * .90f, min(h * .28f, 144f * density))
                 val face = min(rail * .42f, h * .18f)
                 val handY = min(h * .68f, h - footer * .9f - gap - pad / 2)
@@ -200,7 +202,7 @@ internal object SingleScreenLayout {
                 val controlHeight = min(260f * density, h * .46f)
                 val paneWidth = min(w - gap * 2, (h - controlHeight - gap * 3) / stackedRatio)
                 first = Rect((w - paneWidth) / 2, gap, paneWidth, paneWidth / firstAspect)
-                second = Rect(first.x, first.bottom + gap, paneWidth, paneWidth / secondAspect)
+                second = Rect(first.x, first.bottom + pairGap, paneWidth, paneWidth / secondAspect)
                 val top = second.bottom + gap
                 val room = h - top
                 val small = min(hit, w * .105f)
@@ -229,9 +231,12 @@ internal object SingleScreenLayout {
      * Borderless: no bar and no gaps. The screens take every pixel of the window and Menu and
      * Swap float as small buttons in the bottom corners of the companion, or of the window
      * when the game is shown alone.
+     *
+     * Joined (both frames show DS screens): the two screens touch, as big as they fit, one above the other or side
+     * by side, whichever is bigger, centred in the window.
      */
     private fun fillArrangement(w: Float, h: Float, density: Float, gameAspect: Float, swapped: Boolean,
-        gameOnly: Boolean, mode: Mode, topInset: Float, borderless: Boolean = false): Arrangement {
+        gameOnly: Boolean, mode: Mode, topInset: Float, borderless: Boolean = false, joined: Boolean = false): Arrangement {
         val gap = if (borderless) 0f else min(2f * density, h * .004f)
         val bar = if (borderless) 0f else min(40f * density, h * .07f)
         val area = Rect(0f, 0f, w, (h - bar).coerceAtLeast(1f))
@@ -250,6 +255,27 @@ internal object SingleScreenLayout {
             val fitted = fit(area, gameAspect)
             game = fitted.copy(y = area.y + (area.height - fitted.height) / 2)
             gameArea = area
+        } else if (joined) {
+            val stackedWidth = min(area.width, area.height / 2 * gameAspect)
+            val sideWidth = min(area.width / 2, area.height * gameAspect)
+            val paneWidth = max(stackedWidth, sideWidth)
+            val paneHeight = paneWidth / gameAspect
+            val first: Rect
+            val second: Rect
+            if (stackedWidth >= sideWidth) {
+                val x = (area.width - paneWidth) / 2
+                val y = (area.height - paneHeight * 2) / 2
+                first = Rect(x, y, paneWidth, paneHeight)
+                second = Rect(x, y + paneHeight, paneWidth, paneHeight)
+            } else {
+                val x = (area.width - paneWidth * 2) / 2
+                val y = (area.height - paneHeight) / 2
+                first = Rect(x, y, paneWidth, paneHeight)
+                second = Rect(x + paneWidth, y, paneWidth, paneHeight)
+            }
+            game = if (swapped) second else first
+            gameArea = game
+            companion = if (swapped) first else second
         } else if (w < h) {
             // Stacked: the game spans the width, the companion takes every row left over.
             val gameHeight = min(w / gameAspect, area.height * .6f)

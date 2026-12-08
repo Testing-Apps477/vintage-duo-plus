@@ -48,6 +48,10 @@ import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.Console
 import com.khumam.gbaduo.emu.EmuThread
 import com.khumam.gbaduo.emu.NativeLibs
+import com.khumam.gbaduo.emu.GameDisc
+import com.khumam.gbaduo.ds.DsBios
+import com.khumam.gbaduo.ds.DsSettings
+import com.khumam.gbaduo.ds.RomMount
 import com.khumam.gbaduo.emu.GameView
 import com.khumam.gbaduo.emu.InputMapper
 import com.khumam.gbaduo.emu.PerfOverlaySettings
@@ -100,6 +104,9 @@ class PlayerActivity : Activity() {
     private var perfOverlay: PerfOverlayView? = null
     private var touchController: TouchControllerView? = null
 
+    /** SS: the DS's second screen, the corner view and the stylus (see DsScreens). */
+    private var dsScreens: DsScreens? = null
+
     /**
      * Whether this is Android's top resumed activity: the one on the top focused display,
      * which is where controller key events go. Not the same as [hasWindowFocus], which is
@@ -117,8 +124,17 @@ class PlayerActivity : Activity() {
     /** Works out the pack's permission button again (Settings may have changed while the player was away); null without a pack. */
     private var refreshWritePermission: (() -> Unit)? = null
 
+    /**
+     * The console this game is for as far as can be told before its ROM is read: what the library or a restart said,
+     * else the file name. A DS game needs its second screen laid out from the start (see [startGame]).
+     */
+    private var plannedConsole: Console = Console.current
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        plannedConsole = intent.getStringExtra(EXTRA_CONSOLE)?.let(Console::byId)
+            ?: intent.getStringExtra(EXTRA_ROM_FILE_NAME)?.let { RomHeader.platformForName(it)?.console }
+            ?: Console.current
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -130,7 +146,11 @@ class PlayerActivity : Activity() {
         if (BuildConfig.SINGLE_SCREEN) {
             window.setDecorFitsSystemWindows(false)
             val surface = GameView(this).apply { id = R.id.game_view; preserveEGLContextOnPause = true }
-            singleScreen = SingleScreenPlayerHost(this, surface, onKeys = { keys ->
+            val screens = if (plannedConsole == Console.NDS) DsScreens(this).also { it.main = surface; dsScreens = it } else null
+            singleScreen = SingleScreenPlayerHost(this, surface,
+                secondSurface = screens?.second, pipSurface = screens?.pip,
+                onSwapMainScreen = { screens?.swapMain() },
+                onKeys = { keys ->
                 if (::input.isInitialized) {
                     input.touchKeys = keys
                     if (input.peekKeys() and directionMask == 0) requestCompanionDraw()
@@ -160,9 +180,16 @@ class PlayerActivity : Activity() {
         else ready(runCatching { readGameSource(romUriString, romFileName) })
     }
 
-    private data class GameSource(val rom: RomArchive.Rom, val header: RomHeader, val crc32: Long, val storage: GameStorage)
+    /** The game to start: its ROM's bytes ([rom]), or for a DS game where the core opens it ([disc]). */
+    private data class GameSource(val rom: RomArchive.Rom?, val disc: GameDisc?, val header: RomHeader, val crc32: Long, val storage: GameStorage)
 
-    private fun readGameSource(uri: String, fileName: String): GameSource {
+    /** DS: the ROM, linked or unpacked where the core can open it; closed once the core has let go of the game. */
+    @Volatile private var romMount: RomMount? = null
+
+    private fun readGameSource(uri: String, fileName: String): GameSource =
+        if (plannedConsole == Console.NDS) readDsGame(uri, fileName) else readRomGame(uri, fileName)
+
+    private fun readRomGame(uri: String, fileName: String): GameSource {
         val started = android.os.SystemClock.elapsedRealtime()
         val rom = contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
             // ZipInputStream otherwise makes 512-byte reads across a document provider.
@@ -179,22 +206,46 @@ class PlayerActivity : Activity() {
         LegacyMigration.migrate(filesDir, fileName, crc32, storage)
         storage.ensureDirs()
         if (BuildConfig.SINGLE_SCREEN) android.util.Log.i("SSStartup", "ROM preparation: ${android.os.SystemClock.elapsedRealtime() - started} ms")
-        return GameSource(rom, header, crc32, storage)
+        return GameSource(rom, null, header, crc32, storage)
+    }
+
+    /**
+     * DS: lays the ROM out for the core (see RomMount) and works out who the game is: its header's title and
+     * four-letter game code ("A2DE"), and the ROM's CRC32, which keep its saves, states and pack together.
+     */
+    private fun readDsGame(uri: String, fileName: String): GameSource {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val mount = RomMount.open(this, Uri.parse(uri), fileName)
+        romMount = mount
+        GameMarksStore.recordPlayed(this, fileName)   // feeds the home screen's Recent filter
+        val header = RomHeader.parse(mount.romName, mount.head(RomHeader.SIZE))
+        val crc32 = mount.crc32()
+        android.util.Log.i("DSStartup", "rom ${mount.path}: code '${header.gameCode}', ${android.os.SystemClock.elapsedRealtime() - started} ms")
+        GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
+        val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        storage.ensureDirs()
+        val disc = GameDisc(mount.path, DsBios.linkInto(this, mount.dir).absolutePath, header.gameCode, crc32)
+        return GameSource(null, disc, header, crc32, storage)
     }
 
     private fun startGame(source: GameSource) {
         if (isFinishing || isDestroyed) return
         // Each console has its own native library and a process can load only one: another console's game needs a
         // fresh process, which picks this game up again.
+        // A DS game also needs its second screen laid out and its ROM opened its own way, both decided before the ROM
+        // was read: when that guess was wrong (an archive), start again knowing the console.
         val console = source.header.platform.console
-        if (!NativeLibs.canRun(console)) {
-            ProcessRestart.relaunch(this, intent)
+        val isDs = console == Console.NDS
+        val setUpWrong = isDs != (source.disc != null) || (BuildConfig.SINGLE_SCREEN && isDs != (dsScreens != null))
+        if (!NativeLibs.canRun(console) || setUpWrong) {
+            romMount?.close()
+            ProcessRestart.relaunch(this, Intent(intent).putExtra(EXTRA_CONSOLE, console.id))
             return
         }
         Console.current = console
         Console.remember(this, console)
         val mirror = SaveMirror.forGame(this, source.storage,
-            intent.getStringExtra(EXTRA_ROM_FILE_NAME) ?: source.rom.fileName)?.also {
+            intent.getStringExtra(EXTRA_ROM_FILE_NAME) ?: source.header.title)?.also {
             it.onUnavailable = {
                 runOnUiThread {
                     if (!isFinishing) Toast.makeText(this, R.string.save_folder_unavailable, Toast.LENGTH_LONG).show()
@@ -214,7 +265,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun startEmulation(source: GameSource) {
-        val (rom, header, crc32, storage) = source
+        val (rom, disc, header, crc32, storage) = source
 
         // With a save folder set, take in newer saves from it (another device) before the
         // core opens game.sav, then mirror changes out while playing.
@@ -228,6 +279,12 @@ class PlayerActivity : Activity() {
         gameView.setIntegerScaling(ScaleSettings.integer(this))
         gameView.setAspectRatio(AspectSettings.default(this))
         gameView.setTiltShift(TiltShiftSettings.default(this))
+        dsScreens?.extras?.forEach { view ->
+            view.setShader(savedShader)
+            view.setColorCorrection(ColorSettings.forGame(this, storage.settings))
+            view.setIntegerScaling(ScaleSettings.integer(this))
+            view.setAspectRatio(AspectSettings.default(this))
+        }
         RetroAchievements.init(this)
         achievementPopups = AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
             .also { it.attach() }
@@ -241,7 +298,16 @@ class PlayerActivity : Activity() {
         }
         val ambientOn = storage.settings.getString(GameSettingsKeys.AMBIENT) == GameSettingsKeys.AMBIENT_ON
         gameView.setAmbient(ambientOn)
-        emu = EmuThread(rom.bytes, storage.saveFile.absolutePath, gameView, audioOut, input)
+        // DS: the picture and performance settings, before the core first reads its options.
+        if (disc != null) { NativeLibs.load(Console.NDS); DsSettings.apply(this) }
+        emu = EmuThread(rom?.bytes, disc, storage.saveFile.absolutePath, gameView, audioOut, input, dsScreens?.second)
+        dsScreens?.let { screens ->
+            screens.emu = emu
+            screens.settings = storage.settings
+            emu.mainScreen = DsScreens.mainScreenFor(storage.settings, header.gameCode)
+            emu.pipView = screens.pip
+            screens.attachStylus()
+        }
         StudioConnectionSettings.applyTo(this, emu)
         emu.hardcore = hardcore
         emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
@@ -272,6 +338,7 @@ class PlayerActivity : Activity() {
         // SS also releases audio here: destruction must not release a track while a slow
         // native startup is still using it. Both resources belong to this one session.
         emu.onStopped = {
+            romMount?.close() // the core has let go of the ROM
             saveMirror?.finish()
             if (BuildConfig.SINGLE_SCREEN) audioOut.release()
         }
@@ -355,11 +422,12 @@ class PlayerActivity : Activity() {
                         initialIntegerScaling = ScaleSettings.integer(this@PlayerActivity),
                         hardcore = hardcore,
                         onSetFfSpeed = { emu.ffMultiplier = it },
-                        onSetShader = { savedShader = it; storage.settings.put(GameSettingsKeys.SHADER, it.id); gameView.setShader(it) },
+                        onSetShader = { savedShader = it; storage.settings.put(GameSettingsKeys.SHADER, it.id); gameView.setShader(it); dsScreens?.extras?.forEach { v -> v.setShader(it) } },
                         onSetTiltShift = { TiltShiftSettings.setDefault(this@PlayerActivity, it); gameView.setTiltShift(it) },
                         onSetIntegerScaling = {
                             ScaleSettings.setInteger(this@PlayerActivity, it)
                             gameView.setIntegerScaling(it)
+                            dsScreens?.extras?.forEach { v -> v.setIntegerScaling(it) }
                             syncSingleScreenDisplayOptions()
                         },
                         onQuit = { finish() },
@@ -373,13 +441,25 @@ class PlayerActivity : Activity() {
                             ).show()
                         },
                         screenToggles = singleScreen?.let { host ->
-                            listOf(
+                            listOf<Pair<() -> String, () -> Unit>>(
                                 Pair({ if (host.touchControlsHidden) "Touch controls: Hidden" else "Touch controls: Shown" },
                                     { host.setTouchControlsHidden(!host.touchControlsHidden) }),
                                 Pair({ if (host.borderlessScreen) "Borderless screen: On" else "Borderless screen: Off" },
                                     { host.setBorderlessScreen(!host.borderlessScreen) }),
+                            ) + if (dsScreens == null) emptyList<Pair<() -> String, () -> Unit>>() else listOf<Pair<() -> String, () -> Unit>>(
+                                Pair({ if (host.joinedScreens) "Screens together (no gap): On" else "Screens together (no gap): Off" },
+                                    { host.setJoinedScreens(!host.joinedScreens) }),
+                                Pair({ getString(R.string.ds_pip, if (host.pictureInPicture) "On" else "Off") },
+                                    { host.setPictureInPicture(!host.pictureInPicture) }),
                             )
                         } ?: emptyList(),
+                        onPerformance = if (Console.current != Console.NDS) null else { done: () -> Unit -> DsSettings.showMenu(this@PlayerActivity, done) },
+                        screenLayout = singleScreen?.let { host ->
+                            dsScreens?.let { screens ->
+                                Pair({ "Screen layout: " + (DsLayout.current(host, emu.mainScreen)?.label ?: host.screenModeLabel) },
+                                    { done: () -> Unit -> DsLayout.showMenu(this@PlayerActivity, host, screens, done) })
+                            }
+                        },
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -674,7 +754,12 @@ class PlayerActivity : Activity() {
             com.khumam.gbaduo.emu.KeyResult.Consumed -> { requestCompanionDraw(); true }
             is com.khumam.gbaduo.emu.KeyResult.Action -> {
                 if (result.action == com.khumam.gbaduo.controls.HotkeyAction.QUICK_MENU) showQuickMenu()
-                else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.COMPANION) toggleCompanion()
+                else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.COMPANION) {
+                    // SS: the second frame trades the companion for the DS screen; with no pack, the DS screens swap.
+                    val host = singleScreen
+                    if (host == null || dsScreens == null) toggleCompanion()
+                    else if (host.companionPackShowing) host.toggleCompanionShowing() else dsScreens?.swapMain()
+                }
                 else {
                     if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT) {
                         input.releaseAll(); singleScreen?.releaseControls()
@@ -869,6 +954,8 @@ class PlayerActivity : Activity() {
         if (singleScreen != null) {
             if (::input.isInitialized) input.releaseAll()
             findViewById<GameView>(R.id.game_view).onPause()
+            dsScreens?.liftStylus()
+            dsScreens?.onPause()
         }
         saveMirror?.requestOut()
     }
@@ -879,7 +966,10 @@ class PlayerActivity : Activity() {
         resumedAtMs = SystemClock.elapsedRealtime()
         if (::emu.isInitialized) emu.paused = quickMenu?.isShowing == true || companionOverlay?.isShowing == true
         refreshWritePermission?.invoke()
-        if (singleScreen != null) findViewById<GameView>(R.id.game_view).onResume()
+        if (singleScreen != null) {
+            findViewById<GameView>(R.id.game_view).onResume()
+            dsScreens?.onResume()
+        }
     }
 
     override fun onDestroy() {
@@ -895,6 +985,7 @@ class PlayerActivity : Activity() {
             emu.join(1000)
         }
         if (::audioOut.isInitialized && (!BuildConfig.SINGLE_SCREEN || !::emu.isInitialized)) audioOut.release()
+        if (!::emu.isInitialized || !emu.isAlive) romMount?.close()
         window.decorView.removeCallbacks(reclaimFocus)
         companionPresentation?.dismiss()
         companionOverlay?.destroy()
@@ -905,6 +996,8 @@ class PlayerActivity : Activity() {
     companion object {
         const val EXTRA_ROM_URI = "rom_uri"
         const val EXTRA_ROM_FILE_NAME = "rom_file_name"
+        /** The game's [Console] id, when the caller knows it (the library does); else the file name decides. */
+        const val EXTRA_CONSOLE = "console"
         private const val FOCUS_CHECK_DELAY_MS = 400L
         private const val REQUEST_PICK_CHEATS = 4107
         private const val TEXT_ENTRY_FOCUS_DELAY_MS = 250L

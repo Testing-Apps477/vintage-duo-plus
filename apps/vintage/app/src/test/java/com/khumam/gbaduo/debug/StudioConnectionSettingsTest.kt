@@ -36,7 +36,7 @@ class StudioConnectionSettingsTest {
     @Test fun newGameSessionsUseTheSavedChoiceWithoutChangingAnExistingSession() {
         val surface = GameView(context)
         val audio = AudioOut()
-        fun session(): EmuThread = EmuThread(byteArrayOf(), File(context.cacheDir, "fixture.sav").path,
+        fun session(): EmuThread = EmuThread(byteArrayOf(), null, File(context.cacheDir, "fixture.sav").path,
             surface, audio, InputMapper()).also { StudioConnectionSettings.applyTo(context, it) }
         try {
             val initial = session()

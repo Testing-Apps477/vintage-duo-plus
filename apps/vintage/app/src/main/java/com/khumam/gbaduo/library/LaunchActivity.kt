@@ -27,7 +27,7 @@ class LaunchActivity : Activity() {
     private fun handleIntent(incoming: Intent) {
         val request = runCatching { LauncherRomResolver.request(incoming) }.getOrNull()
         if (request == null) {
-            Toast.makeText(this, "Choose a supported ROM file: .gba, .gb, .gbc, .sfc, .smc, .nes or .zip.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Choose a supported ROM file: .gba, .gb, .gbc, .sfc, .smc, .nes, .nds or .zip.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -35,6 +35,14 @@ class LaunchActivity : Activity() {
         val latest = requests.incrementAndGet()
         io.execute {
             val result = runCatching { LauncherRomResolver.resolve(this, request) }
+            // A ROM in an archive: which console it is for, so the player sets up for it at once (a DS game needs its
+            // second screen from the start).
+            val console = result.getOrNull()?.takeIf { RomArchive.isArchiveName(it.fileName) }?.let { target ->
+                runCatching {
+                    contentResolver.openInputStream(target.uri)?.use { RomArchive.readHeader(target.fileName, it.buffered(64 * 1024)) }
+                        ?.let { RomHeader.parse(it.fileName, it.bytes).platform.console }
+                }.getOrNull()
+            }
             runOnUiThread {
                 if (isDestroyed || ticket != generation) return@runOnUiThread
                 if (latest != requests.get()) { finish(); return@runOnUiThread }
@@ -45,6 +53,7 @@ class LaunchActivity : Activity() {
                         clipData = incoming.clipData
                         putExtra(PlayerActivity.EXTRA_ROM_URI, target.uri.toString())
                         putExtra(PlayerActivity.EXTRA_ROM_FILE_NAME, target.fileName)
+                        console?.let { putExtra(PlayerActivity.EXTRA_CONSOLE, it.id) }
                     })
                 }.onFailure { error ->
                     Toast.makeText(this, error.message ?: "Could not open the ROM.", Toast.LENGTH_LONG).show()

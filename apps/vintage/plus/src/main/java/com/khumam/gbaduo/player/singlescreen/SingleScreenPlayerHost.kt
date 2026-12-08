@@ -20,7 +20,14 @@ import com.khumam.gbaduo.player.singlescreen.SingleScreenLayout.Control
 import com.khumam.gbaduo.player.singlescreen.SingleScreenLayout.ScreenMode
 import kotlin.math.roundToInt
 
-/** One Activity, one core and one live companion; resizing never reparents the GL surface. */
+/**
+ * One Activity, one core and one live companion; resizing never reparents the GL surface.
+ *
+ * A DS game: the game frame always shows the main DS screen ([gameSurface]); the second frame shows either
+ * the other DS screen ([secondSurface]) or the companion pack, and Swap flips between them (with no pack it
+ * swaps which DS screen is the main one). With the companion up, [pipSurface] can show the other DS screen
+ * small in a corner of the game frame.
+ */
 internal class SingleScreenPlayerHost(
     context: Context,
     gameSurface: View,
@@ -29,9 +36,15 @@ internal class SingleScreenPlayerHost(
     onQuickSave: () -> Unit = {},
     onQuickLoad: () -> Unit = {},
     private val onFastForward: (Boolean) -> Unit = {},
+    private val secondSurface: View? = null,
+    private val pipSurface: View? = null,
+    /** Swap with no companion pack: the main DS screen changes (top to bottom and back). */
+    private val onSwapMainScreen: () -> Unit = {},
 ) : ViewGroup(context) {
     private val gameFrame = FrameLayout(context)
     private val companionFrame = FrameLayout(context)
+    /** The companion pack's view inside [companionFrame], once it is attached. */
+    private var companionContent: View? = null
     private val owner = ComposeHostOwner()
     private var skin = SingleScreenSkin(resources.displayMetrics.density)
     private val themePreferences = context.getSharedPreferences("single_screen_theme", Context.MODE_PRIVATE)
@@ -49,11 +62,28 @@ internal class SingleScreenPlayerHost(
     private var companionPackActive = false
     /** Screens fill the window and only Menu and Swap stay on screen. */
     internal val fillsScreen get() = touchControlsHidden
-    /** With no companion pack running, a filled screen shows the game alone instead of an empty pane. */
-    private val gameOnlyLayout get() = screenMode == ScreenMode.GAME_ONLY || (fillsScreen && !companionPackActive)
+    /**
+     * With no companion pack running, a filled screen shows the game alone instead of an empty pane. A DS game always
+     * has a second screen to show: only when the player asks for it (quick menu > Layout).
+     */
+    private val gameOnlyLayout get() = screenMode == ScreenMode.GAME_ONLY ||
+        (secondSurface == null && fillsScreen && !companionPackActive)
+
+    /** Whether the second frame shows the companion pack (true) or the other DS screen (false). */
+    internal var companionShowing = false
+        private set
+
+    /** The player's choice: the other DS screen small in a corner of the game frame while the companion is up. */
+    internal var pictureInPicture = displayPreferences.getBoolean("picture_in_picture", false)
+        private set
     /** The player's choice: drop the bar and frames and float Menu and Swap over the screens. */
     internal var borderlessScreen = displayPreferences.getBoolean("borderless_screen", false)
         private set
+    /** The player's choice: the two DS screens touch, with no bar or gap between them (on by default). */
+    internal var joinedScreens = displayPreferences.getBoolean("joined_screens", true)
+        private set
+    /** Joined applies while both frames show DS screens. */
+    private val joinedNow get() = joinedScreens && secondSurface != null && !companionShowing && !gameOnlyLayout
     /** Borderless only applies on top of the filled layout. */
     internal val isBorderless get() = fillsScreen && borderlessScreen
     private var companionAttached = false
@@ -67,7 +97,7 @@ internal class SingleScreenPlayerHost(
             Control.QUICK_LOAD -> onQuickLoad
             Control.FAST_FORWARD -> ::toggleFastForward
             Control.THEME -> ::toggleTheme
-            Control.SWAP -> ::swapScreens
+            Control.SWAP -> ::swapButton
             else -> onMenu
         })
     }
@@ -94,10 +124,16 @@ internal class SingleScreenPlayerHost(
         keepScreenOn = true
         isMotionEventSplittingEnabled = true
         gameFrame.addView(gameSurface, FrameLayout.LayoutParams(-1, -1))
+        pipSurface?.let { pip ->
+            (pip as? android.view.SurfaceView)?.setZOrderMediaOverlay(true)
+            pip.visibility = GONE
+            gameFrame.addView(pip, FrameLayout.LayoutParams(0, 0, Gravity.END or Gravity.BOTTOM))
+        }
         gameFrame.addView(loading, FrameLayout.LayoutParams(-1, -1))
         val progressSize = (24 * resources.displayMetrics.density).roundToInt()
         gameFrame.addView(progress, FrameLayout.LayoutParams(progressSize, progressSize, Gravity.CENTER))
-        companionFrame.addView(label(context.getString(R.string.ss_loading_companion)), FrameLayout.LayoutParams(-1, -1))
+        if (secondSurface != null) companionFrame.addView(secondSurface, FrameLayout.LayoutParams(-1, -1))
+        else companionFrame.addView(label(context.getString(R.string.ss_loading_companion)), FrameLayout.LayoutParams(-1, -1))
         addView(gameFrame)
         addView(companionFrame)
         controls.forEach { (control, view) -> view.isEnabled = control in listOf(Control.MENU, Control.THEME, Control.SWAP); addView(view) }
@@ -133,15 +169,93 @@ internal class SingleScreenPlayerHost(
 
     fun showCompanion(controller: CompanionController) {
         check(!companionAttached)
-        companionFrame.removeAllViews()
-        companionFrame.addView(companionView(context, owner, controller), FrameLayout.LayoutParams(-1, -1))
+        if (secondSurface == null) companionFrame.removeAllViews()
+        val view = companionView(context, owner, controller)
+        companionContent = view
+        view.visibility = if (secondSurface == null || companionShowing) VISIBLE else GONE
+        companionFrame.addView(view, FrameLayout.LayoutParams(-1, -1))
         companionAttached = true
+    }
+
+    /**
+     * Shows the companion pack ([show] true) or the other DS screen in the second frame. A pack that is running
+     * comes up first; without one the second frame always shows the DS screen.
+     */
+    fun setCompanionShowing(show: Boolean) {
+        val wanted = show && companionPackActive
+        if (wanted == companionShowing && companionContent?.visibility == (if (wanted) VISIBLE else GONE)) return
+        releaseControls()
+        companionShowing = wanted
+        if (secondSurface != null) {
+            secondSurface.visibility = if (wanted) GONE else VISIBLE
+            companionContent?.visibility = if (wanted) VISIBLE else GONE
+        }
+        applyPip()
+        applyScreenMode()
+        requestLayout()
+    }
+
+    fun toggleCompanionShowing() = setCompanionShowing(!companionShowing)
+
+    /** Whether a companion pack is running, so Swap trades it for the DS screen. */
+    internal val companionPackShowing get() = companionPackActive
+
+    /** The quick menu's Layout row: how the two frames share the screen now. */
+    internal val screenModeLabel: String get() = when (screenMode) {
+        ScreenMode.GAME_FIRST -> "Main screen first"
+        ScreenMode.COMPANION_FIRST -> "Second screen first"
+        else -> "Main screen only"
+    }
+
+    fun setPictureInPicture(on: Boolean) {
+        if (on == pictureInPicture) return
+        pictureInPicture = on
+        displayPreferences.edit().putBoolean("picture_in_picture", on).apply()
+        applyPip()
+        requestLayout()
+    }
+
+    /** Whether the small corner view of the other DS screen is up now. */
+    internal val pipShowing get() = pipSurface != null && pictureInPicture && companionShowing
+
+    private fun applyPip() {
+        pipSurface?.visibility = if (pipShowing) VISIBLE else GONE
+    }
+
+    /** Swap: the companion and the other DS screen trade places; with no pack, the two DS screens do. */
+    private fun swapButton() {
+        if (secondSurface == null) { swapScreens(); return }
+        if (companionPackActive) toggleCompanionShowing() else { releaseControls(); onSwapMainScreen() }
+    }
+
+    /** The quick menu's layout choice: game first, companion first or game only. */
+    fun cycleScreenMode() = swapScreens()
+
+    /** Sets how the two frames share the screen (see [ScreenMode]) and remembers it. */
+    fun setScreenMode(mode: ScreenMode) {
+        if (mode == screenMode) return
+        releaseControls()
+        screenMode = mode
+        displayPreferences.edit().putString("screen_mode", screenMode.name).putBoolean("swapped", screensSwapped).apply()
+        applyScreenMode()
+        applyControlVisibility()
+        requestLayout()
+    }
+
+    fun setJoinedScreens(joined: Boolean) {
+        if (joined == joinedScreens) return
+        joinedScreens = joined
+        displayPreferences.edit().putBoolean("joined_screens", joined).apply()
+        requestLayout()
+        invalidate()
     }
 
     /** A companion pack is showing: hide the touch controls if the player chose to. */
     fun setCompanionPackActive(active: Boolean) {
         if (active == companionPackActive) return
         companionPackActive = active
+        // A pack that starts up is shown first; the player swaps to the DS screen when the game needs it.
+        if (secondSurface != null) setCompanionShowing(active)
         applyControlVisibility()
     }
 
@@ -206,6 +320,12 @@ internal class SingleScreenPlayerHost(
 
     private fun applyScreenMode() {
         companionFrame.visibility = if (gameOnlyLayout) GONE else VISIBLE
+        if (secondSurface != null) {
+            controls.getValue(Control.SWAP).contentDescription =
+                if (!companionPackActive) "Swap the DS screens"
+                else if (companionShowing) "Companion showing. Swap to the DS screen" else "DS screen showing. Swap to the companion"
+            return
+        }
         controls.getValue(Control.SWAP).contentDescription = when (screenMode) {
             ScreenMode.GAME_FIRST -> "Game first. Swap to companion first"
             ScreenMode.COMPANION_FIRST -> "Companion first. Swap to game only"
@@ -268,11 +388,18 @@ internal class SingleScreenPlayerHost(
         setMeasuredDimension(w, h)
         val base = SingleScreenLayout.arrange(w.toFloat(), h.toFloat(), resources.displayMetrics.density,
             gameAspect, portraitTopInset, screensSwapped, gameOnly = gameOnlyLayout, fill = fillsScreen,
-            borderless = isBorderless)
+            borderless = isBorderless, joined = joinedNow)
         arrangement = SingleScreenLayout.withDisplayOptions(base, nativeWidth, nativeHeight, aspect, integerScaling, wideView, gameAspect)
         fun measure(view: View, rect: SingleScreenLayout.Rect) = view.measure(
             MeasureSpec.makeMeasureSpec(rect.width.roundToInt(), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(rect.height.roundToInt(), MeasureSpec.EXACTLY))
+        pipSurface?.let { pip ->
+            // A quarter-ish of the game frame, 4:3 like a DS screen, in its bottom-right corner.
+            val pw = (arrangement.game.width * PIP_SHARE).roundToInt().coerceAtLeast(1)
+            val ph = (pw * 3f / 4f).roundToInt().coerceAtLeast(1)
+            val params = pip.layoutParams as FrameLayout.LayoutParams
+            if (params.width != pw || params.height != ph) { params.width = pw; params.height = ph }
+        }
         measure(gameFrame, arrangement.game)
         // Keep the hidden companion's last viewport and composition intact.
         if (companionVisible) measure(companionFrame, arrangement.companion)
@@ -298,6 +425,8 @@ internal class SingleScreenPlayerHost(
 
     private companion object {
         const val FLOATING_ALPHA = .45f
+        /** The corner view's share of the game frame's width. */
+        const val PIP_SHARE = .3f
     }
 
     private fun label(value: String) = TextView(context).apply {

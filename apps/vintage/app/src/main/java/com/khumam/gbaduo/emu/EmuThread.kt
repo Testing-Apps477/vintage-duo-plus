@@ -23,18 +23,44 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Owns the native core for one play session. Runs frames paced to the GBA's
- * native rate (or faster under fast-forward) on its own thread.
+ * A DS game as the core opens it: the ROM at [path] (see RomMount), the folder with the player's own BIOS and
+ * firmware ([systemDir], see DsBios) and the ROM's identity ([crc32]; 0 has the core work it out).
+ */
+data class GameDisc(val path: String, val systemDir: String, val serial: String, val crc32: Long)
+
+/**
+ * Owns the native core for one play session. Runs frames paced to the game's
+ * own rate (or faster under fast-forward) on its own thread.
  */
 class EmuThread(
-    romBytes: ByteArray,
+    /** The ROM for every console but the DS; null for a DS game, which the core opens from [disc]. */
+    romBytes: ByteArray?,
+    /** A DS game; null for the others. */
+    private val disc: GameDisc?,
     private val savePath: String,
     private val gameView: GameView,
     private val audioOut: AudioOut,
     private val input: InputMapper,
+    /** Where the DS screen that isn't the main one is drawn ([gameView] draws the main one: see [mainScreen]). */
+    private val secondView: GameView? = null,
 ) : Thread("gbaduo-emu") {
 
+    /** Both DS screens to draw (the main one and the other); the other consoles have one picture. */
+    private val dsScreens = disc != null
+
+    /**
+     * Which DS screen [gameView] shows ([NativeCore.TOP_SCREEN] or [NativeCore.BOTTOM_SCREEN]); [secondView] and
+     * [pipView] show the other. Any thread: the views swap pictures at the next frame, nothing is re-laid out.
+     */
+    @Volatile var mainScreen = NativeCore.TOP_SCREEN
+
+    /** A small extra view of the second screen (picture in picture), or null. Any thread. */
+    @Volatile var pipView: GameView? = null
+    private var shownMain = -1
+    private var shownPip: GameView? = null
+
     @Volatile private var running = false
+    private val frameHint = FrameHint(gameView.context)
     private val coreSession = CoreSession()
     @Volatile var paused = false
     @Volatile var ffMultiplier = 2
@@ -235,15 +261,22 @@ class EmuThread(
 
         try {
         gameView.setVideoSize(NativeCore.videoWidth(), NativeCore.videoHeight())
-        gameView.frameBuffer = NativeCore.videoBuffer()
+        secondView?.setVideoSize(NativeCore.videoWidth(), NativeCore.videoHeight())
+        if (dsScreens) routeScreens() else { gameView.frameBuffer = NativeCore.videoBuffer() }
         audioOut.start()
         running = true
         loadAutoState()
-        rewinder = Rewinder.start(rewind, hardcore)
+        // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most (half a second), added to the history on a
+        // worker thread (see rewind_jni.c).
+        rewinder = Rewinder.start(if (dsScreens) rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) } else rewind, hardcore)
+        val emuTid = Process.myTid()
+        var hintThreadsCheckedAt = Long.MIN_VALUE / 2
+        var hintThreads = intArrayOf(emuTid)
 
         var nextFrameAt = System.nanoTime()
         var audioPaused = false
         while (running && !coreSession.stopped) {
+            val workStart = System.nanoTime()
             studioConnection.service(studioConnectionEnabled)
             if (autoSaveRequested) writeAutoState()
             val pack = activePack
@@ -282,6 +315,7 @@ class EmuThread(
             val changingState = pendingSaveState.get() != null || resetRequested
             if (changingState) { cursorNavigator?.cancel(); buttonInput.cancel(); retainedScriptSnapshot.clear() }
             servicePendingReset()
+            servicePendingDisc()
             servicePendingStateRequest()
             val focusUnit = NativeCore.takeScriptFocusUnit()
             val buttons = NativeCore.takeScriptButtons()
@@ -314,7 +348,9 @@ class EmuThread(
                 val effective = if (buttonInput.active) buttonInput.keys(physical) else cursorNavigator?.keys(physical) ?: physical
                 if (BuildConfig.DEBUG && effective != effectiveInputKeys) android.util.Log.d("GbaDuoInput", "frame=" + NativeCore.frameCounter() + " physical=" + physical + " effective=" + effective + " target=" + (cursorNavigator?.activeTarget ?: 0) + " ff=" + input.fastForward())
                 effectiveInputKeys = effective; navigatorTarget = cursorNavigator?.activeTarget ?: 0
+                val coreStart = System.nanoTime()
                 NativeCore.runFrame(effective)
+                FrameStats.core(System.nanoTime() - coreStart)
                 framesRun++
                 runGameFrame()
                 RetroAchievements.frame()
@@ -325,12 +361,29 @@ class EmuThread(
                 NativeCore.layerWorld(world)
                 gameView.setWorld(world[0], world[1])
             }
-            gameView.postFrame(NativeCore.frameWidth(), NativeCore.frameHeight())
+            val pictureWidth = NativeCore.frameWidth()
+            val pictureHeight = NativeCore.frameHeight()
+            if (dsScreens) routeScreens()
+            gameView.postFrame(pictureWidth, pictureHeight)
+            secondView?.postFrame(pictureWidth, pictureHeight)
+            shownPip?.postFrame(pictureWidth, pictureHeight)
 
             serviceCompanion(activePack)
             checkSaveFile()
 
-            nextFrameAt += frameNanos / speed
+            // The core's helper threads come and go with the renderer setting: look again about once a second.
+            if (framesRun - hintThreadsCheckedAt >= HINT_THREADS_EVERY_FRAMES) {
+                hintThreadsCheckedAt = framesRun
+                hintThreads = if (dsScreens) intArrayOf(emuTid) + NativeCore.workerThreads() else intArrayOf(emuTid)
+            }
+            frameHint.update(hintThreads, frameNanos)
+            val work = System.nanoTime() - workStart
+            frameHint.report(work)
+            FrameStats.work(work, frameNanos)
+
+            // One pass runs [speed] frames (one picture shown) in one frame's time: fast-forward is [speed] times as
+            // fast. Each pass used to get 1/speed of a frame too, which made 2x run at 4x and its sound break up.
+            nextFrameAt += frameNanos
             val sleepNanos = nextFrameAt - System.nanoTime()
             if (sleepNanos > 0) {
                 Thread.sleep(sleepNanos / 1_000_000, (sleepNanos % 1_000_000).toInt())
@@ -341,6 +394,7 @@ class EmuThread(
 
         writeAutoState() // before the core is unloaded
         } finally {
+            frameHint.close()
             studioConnection.close()
             LuaScript.unload()
             NativeCore.unloadGameScript()
@@ -377,7 +431,7 @@ class EmuThread(
         gameView.setDepthLighting(NativeCore.setLayerDepth(wanted))
     }
 
-    /** mGBA writes the save file itself shortly after the game saves; notice when it has. */
+    /** The core writes the save file itself shortly after the game saves (the DS's a second after); notice when it has. */
     private fun checkSaveFile() {
         if (++framesSinceSaveCheck < SAVE_CHECK_FRAMES) return
         framesSinceSaveCheck = 0
@@ -388,8 +442,23 @@ class EmuThread(
         }
     }
 
+    /** Points each view at the screen it shows now ([mainScreen], [pipView]); a no-op when nothing changed. */
+    private fun routeScreens() {
+        val main = mainScreen
+        val pip = pipView
+        if (main == shownMain && pip === shownPip) return
+        val other = 1 - main
+        gameView.frameBuffer = NativeCore.screenBuffer(main)
+        secondView?.frameBuffer = NativeCore.screenBuffer(other)
+        pip?.setVideoSize(NativeCore.videoWidth(), NativeCore.videoHeight())
+        pip?.frameBuffer = NativeCore.screenBuffer(other)
+        shownMain = main
+        shownPip = pip
+    }
+
     /** In its own frame so nothing in [run] keeps the ROM reachable once the core has copied it. */
     private fun loadCore(): Boolean {
+        disc?.let { return NativeCore.loadFile(it.path, savePath, it.systemDir, it.crc32) }
         val rom = romBytes ?: return false
         romBytes = null
         return NativeCore.load(rom, savePath)
@@ -673,6 +742,17 @@ class EmuThread(
     }
 
     @Volatile private var resetRequested = false
+    private val pendingDisc = java.util.concurrent.atomic.AtomicReference<Pair<Int, ((Boolean) -> Unit)?>?>(null)
+
+    /** Thread-safe: puts disc [index] (0-based) in between frames, as a player swapping discs; [finished] gets the outcome. */
+    fun requestDisc(index: Int, finished: ((Boolean) -> Unit)? = null) {
+        pendingDisc.getAndSet(index to finished)?.second?.invoke(false)
+    }
+
+    private fun servicePendingDisc() {
+        val (index, finished) = pendingDisc.getAndSet(null) ?: return
+        finished?.invoke(dsScreens && NativeCore.setDisc(index))
+    }
 
     /** Thread-safe: restarts the game (a soft reset, like the console's reset button) between frames. */
     fun requestReset() {
@@ -717,6 +797,12 @@ class EmuThread(
 
         /** About every 3 seconds. */
         const val SAVE_CHECK_FRAMES = 180
+
+        /** Rewind records a point at most this often on the DS (a state is ~19 MB). */
+        const val DS_REWIND_FRAMES = 30
+
+        /** How often (in frames) the performance hint session's thread list is looked at again. */
+        const val HINT_THREADS_EVERY_FRAMES = 60L
 
         /** Four times a second: the pack's look follows the place (indoors, a cave) without a call every frame. */
         const val LOOK_EVERY_FRAMES = 15

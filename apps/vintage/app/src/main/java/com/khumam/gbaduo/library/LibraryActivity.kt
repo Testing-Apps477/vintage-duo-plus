@@ -602,6 +602,7 @@ class LibraryActivity : Activity() {
         val intent = Intent(this, PlayerActivity::class.java)
         intent.putExtra(PlayerActivity.EXTRA_ROM_URI, uri.toString())
         intent.putExtra(PlayerActivity.EXTRA_ROM_FILE_NAME, entry.fileName)
+        intent.putExtra(PlayerActivity.EXTRA_CONSOLE, entry.platform.console.id)
         startActivity(intent)
     }
 

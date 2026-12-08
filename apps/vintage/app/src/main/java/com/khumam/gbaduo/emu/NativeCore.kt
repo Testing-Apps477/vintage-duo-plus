@@ -4,32 +4,76 @@ import java.nio.ByteBuffer
 
 /**
  * Thin JNI wrapper around the loaded console's native core: mGBA for GBA, GB and GBC, snes9x or FCEUmm (through
- * libretro) for SNES and NES. Which one is [Console.current] when this is first touched (see [NativeLibs]).
- * One loaded ROM at a time (process-global). The game's layout size is [Console.frameWidth] x [Console.frameHeight].
+ * libretro) for SNES and NES, melonDS for the DS. Which one is [Console.current] when this is first touched (see
+ * [NativeLibs]). One loaded game at a time (process-global). The game's layout size is [Console.frameWidth] x
+ * [Console.frameHeight]. Calls marked DS exist only in the DS library.
  */
 object NativeCore {
+    /** DS: [screenBuffer]'s screens. */
+    const val TOP_SCREEN = 0
+    const val BOTTOM_SCREEN = 1
+
     init {
         NativeLibs.load()
     }
 
     external fun selfTest(): Boolean
 
-    /** Loads [rom] bytes and attaches/creates SRAM at [savePath]. False on failure (bad ROM). */
+    /** Not the DS: loads [rom] bytes and attaches/creates SRAM at [savePath]. False on failure (bad ROM). */
     external fun load(rom: ByteArray, savePath: String): Boolean
 
-    /** Runs one frame with the given key bitmask (see [GbaKeys]: X and Y are the SNES's, or NES turbo A and B). */
+    /**
+     * DS: starts the ROM at [romPath] (a file the core reads whole: see RomMount), with its save memory at [savePath].
+     * [systemDir] may hold the player's own bios7.bin, bios9.bin and firmware.bin (see DsBios); without them melonDS's
+     * free BIOS runs and the game boots directly. [crc32] is the ROM's identity (0: worked out from the ROM), which
+     * packs, cheats and [crc32] report. False when the core can't run it.
+     */
+    external fun loadFile(romPath: String, savePath: String, systemDir: String, crc32: Long): Boolean
+
+    /** Runs one frame with the given key bitmask (see [GbaKeys]: X and Y are the SNES's and the DS's, or NES turbo A and B). */
     external fun runFrame(keys: Int)
 
-    /** The loaded game's frames a second: 60.0988 for NTSC, 50.007 for PAL; 0 without a game. */
+    /** DS, any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191) while [down]. */
+    external fun setTouch(x: Int, y: Int, down: Boolean)
+
+    /** DS, any thread: shuts or opens the DS's lid. */
+    external fun setLidClosed(closed: Boolean)
+
+    /**
+     * DS: sets a core option (see DsSettings): "renderer" software|opengl, "scale" 1-8, "better_polygons", "threaded",
+     * "jit" (from the next game) and "interpolation" on|off. Any thread, with or without a game: a running game picks
+     * it up at its next frame.
+     */
+    external fun setOption(key: String, value: String?)
+
+    /** DS: what renders now: 0 the software renderer, else the OpenGL renderer's scale (1-8). */
+    external fun activeScale(): Int
+
+    /** The loaded game's frames a second (60.0988 for an NTSC SNES, 59.83 for the DS); 0 without a game. */
     external fun frameRate(): Double
 
-    /** Direct RGBA8888 buffer holding the last frame, [frameWidth] x [frameHeight] with no row padding, valid until the next [unload]. */
+    /** DS: a cartridge has one "disc": 1 with a game, 0 without. */
+    external fun discCount(): Int
+
+    external fun discIndex(): Int
+
+    external fun discLabel(index: Int): String?
+
+    external fun setDisc(index: Int): Boolean
+
+    /**
+     * DS: direct RGBA8888 buffer holding screen [screen]'s last picture ([TOP_SCREEN] or [BOTTOM_SCREEN]), [frameWidth] x
+     * [frameHeight] with no row padding, valid until the next [unload].
+     */
+    external fun screenBuffer(screen: Int): ByteBuffer?
+
+    /** Direct RGBA8888 buffer holding the last frame (the DS's top screen), [frameWidth] x [frameHeight] with no row padding, valid until the next [unload]. */
     external fun videoBuffer(): ByteBuffer?
 
-    /** The last frame's width in [videoBuffer]: 256, or 512 for a hi-res frame; 0 without a game. */
+    /** The last frame's width in [videoBuffer] (SNES hi-res: 512; DS: 256 times the OpenGL renderer's scale); 0 without a game. */
     external fun frameWidth(): Int
 
-    /** The last frame's height in [videoBuffer]: 224, or 448 for an interlaced frame; 0 without a game. */
+    /** The last frame's height in [videoBuffer] (SNES interlaced: 448; DS: 192 times the renderer's scale); 0 without a game. */
     external fun frameHeight(): Int
 
     /**
@@ -79,6 +123,9 @@ object NativeCore {
 
     /** Between frames: the rate [audio] delivers samples at (the speaker's rate, nudged by AudioOut's rate control). */
     external fun setAudioRate(rate: Double)
+
+    /** DS: Linux thread ids of the core's own helper threads running now (the software 3D renderer's); see FrameHint. */
+    external fun workerThreads(): IntArray
 
     /** Restarts the loaded game, like the console's reset button. The save file is kept. */
     external fun reset()
@@ -172,7 +219,7 @@ object NativeCore {
     external fun unload()
 }
 
-/** GBA key bitmask values (bit index matches mGBA's GBA_KEY_* enum). */
+/** Key bitmask values (bit index matches mGBA's GBA_KEY_* enum, and the DS's own key bits as melonDS takes them). */
 object GbaKeys {
     const val A = 1 shl 0
     const val B = 1 shl 1
@@ -184,9 +231,14 @@ object GbaKeys {
     const val DOWN = 1 shl 7
     const val R = 1 shl 8
     const val L = 1 shl 9
-    // SNES X and Y; on the NES, turbo A and turbo B. The GBA has neither.
+    // SNES and DS X and Y; on the NES, turbo A and turbo B. The GBA has neither.
     const val X = 1 shl 10
     const val Y = 1 shl 11
+    // No console here has these yet: kept so shared code that names them builds; nothing presses them.
+    const val L2 = 1 shl 12
+    const val R2 = 1 shl 13
+    const val L3 = 1 shl 14
+    const val R3 = 1 shl 15
 
     /** Every button bit. */
     const val ALL = 0xfff

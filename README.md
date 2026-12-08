@@ -40,10 +40,10 @@ Zelda overworld) is read from your own cartridge while it runs.
 
 ## The apps
 
-**Vintage Duo Plus** ([`apps/vintage/`](apps/vintage/)) is one app for GBA, GB, GBC, SNES and NES games. It picks the
-emulator core from the game's file type: mGBA for GBA, GB and GBC, Snes9x for SNES and FCEUmm for NES. Download it
-from this repository's [Releases](../../releases); its **Settings > About > Check for updates** looks for new builds
-here. DS and PS1 are still separate apps for now, in [`apps/nds/`](apps/nds/) and [`apps/ps1/`](apps/ps1/).
+**Vintage Duo Plus** ([`apps/vintage/`](apps/vintage/)) is one app for GBA, GB, GBC, SNES, NES and DS games. It picks
+the emulator core from the game's file type: mGBA for GBA, GB and GBC, Snes9x for SNES, FCEUmm for NES and melonDS for
+DS. Download it from this repository's [Releases](../../releases); its **Settings > About > Check for updates** looks
+for new builds here. PS1 is still a separate app for now, in [`apps/ps1/`](apps/ps1/).
 
 A push to `main` that changes an app builds and publishes its next release (`.github/workflows/*-release.yml`).
 The emulator cores are git submodules: clone with `git clone --recursive`, or run `git submodule update --init`
@@ -53,7 +53,7 @@ before building.
 
 ```
 apps/
-  vintage/   the GBA, SNES and NES app; nds/ ps1/ the DS and PS1 apps (GPL v3)
+  vintage/   the GBA, SNES, NES and DS app; ps1/ the PS1 app (GPL v3)
 plus/
   gba/   companions.json, the pack zips and their source folders
   snes/  ...

@@ -25,7 +25,9 @@ class PerfOverlayView(
     private val tick = object : Runnable {
         override fun run() {
             val line = meter.sample(SystemClock.elapsedRealtimeNanos(), frames(), Process.getElapsedCpuTime(), mode)
-            if (line != null) view?.text = line
+            // FPS + CPU also shows where a frame's time goes (DS edition: see FrameStats).
+            val times = if (mode.showCpu) com.khumam.gbaduo.emu.FrameStats.line() else null
+            if (line != null) view?.text = if (times != null) "$line\n$times" else line
             view?.postDelayed(this, INTERVAL_MS)
         }
     }

@@ -1,11 +1,11 @@
 {
   "id": "secret-of-mana-companion",
   "name": "Secret of Mana",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": "BlazeRunner2019",
   "formatVersion": 3,
   "match": {
-    "crc32": ["D0176B24", "89990EF7"]
+    "crc32": ["D0176B24", "89990EF7", "74AF624C"]
   },
   "tickHz": 4,
   "layout": "layout.json",

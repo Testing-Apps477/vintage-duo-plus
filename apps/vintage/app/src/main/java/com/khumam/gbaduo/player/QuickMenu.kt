@@ -10,7 +10,7 @@ import com.khumam.gbaduo.emu.TiltShift
 import java.text.DateFormat
 import java.util.Date
 
-/** Pause-and-choose overlay: save/load state slots, fast-forward speed, shader, tilt-shift, integer scaling, restart, quit. */
+/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, DS picture and performance, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
 class QuickMenu(
     private val context: Context,
     private val emu: EmuThread,
@@ -29,6 +29,10 @@ class QuickMenu(
     private val onCheats: (((() -> Unit)) -> Unit)? = null,
     /** Single-screen only: each layout toggle's current label and the action that flips it. */
     private val screenToggles: List<Pair<() -> String, () -> Unit>> = emptyList(),
+    /** Opens the DS picture and performance settings; it calls back when closed. */
+    private val onPerformance: (((() -> Unit)) -> Unit)? = null,
+    /** DS single-screen: the screen layout's current name, and the list to pick another from (calls back when closed). */
+    private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
 ) {
     private var ffSpeed = 2
     private var shader = initialShader
@@ -60,9 +64,21 @@ class QuickMenu(
                     })
                 }
             }
+            onPerformance?.let { open ->
+                add(context.getString(R.string.ds_performance_menu) to {
+                    externalMenuShowing = true
+                    open { externalMenuShowing = false; emu.paused = false }
+                })
+            }
             add(context.getString(R.string.shader_label, shader.displayName) to ::cycleShader)
             add(context.getString(R.string.tilt_label, tilt.displayName) to ::cycleTiltShift)
             add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)
+            screenLayout?.let { (label, open) ->
+                add(label() to {
+                    externalMenuShowing = true
+                    open { externalMenuShowing = false; emu.paused = false }
+                })
+            }
             screenToggles.forEach { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
             onAchievements?.let { open ->
                 add("RetroAchievements" to {

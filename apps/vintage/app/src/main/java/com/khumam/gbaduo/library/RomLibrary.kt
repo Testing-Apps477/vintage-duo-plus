@@ -99,7 +99,9 @@ class RomLibrary(private val context: Context) {
         val uri = entry.uri ?: return null
         val key = uri.toString()
         index.crc32(key, entry.size, entry.lastModified)?.let { return it }
-        val crc = context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it) } ?: return null
+        val crc = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it.buffered(256 * 1024)) }
+        }.getOrNull() ?: return null
         index.put(key, entry.size, entry.lastModified, crc)
         return crc
     }

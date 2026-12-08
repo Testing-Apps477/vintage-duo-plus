@@ -47,7 +47,7 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
     val dpadY = height - margin - dpadR
 
     private val console = com.khumam.gbaduo.emu.Console.current
-    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES
+    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES || console == com.khumam.gbaduo.emu.Console.NDS
 
     // The SNES diamond: X on top, A right, B bottom, Y left. The GBA and NES: B and A side by side, A higher.
     private val faceR = if (diamond) r * 0.82f else r

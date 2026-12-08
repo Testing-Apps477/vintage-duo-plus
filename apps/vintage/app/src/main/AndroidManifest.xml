@@ -10,9 +10,16 @@
     <application
         android:name=".PlusApplication"
         android:allowBackup="false"
+        android:appCategory="game"
+        android:isGame="true"
         android:icon="@mipmap/ic_launcher"
         android:label="${applicationLabel}"
         android:theme="@style/AppTheme">
+
+        <!-- A game to Android (scheduling and the game dashboard), without game mode interventions. -->
+        <meta-data
+            android:name="android.game_mode_config"
+            android:resource="@xml/game_mode_config" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -65,11 +72,14 @@
                 <data android:mimeType="*/*" android:pathPattern=".*\\.nes" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.unf" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.unif" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.nds" />
                 <data android:mimeType="*/*" android:pathPattern=".*\\.zip" />
             </intent-filter>
         </activity>
 
         <activity android:name=".settings.SettingsActivity" android:exported="false" />
+        <activity android:name=".settings.DsBiosActivity" android:exported="false" />
+        <activity android:name=".settings.DsPerformanceActivity" android:exported="false" />
         <activity android:name=".artwork.ArtworkActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity android:name=".settings.RomFoldersActivity" android:exported="false" />
