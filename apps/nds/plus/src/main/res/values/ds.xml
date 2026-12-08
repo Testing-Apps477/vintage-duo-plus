@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: the Nintendo DS group. -->
+    <string name="settings_group_ds">Nintendo DS</string>
+    <string name="ds_bios_title">DS BIOS and firmware</string>
+    <string name="ds_bios_summary">Optional: add your own dumps. Games run fine without them.</string>
+    <string name="ds_performance_title">DS picture and performance</string>
+    <!-- Quick menu. -->
+    <string name="ds_performance_menu">DS picture and performance</string>
+    <string name="ds_main_screen">Main screen: %1$s</string>
+    <string name="ds_second_screen">Second screen: %1$s</string>
+    <string name="ds_pip">Picture in picture: %1$s</string>
+</resources>

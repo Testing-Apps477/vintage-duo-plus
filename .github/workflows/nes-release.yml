@@ -1,0 +1,33 @@
+name: NES Duo Plus SS Full release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/nes/**'
+      - '.github/workflows/nes-release.yml'
+      - '.github/workflows/app-release.yml'
+  pull_request:
+    paths:
+      - 'apps/nes/**'
+      - '.github/workflows/nes-release.yml'
+      - '.github/workflows/app-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nes-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    uses: ./.github/workflows/app-release.yml
+    with:
+      app: nes
+      engine: engine/fceumm
+      app-id: com.khumam.nesduo.plus.ss
+      label-from: 'NES Duo Plus SS'
+      label: 'NES Duo Plus SS Full'
+      apk-name: NES-Duo-Plus-SS-Full.apk
+      notes: "NES Duo Plus SS Full: the full-screen Single Screen app with the FCEUmm core. Installs next to the GBA and SNES apps as 'NES Duo Plus SS Full'."
+    secrets:
+      keystore: ${{ secrets.NES_SS_KEYSTORE_B64 }}
+      keystore-password: ${{ secrets.NES_SS_KEYSTORE_PASSWORD }}

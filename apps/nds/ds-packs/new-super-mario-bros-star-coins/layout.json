@@ -1,0 +1,670 @@
+{
+ "type": "box",
+ "class": "screen-root",
+ "children": [
+  {
+   "type": "image",
+   "class": "cloud c1",
+   "src": "asset:ui/cloud.png"
+  },
+  {
+   "type": "image",
+   "class": "cloud c2",
+   "src": "asset:ui/cloud.png"
+  },
+  {
+   "type": "image",
+   "class": "cloud c3",
+   "src": "asset:ui/cloud.png"
+  },
+  {
+   "type": "box",
+   "class": "hills",
+   "children": []
+  },
+  {
+   "type": "column",
+   "class": "main",
+   "children": [
+    {
+     "type": "row",
+     "class": "topbar",
+     "children": [
+      {
+       "type": "image",
+       "class": "logo-i",
+       "src": "asset:ui/qblock.png"
+      },
+      {
+       "type": "text",
+       "class": "logo",
+       "text": "STAR COIN GUIDE"
+      },
+      {
+       "type": "box",
+       "class": "grow",
+       "children": []
+      },
+      {
+       "type": "text",
+       "class": "status",
+       "text": "{status}",
+       "visibleIf": "$hasStatus"
+      },
+      {
+       "type": "row",
+       "class": "coins-total",
+       "children": [
+        {
+         "type": "image",
+         "class": "ct-i",
+         "src": "asset:ui/starcoin.png"
+        },
+        {
+         "type": "text",
+         "class": "ct-t",
+         "text": "{coinsTotal}"
+        }
+       ],
+       "visibleIf": "$hasTotal"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "class": "unsup",
+     "text": "This cartridge isn't the USA one (A2DE): the guide can't follow the game, but every course is here to browse.",
+     "visibleIf": "$unsupported"
+    },
+    {
+     "type": "pages",
+     "state": "tab",
+     "initial": "course",
+     "class": "pages",
+     "pages": [
+      {
+       "name": "course",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "column",
+          "class": "banner",
+          "children": [
+           {
+            "type": "row",
+            "class": "bnav",
+            "children": [
+             {
+              "type": "button",
+              "class": "arrow",
+              "visibleIf": "$course.hasPrev",
+              "onClick": {
+               "set": {
+                "pick": "{course.prevKey}"
+               }
+              },
+              "children": [
+               {
+                "type": "text",
+                "class": "arrow-t",
+                "text": "<"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "arrow-gap",
+              "children": [],
+              "visibleIf": "$course.noPrev"
+             },
+             {
+              "type": "column",
+              "class": "bmid",
+              "children": [
+               {
+                "type": "text",
+                "class": "tag",
+                "text": "{course.tag}"
+               },
+               {
+                "type": "text",
+                "class": "title",
+                "text": "{course.title}"
+               }
+              ]
+             },
+             {
+              "type": "button",
+              "class": "arrow",
+              "visibleIf": "$course.hasNext",
+              "onClick": {
+               "set": {
+                "pick": "{course.nextKey}"
+               }
+              },
+              "children": [
+               {
+                "type": "text",
+                "class": "arrow-t",
+                "text": ">"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "medal-row",
+            "children": [
+             {
+              "type": "list",
+              "class": "medals",
+              "items": "$course.medals",
+              "template": {
+               "type": "image",
+               "class": "medal",
+               "src": "$src",
+               "classIf": {
+                "got": "$got"
+               }
+              }
+             },
+             {
+              "type": "text",
+              "class": "clear",
+              "text": "CLEAR!",
+              "visibleIf": "$course.cleared"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "gotline",
+            "text": "{course.gotText}"
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "back-here",
+          "visibleIf": "$course.away",
+          "onClick": {
+           "set": {
+            "pick": ""
+           }
+          },
+          "children": [
+           {
+            "type": "text",
+            "class": "back-t",
+            "text": "BACK TO {course.hereName}"
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "class": "scroll",
+          "children": [
+           {
+            "type": "row",
+            "class": "sec",
+            "children": [
+             {
+              "type": "image",
+              "class": "sec-i",
+              "src": "asset:ui/starcoin.png"
+             },
+             {
+              "type": "text",
+              "class": "sec-t",
+              "text": "STAR COINS"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "rows",
+            "items": "$course.coins",
+            "template": {
+             "type": "button",
+             "class": "rv rv-coin",
+             "onClick": [
+              {
+               "set": {
+                "rv": "{flip}"
+               }
+              }
+             ],
+             "classIf": {
+              "open": "$open"
+             },
+             "children": [
+              {
+               "type": "image",
+               "class": "blk",
+               "src": "$block"
+              },
+              {
+               "type": "column",
+               "class": "rtext",
+               "children": [
+                {
+                 "type": "row",
+                 "class": "rhead",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "rlabel",
+                   "text": "{label}"
+                  },
+                  {
+                   "type": "image",
+                   "class": "mini",
+                   "src": "$coin"
+                  },
+                  {
+                   "type": "box",
+                   "class": "grow",
+                   "children": []
+                  },
+                  {
+                   "type": "text",
+                   "class": "tap",
+                   "text": "SHOW",
+                   "visibleIf": "$closed"
+                  },
+                  {
+                   "type": "text",
+                   "class": "tap tap-hide",
+                   "text": "HIDE",
+                   "visibleIf": "$open"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "class": "rdetail",
+                 "text": "{detail}",
+                 "visibleIf": "$open"
+                },
+                {
+                 "type": "text",
+                 "class": "rhint",
+                 "text": "Tap the block to reveal",
+                 "visibleIf": "$closed"
+                }
+               ]
+              }
+             ]
+            }
+           },
+           {
+            "type": "row",
+            "class": "sec",
+            "children": [
+             {
+              "type": "image",
+              "class": "sec-i",
+              "src": "asset:ui/flag.png"
+             },
+             {
+              "type": "text",
+              "class": "sec-t",
+              "text": "SECRETS"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "rows",
+            "items": "$course.secrets",
+            "template": {
+             "type": "button",
+             "class": "rv rv-secret",
+             "onClick": [
+              {
+               "set": {
+                "rv": "{flip}"
+               }
+              }
+             ],
+             "classIf": {
+              "open": "$open"
+             },
+             "children": [
+              {
+               "type": "image",
+               "class": "blk",
+               "src": "asset:ui/flag.png"
+              },
+              {
+               "type": "column",
+               "class": "rtext",
+               "children": [
+                {
+                 "type": "row",
+                 "class": "rhead",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "rlabel",
+                   "text": "{label}"
+                  },
+                  {
+                   "type": "box",
+                   "class": "grow",
+                   "children": []
+                  },
+                  {
+                   "type": "text",
+                   "class": "tap",
+                   "text": "SHOW",
+                   "visibleIf": "$closed"
+                  },
+                  {
+                   "type": "text",
+                   "class": "tap tap-hide",
+                   "text": "HIDE",
+                   "visibleIf": "$open"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "class": "rdetail",
+                 "text": "{detail}",
+                 "visibleIf": "$open"
+                },
+                {
+                 "type": "text",
+                 "class": "rhint",
+                 "text": "Tap the flag to reveal",
+                 "visibleIf": "$closed"
+                }
+               ]
+              }
+             ]
+            }
+           },
+           {
+            "type": "text",
+            "class": "none",
+            "text": "No secret exit or hidden route in this course.",
+            "visibleIf": "$course.noSecrets"
+           },
+           {
+            "type": "text",
+            "class": "credit",
+            "text": "Locations: StrategyWiki walkthrough (CC BY-SA), checked against the Super Mario Wiki."
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "worlds",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "wtabs-wrap",
+          "children": [
+           {
+            "type": "list",
+            "class": "wtabs",
+            "items": "$worlds.tabs",
+            "template": {
+             "type": "button",
+             "class": "wtab",
+             "classIf": {
+              "on": "$on"
+             },
+             "onClick": {
+              "set": {
+               "bw": "{w}"
+              }
+             },
+             "children": [
+              {
+               "type": "text",
+               "class": "wtab-t",
+               "text": "{n}"
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "wtitle",
+          "text": "{worlds.title}"
+         },
+         {
+          "type": "column",
+          "class": "scroll",
+          "children": [
+           {
+            "type": "list",
+            "class": "chips",
+            "items": "$worlds.chips",
+            "template": {
+             "type": "button",
+             "class": "chip",
+             "classIf": {
+              "here": "$here",
+              "cleared": "$cleared"
+             },
+             "onClick": [
+              {
+               "set": {
+                "pick": "{key}"
+               }
+              },
+              {
+               "navigate": "course",
+               "state": "tab"
+              }
+             ],
+             "children": [
+              {
+               "type": "text",
+               "class": "cname",
+               "text": "{name}"
+              },
+              {
+               "type": "list",
+               "class": "cmedals",
+               "items": "$medals",
+               "template": {
+                "type": "image",
+                "class": "cmedal",
+                "src": "$src",
+                "classIf": {
+                 "got": "$got"
+                }
+               }
+              },
+              {
+               "type": "text",
+               "class": "chere",
+               "text": "MARIO IS HERE",
+               "visibleIf": "$here"
+              }
+             ]
+            }
+           },
+           {
+            "type": "text",
+            "class": "credit",
+            "text": "Tap a course to open its guide. Coins show gold once the guide has seen that world on the map."
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "coins",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "column",
+          "class": "prog-head",
+          "children": [
+           {
+            "type": "text",
+            "class": "ptitle",
+            "text": "STAR COIN COLLECTION"
+           },
+           {
+            "type": "row",
+            "class": "ptotal-row",
+            "children": [
+             {
+              "type": "image",
+              "class": "ptotal-i",
+              "src": "asset:ui/starcoin.png"
+             },
+             {
+              "type": "text",
+              "class": "ptotal",
+              "text": "{prog.total}"
+             }
+            ],
+            "visibleIf": "$hasProg"
+           },
+           {
+            "type": "text",
+            "class": "pspent",
+            "text": "Spent in shops: {prog.spent}   To spend: {prog.wallet}",
+            "visibleIf": "$hasProg"
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "class": "scroll",
+          "children": [
+           {
+            "type": "list",
+            "class": "plist",
+            "items": "$prog.worlds",
+            "template": {
+             "type": "row",
+             "class": "prow",
+             "children": [
+              {
+               "type": "text",
+               "class": "pname",
+               "text": "{name}"
+              },
+              {
+               "type": "box",
+               "class": "pbar",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "pfill",
+                 "children": [],
+                 "bindStyle": {
+                  "width": "{pct}"
+                 }
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "pnum",
+               "text": "{text}"
+              }
+             ],
+             "classIf": {
+              "full": "$full"
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "none",
+            "text": "Load a save file to count your Star Coins.",
+            "visibleIf": "$noProg"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "row",
+     "class": "tabs",
+     "children": [
+      {
+       "type": "button",
+       "class": "tab t1",
+       "classIf": {
+        "on": "$tabs.course"
+       },
+       "onClick": {
+        "navigate": "course",
+        "state": "tab"
+       },
+       "children": [
+        {
+         "type": "text",
+         "class": "tab-t",
+         "text": "COURSE"
+        }
+       ]
+      },
+      {
+       "type": "button",
+       "class": "tab t2",
+       "classIf": {
+        "on": "$tabs.worlds"
+       },
+       "onClick": {
+        "navigate": "worlds",
+        "state": "tab"
+       },
+       "children": [
+        {
+         "type": "text",
+         "class": "tab-t",
+         "text": "WORLDS"
+        }
+       ]
+      },
+      {
+       "type": "button",
+       "class": "tab t3",
+       "classIf": {
+        "on": "$tabs.coins"
+       },
+       "onClick": {
+        "navigate": "coins",
+        "state": "tab"
+       },
+       "children": [
+        {
+         "type": "text",
+         "class": "tab-t",
+         "text": "COINS"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

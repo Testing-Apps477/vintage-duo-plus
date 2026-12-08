@@ -1,0 +1,133 @@
+name: App release (shared)
+# Builds one app's installable Single Screen "Full" APK from apps/<app> and publishes it as a
+# GitHub Release tagged <app>-ss-full-<build>, so it can be downloaded on a phone and found by the
+# app's Settings > About > Check for updates (see apps/<app>/plus/.../update/ForkUpdates.kt).
+# Each app has a small workflow that calls this one: gba-release.yml, snes-release.yml, ...
+# On a pull request it only tests and builds, and keeps the APK as a run artifact.
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Folder under apps/, also the release tag prefix (gba, snes, nes, nds, ps1)
+        type: string
+        required: true
+      engine:
+        description: The app's emulator core submodule, relative to apps/<app>
+        type: string
+        required: true
+      app-id:
+        description: The Single Screen application id the Full build renames
+        type: string
+        required: true
+      label-from:
+        description: Launcher label to replace in single_screen.xml (empty to leave it)
+        type: string
+        default: ''
+      label:
+        description: The Full build's launcher label
+        type: string
+        required: true
+      apk-name:
+        type: string
+        required: true
+      notes:
+        type: string
+        required: true
+    secrets:
+      keystore:
+        required: false
+      keystore-password:
+        required: false
+permissions:
+  contents: write
+env:
+  # Builds in this repository start above the numbers the old per-app repositories reached,
+  # so builds installed from there still see these as updates.
+  BUILD_OFFSET: 100
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch this app's emulator core only
+        working-directory: .
+        run: git submodule update --init --recursive --depth 1 "apps/${{ inputs.app }}/${{ inputs.engine }}" || git submodule update --init --recursive "apps/${{ inputs.app }}/${{ inputs.engine }}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Updater and pack catalog tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests '*ForkUpdatesTest' --tests '*PackCatalogTest'
+      - name: Use a separate app id and name, so it installs next to the official SS app
+        env:
+          APP_ID: ${{ inputs.app-id }}
+          LABEL_FROM: ${{ inputs.label-from }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          sed -i "s/\"$APP_ID\"/\"$APP_ID.fullscreen\"/" app/build.gradle.kts
+          grep -q "$APP_ID.fullscreen" app/build.gradle.kts
+          if [ -n "$LABEL_FROM" ]; then
+            sed -i "s/>$LABEL_FROM</>$LABEL</" plus/src/main/res/values/single_screen.xml
+          fi
+          grep -qF "$LABEL" plus/src/main/res/values/single_screen.xml
+      - name: Build signed Single Screen APK
+        env:
+          # A base64 PKCS12 keystore keeps the signature stable, so new builds install over old ones
+          # (and Check for updates works). Each app has its own secret, such as SNES_SS_KEYSTORE_B64,
+          # holding the same keystore its old repository used. Without it, a new key is made for each
+          # run and the previous build must be uninstalled first.
+          SS_KEYSTORE_B64: ${{ secrets.keystore }}
+          SS_KEYSTORE_PASSWORD: ${{ secrets.keystore-password }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          build=$(( ${{ github.run_number }} + BUILD_OFFSET ))
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          store="$RUNNER_TEMP/ss.p12"
+          if [ -n "$SS_KEYSTORE_B64" ]; then
+            echo "$SS_KEYSTORE_B64" | base64 -d > "$store"
+            pass="${SS_KEYSTORE_PASSWORD:-android}"
+            alias=$(keytool -list -keystore "$store" -storetype PKCS12 -storepass "$pass" | awk -F, '/PrivateKeyEntry/{print $1; exit}')
+          else
+            echo "::warning::No keystore secret for ${{ inputs.app }}: signing with a one-off key."
+            pass=$(openssl rand -hex 16)
+            alias=ss
+            keytool -genkeypair -keystore "$store" -storetype PKCS12 -storepass "$pass" -keypass "$pass" \
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=$LABEL"
+          fi
+          chmod +x gradlew
+          PLUS_KEYSTORE_PATH="$store" PLUS_STORE_PASSWORD="$pass" PLUS_KEY_ALIAS="$alias" PLUS_KEY_PASSWORD="$pass" \
+            ./gradlew -PsingleScreen=true -PupdateRepo="${{ github.repository }}" -PupdateBuild="$build" \
+              -PupdateTagPrefix="${{ inputs.app }}-ss-full-" :app:assembleRelease
+          rm -f "$store"
+      - name: Keep the APK of a pull request build
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-ss-full-pr-apk
+          path: apps/${{ inputs.app }}/app/build/outputs/apk/release/*.apk
+      - name: Publish release
+        # Pull requests only build and test; pushes to main and manual runs publish.
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ inputs.apk-name }}
+          LABEL: ${{ inputs.label }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -n 1)
+          test -n "$apk"
+          cp "$apk" "$APK_NAME"
+          tag="${{ inputs.app }}-ss-full-$BUILD"
+          gh release create "$tag" "$APK_NAME" --target "${{ github.sha }}" --latest=false \
+            --title "$LABEL (build $BUILD)" \
+            --notes "$NOTES Commit ${{ github.sha }}."

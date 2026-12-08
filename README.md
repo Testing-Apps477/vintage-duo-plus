@@ -7,7 +7,8 @@ This repository is a fork of **[khumam/gba-duo-companions](https://github.com/kh
 the companion pack collection for **[GBA Duo](https://github.com/khumam/gba-duo)** by
 [khumam](https://github.com/khumam). The companion pack format, the Lua scripting runtime and the idea of
 a live second screen all come from GBA Duo. khumam's own packs are still here, unchanged, in the
-top-level folders. The Vintage Duo Plus packs live in [`plus/`](plus/).
+top-level folders. The Vintage Duo Plus packs live in [`plus/`](plus/), and the source of the five apps
+lives in [`apps/`](apps/).
 
 ## Packs
 
@@ -37,9 +38,29 @@ match the ROM's CRC32 instead (the No-Intro checksum, without a copier or iNES h
 No pack contains a ROM, BIOS or art from the games. Anything a pack shows from the game (portraits, the
 Zelda overworld) is read from your own cartridge while it runs.
 
+## The apps
+
+Each edition is its own Android app, built from its folder in `apps/`:
+
+| Edition | Source | Emulator core | Release tags |
+|---|---|---|---|
+| GBA Duo Plus SS Full | [`apps/gba/`](apps/gba/) | mGBA | `gba-ss-full-<build>` |
+| SNES Duo Plus SS Full | [`apps/snes/`](apps/snes/) | Snes9x | `snes-ss-full-<build>` |
+| NES Duo Plus SS Full | [`apps/nes/`](apps/nes/) | FCEUmm | `nes-ss-full-<build>` |
+| DS Duo Plus SS (Full) | [`apps/nds/`](apps/nds/) | melonDS | `nds-ss-full-<build>` |
+| PS1 Duo Plus SS Full | [`apps/ps1/`](apps/ps1/) | PCSX ReARMed | `ps1-ss-full-<build>` |
+
+Download an APK from this repository's [Releases](../../releases). A push to `main` that changes an app
+builds and publishes that app's next release (`.github/workflows/<app>-release.yml`), and each app's
+**Settings > About > Check for updates** looks for its own release tags here. The emulator cores are git
+submodules: clone with `git clone --recursive`, or run `git submodule update --init apps/<app>/engine/<core>`
+before building one app. Each app's own README covers building it.
+
 ## Repository layout
 
 ```
+apps/
+  gba/ snes/ nes/ nds/ ps1/   the source of each edition's Android app (GPL v3)
 plus/
   gba/   companions.json, the pack zips and their source folders
   snes/  ...

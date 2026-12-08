@@ -1,0 +1,623 @@
+{
+ "ready": true,
+ "kremkoins": 3,
+ "world": {
+  "name": "Gangplank Galleon",
+  "num": "1",
+  "on": true,
+  "complete": false,
+  "progress": "2/6",
+  "levels": [
+   {
+    "bonus": "●●",
+    "hasBonus": true,
+    "name": "Pirate Panic",
+    "allBonus": true,
+    "hasCoin": true,
+    "coin": true,
+    "boss": false,
+    "done": true
+   },
+   {
+    "bonus": "●○○",
+    "hasBonus": true,
+    "name": "Mainbrace Mayhem",
+    "allBonus": false,
+    "hasCoin": true,
+    "coin": false,
+    "boss": false,
+    "done": false
+   },
+   {
+    "bonus": "○○",
+    "hasBonus": true,
+    "name": "Gangplank Galley",
+    "allBonus": false,
+    "hasCoin": true,
+    "coin": false,
+    "boss": false,
+    "done": false
+   },
+   {
+    "bonus": "○",
+    "hasBonus": true,
+    "name": "Lockjaw's Locker",
+    "allBonus": false,
+    "hasCoin": true,
+    "coin": false,
+    "boss": false,
+    "done": false
+   },
+   {
+    "bonus": "○○",
+    "hasBonus": true,
+    "name": "Topsail Trouble",
+    "allBonus": false,
+    "hasCoin": true,
+    "coin": false,
+    "boss": false,
+    "done": false
+   },
+   {
+    "bonus": "",
+    "hasBonus": false,
+    "name": "Krow's Nest",
+    "allBonus": false,
+    "hasCoin": false,
+    "coin": false,
+    "boss": true,
+    "done": true
+   }
+  ]
+ },
+ "level": "Mainbrace Mayhem",
+ "worlds": [
+  {
+   "name": "Gangplank Galleon",
+   "num": "1",
+   "on": true,
+   "complete": false,
+   "progress": "2/6",
+   "levels": [
+    {
+     "bonus": "●●",
+     "hasBonus": true,
+     "name": "Pirate Panic",
+     "allBonus": true,
+     "hasCoin": true,
+     "coin": true,
+     "boss": false,
+     "done": true
+    },
+    {
+     "bonus": "●○○",
+     "hasBonus": true,
+     "name": "Mainbrace Mayhem",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Gangplank Galley",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Lockjaw's Locker",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Topsail Trouble",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Krow's Nest",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": true,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "Crocodile Cauldron",
+   "num": "2",
+   "on": false,
+   "complete": false,
+   "progress": "0/6",
+   "levels": [
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Hot-Head Hop",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Kannon's Klaim",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Lava Lagoon",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Red-Hot Ride",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Squawks's Shaft",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Kleever's Kiln",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": true,
+     "done": false
+    }
+   ]
+  },
+  {
+   "name": "Krem Quay",
+   "num": "3",
+   "on": false,
+   "complete": false,
+   "progress": "0/7",
+   "levels": [
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Barrel Bayou",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Glimmer's Galleon",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Krockhead Klamber",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Rattle Battle",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Slime Climb",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Bramble Blast",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Kudgel's Kontest",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": true,
+     "done": false
+    }
+   ]
+  },
+  {
+   "name": "Krazy Kremland",
+   "num": "4",
+   "on": false,
+   "complete": false,
+   "progress": "0/7",
+   "levels": [
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Hornet Hole",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Target Terror",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Bramble Scramble",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Rickety Race",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Mudhole Marsh",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Rambi Rumble",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "King Zing Sting",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": true,
+     "done": false
+    }
+   ]
+  },
+  {
+   "name": "Gloomy Gulch",
+   "num": "5",
+   "on": false,
+   "complete": false,
+   "progress": "0/6",
+   "levels": [
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Ghostly Grove",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○○",
+     "hasBonus": true,
+     "name": "Haunted Hall",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Gusty Glade",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Parrot Chute Panic",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Web Woods",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Kreepy Krow",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": true,
+     "done": false
+    }
+   ]
+  },
+  {
+   "name": "K. Rool's Keep",
+   "num": "6",
+   "on": false,
+   "complete": false,
+   "progress": "1/7",
+   "levels": [
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Arctic Abyss",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Windy Well",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Castle Crush",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Clapper's Cavern",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○○",
+     "hasBonus": true,
+     "name": "Chain Link Chamber",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Toxic Tower",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Stronghold Showdown",
+     "allBonus": false,
+     "hasCoin": false,
+     "coin": false,
+     "boss": false,
+     "done": true
+    }
+   ]
+  },
+  {
+   "name": "The Flying Krock",
+   "num": "7",
+   "on": false,
+   "complete": false,
+   "progress": "0/1",
+   "levels": [
+    {
+     "bonus": "○",
+     "hasBonus": true,
+     "name": "Screech's Sprint",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    }
+   ]
+  },
+  {
+   "name": "Lost World",
+   "num": "8",
+   "on": false,
+   "complete": false,
+   "progress": "1/5",
+   "levels": [
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Jungle Jinx",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": true
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Black Ice Battle",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Klobber Karnage",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Fiery Furnace",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    },
+    {
+     "bonus": "",
+     "hasBonus": false,
+     "name": "Animal Antics",
+     "allBonus": false,
+     "hasCoin": true,
+     "coin": false,
+     "boss": false,
+     "done": false
+    }
+   ]
+  }
+ ],
+ "bonus": "3/68",
+ "bananaCoins": 12,
+ "coins": "1/39",
+ "lives": 7,
+ "clears": "4/45",
+ "hasLevel": true,
+ "kong": [
+  {
+   "ch": "K",
+   "got": true
+  },
+  {
+   "ch": "O",
+   "got": false
+  },
+  {
+   "ch": "N",
+   "got": true
+  },
+  {
+   "ch": "G",
+   "got": false
+  }
+ ],
+ "dkCoins": 2
+}

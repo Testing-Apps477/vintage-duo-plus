@@ -1,0 +1,15 @@
+[submodule "apps/gba/engine/mgba"]
+	path = apps/gba/engine/mgba
+	url = https://github.com/mgba-emu/mgba.git
+[submodule "apps/snes/engine/snes9x"]
+	path = apps/snes/engine/snes9x
+	url = https://github.com/libretro/snes9x.git
+[submodule "apps/nes/engine/fceumm"]
+	path = apps/nes/engine/fceumm
+	url = https://github.com/libretro/libretro-fceumm.git
+[submodule "apps/nds/engine/melonDS"]
+	path = apps/nds/engine/melonDS
+	url = https://github.com/rafaelvcaetano/melonDS-android-lib.git
+[submodule "apps/ps1/engine/pcsx_rearmed"]
+	path = apps/ps1/engine/pcsx_rearmed
+	url = https://github.com/libretro/pcsx_rearmed.git

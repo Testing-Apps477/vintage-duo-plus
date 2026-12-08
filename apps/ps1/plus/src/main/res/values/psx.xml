@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: the PlayStation group. -->
+    <string name="settings_group_playstation">PlayStation</string>
+    <string name="psx_bios_title">PS1 BIOS</string>
+    <string name="psx_bios_summary">Add your own BIOS file for the best compatibility and the boot logo</string>
+    <string name="psx_performance_title">PS1 performance</string>
+    <!-- Quick menu. -->
+    <string name="swap_disc">Swap disc (disc %1$d of %2$d)</string>
+    <string name="swap_disc_title">Put in which disc?</string>
+    <string name="swap_disc_done">Disc %1$d is in.</string>
+    <string name="swap_disc_failed">Couldn\'t swap the disc.</string>
+    <string name="psx_performance_menu">PS1 performance</string>
+</resources>
