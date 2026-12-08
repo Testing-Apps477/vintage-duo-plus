@@ -58,6 +58,15 @@ interface RewindBackend {
     fun pop(): Int
 
     fun stop()
+
+    /** DS: keeps the picture and input of the frame just played. */
+    fun record() {}
+
+    /** DS: shows the picture one frame back without running the game: [Rewinder.STEPPED], or [Rewinder.OLDEST] at the end. */
+    fun pictureBack(): Int = Rewinder.EMPTY
+
+    /** DS: rewind let go; with [apply] the game goes on from the picture on screen. */
+    fun resume(apply: Boolean) {}
 }
 
 object RewindNative : RewindBackend {
@@ -73,6 +82,12 @@ object RewindNative : RewindBackend {
 
     /** Memory the history holds now. */
     external fun bytes(): Long
+
+    // The DS library only (nds/rewind_jni.c): the other consoles' libraries don't have these.
+    external override fun record()
+    external override fun pictureBack(): Int
+    external fun resumeAt(apply: Boolean): Boolean
+    override fun resume(apply: Boolean) { resumeAt(apply) }
 }
 
 /**
@@ -81,8 +96,18 @@ object RewindNative : RewindBackend {
  * previous point each displayed frame (the caller then runs one frame to draw it, which
  * is not recorded). Reaching the oldest point keeps showing it. With [holdFrames] above 1, each point stays
  * on screen that many displayed frames ([HOLD] in between), so far-apart points rewind at a steady pace.
+ *
+ * With [pictures] (the DS, whose states are too big for one every frame) every played frame's picture is kept:
+ * [stepBack] shows them backwards one frame at a time without running the game, and [resume] then puts the game at
+ * the frame on screen.
  */
-class Rewinder(private val backend: RewindBackend, private val granularity: Int, private val holdFrames: Int = 1) {
+class Rewinder(
+    private val backend: RewindBackend,
+    private val granularity: Int,
+    private val holdFrames: Int = 1,
+    val pictures: Boolean = false,
+) {
+    private var rewound = false
 
     private var framesSincePoint = 0
 
@@ -96,6 +121,7 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int,
     fun afterFrame() {
         newestIsNow = false
         held = Int.MAX_VALUE
+        if (pictures) backend.record()
         if (++framesSincePoint < granularity) return
         framesSincePoint = 0
         newestIsNow = backend.push()
@@ -107,6 +133,10 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int,
      * rewind used to start by jumping forward.
      */
     fun stepBack(): Int {
+        if (pictures) {
+            rewound = true
+            return backend.pictureBack()
+        }
         framesSincePoint = 0
         if (held < holdFrames - 1) {
             held++
@@ -121,6 +151,14 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int,
         return backend.pop()
     }
 
+    /** Rewind let go, before the next played frame. [apply] false when a state was loaded instead. */
+    fun resume(apply: Boolean = true) {
+        if (!rewound) return
+        rewound = false
+        framesSincePoint = 0
+        backend.resume(apply)
+    }
+
     fun stop() = backend.stop()
 
     companion object {
@@ -130,10 +168,16 @@ class Rewinder(private val backend: RewindBackend, private val granularity: Int,
         const val HOLD = 3
 
         /** Null when rewind is off, the game runs in hardcore mode, or the history could not be made. */
-        fun start(settings: RewindSettings?, hardcore: Boolean, backend: RewindBackend = RewindNative, holdFrames: Int = 1): Rewinder? {
+        fun start(
+            settings: RewindSettings?,
+            hardcore: Boolean,
+            backend: RewindBackend = RewindNative,
+            holdFrames: Int = 1,
+            pictures: Boolean = false,
+        ): Rewinder? {
             if (settings == null || !settings.enabled || hardcore) return null
             if (!backend.start(settings.bufferBytes)) return null
-            return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1))
+            return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1), pictures)
         }
     }
 }

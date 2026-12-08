@@ -16,6 +16,12 @@ class RewinderTest {
         override fun push(): Boolean { pushes++; return true }
         override fun pop(): Int { pops++; return popResult }
         override fun stop() { stopped = true }
+        var records = 0
+        var backs = 0
+        val resumes = ArrayList<Boolean>()
+        override fun record() { records++ }
+        override fun pictureBack(): Int { backs++; return Rewinder.STEPPED }
+        override fun resume(apply: Boolean) { resumes += apply }
     }
 
     private val on = RewindSettings(enabled = true, bufferMb = 32, granularity = 3)
@@ -94,5 +100,21 @@ class RewinderTest {
         rewinder.afterFrame()
         assertEquals(Rewinder.STEPPED, rewinder.stepBack())
         assertEquals(3, backend.pops)
+    }
+
+    @Test fun picturesRewindWithoutLoadingAndResumeOnce() {
+        val backend = FakeBackend()
+        val rewinder = Rewinder.start(on, hardcore = false, backend = backend, pictures = true)!!
+        repeat(6) { rewinder.afterFrame() }
+        assertEquals(6, backend.records)
+        assertEquals(2, backend.pushes)
+        rewinder.resume() // never rewound: nothing to do
+        assertEquals(0, backend.resumes.size)
+        repeat(4) { assertEquals(Rewinder.STEPPED, rewinder.stepBack()) }
+        assertEquals(4, backend.backs)
+        assertEquals(0, backend.pops)
+        rewinder.resume()
+        rewinder.resume()
+        assertEquals(listOf(true), backend.resumes)
     }
 }

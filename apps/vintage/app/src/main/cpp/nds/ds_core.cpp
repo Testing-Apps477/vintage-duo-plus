@@ -57,6 +57,7 @@
 extern "C" {
 #include "bus.h"
 #include "core_api.h"
+#include "ds_rewind.h"
 #include "script.h"
 }
 
@@ -112,6 +113,8 @@ struct Core {
     int frameW = SCREEN_W, frameH = SCREEN_H;
     uint64_t frameCounter = 0;
     uint32_t keys = 0;
+    int touchX = 0, touchY = 0;   // the stylus the last frame ran with (rewind records it)
+    bool touchDown = false;
 
     // save memory
     std::mutex saveLock;
@@ -865,10 +868,15 @@ size_t gbaduo_state_size(void) {
     return length ? length + 256 * 1024 : 0;
 }
 
+/* Written straight into [buffer]: a state is ~19 MB, and going through the scratch buffer copied it once more. */
 bool gbaduo_state_save(void* buffer, size_t size) {
-    size_t length = take_state();
+    if (!g.loaded || !buffer || size < 0x10) return false;
+    Savestate state(buffer, (u32) size, true); // not its own buffer: too small fails instead of growing
+    if (state.Error) return false;
+    if (!g.nds->DoSavestate(&state) || state.Error) return false;
+    state.Finish();
+    size_t length = state.Length();
     if (!length || length > size) return false;
-    memcpy(buffer, g.scratch->Buffer(), length);
     if (size > length) memset((uint8_t*) buffer + length, 0, size - length);
     return true;
 }
@@ -1060,12 +1068,14 @@ NATIVE(loadFile)(JNIEnv* env, jobject, jstring romPath, jstring savePath, jstrin
         ? JNI_TRUE : JNI_FALSE;
 }
 
-void dsduo_run_frame(uint32_t keys) {
-    if (!g.loaded) return;
+static void run_frame_with(uint32_t keys, int touchX, int touchY, bool touchDown) {
     apply_settings_if_changed();
     g.keys = (uint32_t) keys;
+    g.touchX = touchX;
+    g.touchY = touchY;
+    g.touchDown = touchDown;
     g.nds->SetKeyMask(~(uint32_t) keys & 0xFFFu);
-    if (g_touchDown) g.nds->TouchScreen((u16) g_touchX.load(), (u16) g_touchY.load());
+    if (touchDown) g.nds->TouchScreen((u16) touchX, (u16) touchY);
     else g.nds->ReleaseScreen();
     bool lid = g_lidClosed;
     if (lid != g.nds->IsLidClosed()) g.nds->SetLidClosed(lid);
@@ -1078,6 +1088,67 @@ void dsduo_run_frame(uint32_t keys) {
         dirty = g.saveDirty && ++g.framesSinceSaveWrite >= SAVE_FLUSH_FRAMES;
     }
     if (dirty) flush_save(false);
+}
+
+void dsduo_run_frame(uint32_t keys) {
+    if (!g.loaded) return;
+    run_frame_with(keys, g_touchX.load(), g_touchY.load(), g_touchDown.load());
+}
+
+/* ---- rewind (ds_rewind.h) ---- */
+
+void dsduo_replay_frame(uint32_t keys, int touchX, int touchY, bool touchDown) {
+    if (!g.loaded) return;
+    run_frame_with(keys, touchX, touchY, touchDown);
+}
+
+void dsduo_last_input(uint32_t* keys, int* touchX, int* touchY, bool* touchDown) {
+    *keys = g.keys;
+    *touchX = g.touchX;
+    *touchY = g.touchY;
+    *touchDown = g.touchDown;
+}
+
+void dsduo_picture_take(uint16_t* out) {
+    int step = g.frameW / SCREEN_W;
+    if (step < 1) step = 1;
+    for (int s = 0; s < 2; s++) {
+        const uint32_t* src = g.screens[s];
+        uint16_t* dst = out + s * DSDUO_PIC_W * DSDUO_PIC_H;
+        if (!src) { memset(dst, 0, DSDUO_PIC_W * DSDUO_PIC_H * 2); continue; }
+        for (int y = 0; y < DSDUO_PIC_H; y++) {
+            const uint32_t* row = src + (size_t) y * step * g.frameW;
+            for (int x = 0; x < DSDUO_PIC_W; x++) {
+                uint32_t p = row[x * step]; // RGBA bytes: R lowest
+                *dst++ = (uint16_t) (((p & 0xF8u) << 8) | ((p >> 5) & 0x07E0u) | ((p >> 19) & 0x1Fu));
+            }
+        }
+    }
+}
+
+void dsduo_picture_show(const uint16_t* in) {
+    for (int s = 0; s < 2; s++) {
+        uint32_t* dst = g.screens[s];
+        if (!dst) continue;
+        const uint16_t* src = in + s * DSDUO_PIC_W * DSDUO_PIC_H;
+        for (int i = 0; i < DSDUO_PIC_W * DSDUO_PIC_H; i++) {
+            uint32_t p = src[i];
+            uint32_t r = (p >> 11) & 0x1F, gr = (p >> 5) & 0x3F, b = p & 0x1F;
+            r = (r << 3) | (r >> 2); gr = (gr << 2) | (gr >> 4); b = (b << 3) | (b >> 2);
+            dst[i] = 0xFF000000u | (b << 16) | (gr << 8) | r;
+        }
+    }
+    g.frameW = SCREEN_W;
+    g.frameH = SCREEN_H;
+    // Reads of the OpenGL renderer still on their way are of frames from before: drop them, so this picture stays
+    // until a frame after it is read back.
+    if (g.glActive) gl_drop_reads();
+}
+
+void dsduo_audio_discard(void) {
+    if (!g.loaded) return;
+    static s16 drop[1024 * 2];
+    while (g.nds->SPU.ReadOutput(drop, 1024) > 0) {}
 }
 
 JNIEXPORT void JNICALL

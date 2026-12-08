@@ -270,11 +270,10 @@ class EmuThread(
         audioOut.start()
         running = true
         loadAutoState()
-        // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most (a quarter second), added to the history on a
-        // worker thread (see rewind_jni.c). Each point then stays on screen DS_REWIND_HOLD frames, so the rewind plays
-        // back at an even pace instead of leaping half a second every frame.
+        // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most, added to the history on a worker thread, and
+        // every frame's picture kept besides, so the rewind goes back one frame at a time (see nds/rewind_jni.c).
         rewinder = if (dsScreens) {
-            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore, holdFrames = DS_REWIND_HOLD)
+            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore, pictures = true)
         } else Rewinder.start(rewind, hardcore)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2
@@ -335,6 +334,7 @@ class EmuThread(
             if (rewindNow != rewinding) {
                 rewinding = rewindNow
                 if (rewindNow) { cursorNavigator?.cancel(); buttonInput.cancel(); retainedScriptSnapshot.clear() }
+                else rewinder?.resume(apply = !changingState)
             }
             val fastForward = input.fastForward()
             val speed = if (fastForward && !hardcore && !rewindNow) ffMultiplier.coerceAtLeast(2) else 1
@@ -342,6 +342,11 @@ class EmuThread(
             applyWide()
             applyLighting()
             repeat(speed) {
+                if (rewindNow && rewinder?.pictures == true) {
+                    // DS: the picture one frame back; the game itself waits at the newest frame until let go.
+                    rewinder?.stepBack()
+                    return@repeat
+                }
                 if (rewindNow) {
                     // Load the previous point, then run one frame from it so the picture shows it. That frame is
                     // not recorded, and neither game.lua nor achievements see it: only played frames count.
@@ -817,11 +822,11 @@ class EmuThread(
         /** About every 3 seconds. */
         const val SAVE_CHECK_FRAMES = 180
 
-        /** Rewind records a point at most this often on the DS (a state is ~19 MB). */
-        const val DS_REWIND_FRAMES = 15
-
-        /** Displayed frames each DS rewind point stays on screen: 15 frames back every 4 is under 4x speed. */
-        const val DS_REWIND_HOLD = 4
+        /**
+         * Rewind records a point at most this often on the DS (a state is ~19 MB). Letting go of rewind plays at most
+         * this many frames again, to reach the frame on screen.
+         */
+        const val DS_REWIND_FRAMES = 20
 
         /** PS1: frames run past a rewind point at most, looking for one with a new picture. */
         const val PSX_REWIND_EXTRA_FRAMES = 3
