@@ -164,6 +164,8 @@ class PackCatalogTest {
         val packs = PackCatalog.parse(merged)
         assertEquals(listOf("a", "b", "c"), packs.map { it.id })
         assertEquals("T b", packs[1].title)
+        assertNull(packs[0].platform)
+        assertEquals("GBA", packs[2].platform)
         assertEquals("https://raw.githubusercontent.com/me/app/refs/heads/main/companions/overview/a.png", packs[0].overview)
         assertNull(PackCatalog.merge(listOf(PackCatalog.URL to catalog(entry("a"), format = 2))))
     }

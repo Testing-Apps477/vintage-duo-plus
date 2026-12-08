@@ -171,6 +171,7 @@ class LibraryActivity : Activity() {
         viewButton.setOnClickListener { toggleView() }
 
         findViewById<PixelButton>(R.id.open_settings).setOnClickListener { openSettings() }
+        findViewById<PixelButton>(R.id.packs_button).setOnClickListener { openPackBrowser() }
         findViewById<PixelButton>(R.id.play).setOnClickListener { play() }
         findViewById<PixelButton>(R.id.pack_button).setOnClickListener { selectedEntry()?.let(::openCompanionPacks) }
         findViewById<PixelButton>(R.id.game_settings_button).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
@@ -283,7 +284,7 @@ class LibraryActivity : Activity() {
             textSize = 13f
             minHeight = Pixel.dp(this@LibraryActivity, 44f).toInt()
         }
-        listOf(filterButton, viewButton).forEach {
+        listOf(filterButton, viewButton, findViewById<PixelButton>(R.id.packs_button)).forEach {
             it.style(Pixel.CREAM)
             it.textSize = if (compact) 12f else 13f
             it.minHeight = Pixel.dp(this, 44f).toInt()
@@ -538,6 +539,7 @@ class LibraryActivity : Activity() {
     /** Puts [filter]'s games on the shelf, keeping [keep] selected if it's among them, else the first game. */
     private fun showFiltered(keep: String?) {
         val shown = ShelfFilter.apply(allEntries, filter, filterPackCodes, marks)
+        renderPlatformTabs()
         val target = shown.firstOrNull { it.fileName == keep } ?: shown.firstOrNull()
         gameList.submit(shown)
         carousel.submit(shown, packCodes, packUpdateCodes, keepFileName = target?.fileName)
@@ -558,7 +560,45 @@ class LibraryActivity : Activity() {
             LibraryFilter.Packs -> getString(R.string.filter_packs)
             is LibraryFilter.OfPlatform -> f.platform.label
         }
+        renderPlatformTabs()
     }
+
+    /** The tabs above the hints: All, then each platform that has games; the shelf's filter is lit. */
+    private fun renderPlatformTabs() {
+        val row = findViewById<LinearLayout>(R.id.platform_tabs)
+        val scroll = findViewById<View>(R.id.platform_tabs_scroll)
+        val present = Platform.entries.filter { p -> allEntries.any { it.platform == p } }
+        row.removeAllViews()
+        scroll.visibility = if (present.isEmpty() || empty.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (present.isEmpty()) return
+        val tabs = listOf<Pair<String, LibraryFilter>>(getString(R.string.platform_tab_all) to LibraryFilter.All) +
+            present.map { it.label to LibraryFilter.OfPlatform(it) }
+        val gap = Pixel.dp(this, 8f).toInt()
+        tabs.forEachIndexed { i, (label, target) ->
+            val tab = PixelButton(this).apply {
+                text = label
+                style(if (target == filter) Pixel.YELLOW else Pixel.CREAM)
+                textSize = 12f
+                minHeight = Pixel.dp(this@LibraryActivity, 36f).toInt()
+                val pad = Pixel.dp(this@LibraryActivity, 14f).toInt()
+                setPadding(pad, 0, pad + box.shadow.toInt(), box.shadow.toInt())
+                setOnClickListener { selectFilter(target) }
+            }
+            row.addView(tab, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { if (i > 0) marginStart = gap })
+        }
+    }
+
+    private fun selectFilter(target: LibraryFilter) {
+        if (target == filter) return
+        filter = target
+        prefs.edit().putString(KEY_FILTER, target.id).apply()
+        renderFilter()
+        showFiltered(keep = selectedEntry()?.fileName)
+    }
+
+    /** Every pack in the web catalogs, by platform, whatever game is selected. */
+    private fun openPackBrowser() = startActivity(Intent(this, PackCatalogActivity::class.java))
 
     /** Adds or removes the selected game from Favorites; on the Favorites shelf, the last one removed sends you back to All. */
     private fun toggleFavorite() {
@@ -660,6 +700,7 @@ class LibraryActivity : Activity() {
         shelfFrame.visibility = if (splitMode) View.GONE else View.VISIBLE
         info.visibility = if (splitMode) View.GONE else View.VISIBLE
         actions.visibility = if (splitMode) View.GONE else View.VISIBLE
+        renderPlatformTabs()
         renderHints(hasGames = true)
     }
 
@@ -676,6 +717,7 @@ class LibraryActivity : Activity() {
         info.visibility = View.GONE
         actions.visibility = View.GONE
         position.text = ""
+        findViewById<View>(R.id.platform_tabs_scroll).visibility = View.GONE
         renderHints(hasGames = false, canAddFolder = action)
     }
 

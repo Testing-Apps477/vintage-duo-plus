@@ -23,6 +23,13 @@
             android:paddingHorizontal="28dp"
             android:paddingTop="14dp">
 
+            <com.khumam.gbaduo.library.ui.PixelButton
+                android:id="@+id/packs_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:text="@string/library_packs" />
+
             <com.khumam.gbaduo.library.ui.OutlineText
                 android:id="@+id/wordmark"
                 android:layout_width="wrap_content"
@@ -304,6 +311,25 @@
                 android:layout_marginStart="16dp"
                 android:text="@string/favorite_add" />
         </LinearLayout>
+
+        <!-- Platform tabs: All and each platform with games. Filled in LibraryActivity. -->
+        <HorizontalScrollView
+            android:id="@+id/platform_tabs_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:overScrollMode="never"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/platform_tabs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="28dp" />
+        </HorizontalScrollView>
 
         <!-- Control hints, HUD style. -->
         <LinearLayout

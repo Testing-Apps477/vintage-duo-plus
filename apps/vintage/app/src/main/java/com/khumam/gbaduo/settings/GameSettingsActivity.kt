@@ -13,7 +13,14 @@ import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.ShaderChoice
 import com.khumam.gbaduo.emu.ShaderPreset
 import com.khumam.gbaduo.emu.ShaderSettings
+import com.khumam.gbaduo.library.GameNames
+import com.khumam.gbaduo.library.GameTitle
+import com.khumam.gbaduo.library.Platform
 import com.khumam.gbaduo.library.RomEntry
+import com.khumam.gbaduo.library.artwork.Artwork
+import com.khumam.gbaduo.library.artwork.ArtworkPrefs
+import com.khumam.gbaduo.library.artwork.Outcome
+import com.khumam.gbaduo.library.artwork.ScrapeTarget
 import com.khumam.gbaduo.library.RomLibrary
 import com.khumam.gbaduo.library.RomPatch
 import com.khumam.gbaduo.library.ui.Pixel
@@ -36,6 +43,8 @@ class GameSettingsActivity : PixelPage() {
     private lateinit var shaderSummary: TextView
     private lateinit var colorSummary: TextView
     private lateinit var coverSummary: TextView
+    private lateinit var nameSummary: TextView
+    private lateinit var hudView: TextView
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,10 +57,8 @@ class GameSettingsActivity : PixelPage() {
         settings = GameSettings(File(dir, "settings.json"))
         page(getString(R.string.game_settings), listOf("▲ ▼" to "Choose", "A" to "Pick", "B" to "Back"))
 
-        content.addView(
-            hud(listOf(intent.getStringExtra(EXTRA_PLATFORM).orEmpty() to intent.getStringExtra(EXTRA_TITLE).orEmpty())),
-            spaced(0, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        hudView = hud(listOf(intent.getStringExtra(EXTRA_PLATFORM).orEmpty() to intent.getStringExtra(EXTRA_TITLE).orEmpty()))
+        content.addView(hudView, spaced(0, ViewGroup.LayoutParams.WRAP_CONTENT))
         val (shaderCard, summary) = menuCard(R.drawable.ic_settings, Pixel.YELLOW, getString(R.string.game_settings_shader), "") { chooseShader() }
         shaderSummary = summary
         colorSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.color_title), "") { chooseColor() }.second
@@ -59,6 +66,10 @@ class GameSettingsActivity : PixelPage() {
 
         coverSummary = menuCard(R.drawable.ic_settings, Pixel.PINK, getString(R.string.game_settings_artwork), "") { openCover() }.second
         renderCover()
+
+        if (intent.getStringExtra(EXTRA_FILE_NAME) != null) {
+            nameSummary = menuCard(R.drawable.ic_settings, Pixel.LAVENDER, getString(R.string.game_rename), intent.getStringExtra(EXTRA_TITLE).orEmpty()) { rename() }.second
+        }
 
         content.addView(label(getString(R.string.game_settings_patch)), spaced(24))
         menuCard(R.drawable.ic_folders, Pixel.YELLOW, getString(R.string.patch_apply), getString(R.string.patch_apply_desc)) { pickPatch() }
@@ -184,6 +195,59 @@ class GameSettingsActivity : PixelPage() {
                     else -> getString(R.string.save_load_done)
                 }
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** Game settings > Name: what the library calls the game, and what the cover search looks for. */
+    private fun rename() {
+        val fileName = intent.getStringExtra(EXTRA_FILE_NAME) ?: return
+        val input = android.widget.EditText(this).apply {
+            isSingleLine = true
+            setText(intent.getStringExtra(EXTRA_TITLE).orEmpty())
+            setSelection(text.length)
+        }
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.game_rename_title)
+            .setView(box)
+            .setPositiveButton(R.string.game_rename_save) { _, _ -> saveName(fileName, input.text.toString()) }
+            .setNeutralButton(R.string.game_rename_reset) { _, _ -> saveName(fileName, null) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun saveName(fileName: String, name: String?) {
+        GameNames.set(this, fileName, name)
+        val title = GameTitle.display(fileName, "")
+        intent.putExtra(EXTRA_TITLE, title)
+        nameSummary.text = title
+        val at = content.indexOfChild(hudView)
+        if (at >= 0) {
+            content.removeView(hudView)
+            hudView = hud(listOf(intent.getStringExtra(EXTRA_PLATFORM).orEmpty() to title))
+            content.addView(hudView, at, spaced(0, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        // Look for a cover under the new name; one the player picked or removed stays as it is.
+        val platform = Platform.byId(intent.getStringExtra(EXTRA_PLATFORM_ID))
+        val crc = intent.getLongExtra(EXTRA_CRC, 0L)
+        val useFolder = ArtworkPrefs.folderUri(this) != null
+        val useWeb = ArtworkPrefs.sgdbKey(this) != null
+        if (platform == null || crc == 0L || (!useFolder && !useWeb)) {
+            Toast.makeText(this, R.string.game_rename_saved, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, R.string.game_rename_searching, Toast.LENGTH_SHORT).show()
+        val target = ScrapeTarget(platform, fileName, title, intent.getStringExtra(EXTRA_CODE).orEmpty(), crc)
+        io.execute {
+            val outcome = runCatching { Artwork.scraper(this, useFolder, useWeb).scrapeOne(target, replace = true) }.getOrDefault(Outcome.FAILED)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                renderCover()
+                Toast.makeText(this, if (outcome == Outcome.FOUND) R.string.artwork_match_found else R.string.artwork_match_none, Toast.LENGTH_SHORT).show()
             }
         }
     }

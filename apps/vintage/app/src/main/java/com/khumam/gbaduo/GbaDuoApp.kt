@@ -25,6 +25,7 @@ open class GbaDuoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.khumam.gbaduo.library.GameNames.load(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 if (!counts(activity)) return

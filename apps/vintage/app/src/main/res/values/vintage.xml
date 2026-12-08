@@ -32,4 +32,19 @@
     <!-- Fast-forward speed. -->
     <string name="ff_speed_title">Fast-forward speed</string>
     <string name="ff_speed_value">%dx</string>
+
+    <!-- Library: the pack browser, the platform tabs, renaming a game. -->
+    <string name="library_packs">Packs</string>
+    <string name="pack_browse_title">Companion packs</string>
+    <string name="pack_browse_all">All</string>
+    <string name="pack_browse_none">No packs for %1$s yet.</string>
+    <string name="pack_browse_installed">%1$s installed</string>
+    <string name="platform_tab_all">All</string>
+    <string name="game_rename">Name</string>
+    <string name="game_rename_desc">The name the library shows and the cover search uses</string>
+    <string name="game_rename_title">Rename game</string>
+    <string name="game_rename_save">Save</string>
+    <string name="game_rename_reset">Use the file\'s name</string>
+    <string name="game_rename_searching">Name saved. Looking for a cover…</string>
+    <string name="game_rename_saved">Name saved</string>
 </resources>

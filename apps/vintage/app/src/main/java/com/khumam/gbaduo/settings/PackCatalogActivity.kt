@@ -29,9 +29,18 @@ import java.io.IOException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 
-/** Official downloads and exact-ROM local creation share the Library's web entry. */
+/**
+ * Official downloads and exact-ROM local creation share the Library's web entry. Opened without a game (the library's
+ * Packs button) it browses every pack in the catalogs instead, by platform.
+ */
 class PackCatalogActivity : PixelPage() {
     private lateinit var gameCode: String
+    /** No game: the whole catalog, by platform. */
+    private var browse = false
+    private var browsePacks: List<CatalogPack> = emptyList()
+    /** The platform tab shown when browsing; null is All. */
+    private var browsePlatform: String? = null
+    private val browseTabs = mutableListOf<View>()
     /** The ROM's checksum, for catalog packs listed by `crc32` (consoles whose ROMs carry no game code); 0 when unknown. */
     private var crc32 = 0L
     private lateinit var gameTitle: String
@@ -62,7 +71,8 @@ class PackCatalogActivity : PixelPage() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        gameCode = intent.getStringExtra(EXTRA_GAME_CODE) ?: run { finish(); return }
+        browse = !intent.hasExtra(EXTRA_GAME_CODE)
+        gameCode = intent.getStringExtra(EXTRA_GAME_CODE).orEmpty()
         gameTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         requestId = intent.getStringExtra(EXTRA_REQUEST_ID)
         // Read the identity once. Display labels and later Intent mutations never change the target.
@@ -81,7 +91,7 @@ class PackCatalogActivity : PixelPage() {
             }
         }, packsDir, cacheDir)
 
-        page(getString(R.string.pack_web_title), listOf("▲ ▼" to "Choose", "A" to "Select", "B" to "Back"))
+        page(getString(if (browse) R.string.pack_browse_title else R.string.pack_web_title), listOf("▲ ▼" to "Choose", "A" to "Select", "B" to "Back"))
         operationStatus = section()
         downloads = section()
         creation = section()
@@ -199,6 +209,11 @@ class PackCatalogActivity : PixelPage() {
         sortedWith(compareByDescending<CatalogPack> { it.official }.thenBy { it.title })
 
     private fun showOfficial(all: List<CatalogPack>) {
+        if (browse) {
+            browsePacks = all
+            showBrowse()
+            return
+        }
         val exact = PackCatalog.forGame(all, gameCode, crc32).sorted()
         if (exact.isNotEmpty()) {
             addCards(exact)
@@ -221,7 +236,39 @@ class PackCatalogActivity : PixelPage() {
         }
     }
 
-    private fun addCards(packs: List<CatalogPack>) {
+    /** Browsing: a tab per platform the catalogs have packs for, then that platform's packs. */
+    private fun showBrowse() {
+        actions.removeAll(browseTabs)
+        browseTabs.clear()
+        clear(downloads)
+        val platforms = PLATFORM_ORDER.filter { p -> browsePacks.any { it.platform == p } } +
+            browsePacks.mapNotNull { it.platform }.filter { it !in PLATFORM_ORDER }.distinct()
+        if (browsePlatform != null && browsePlatform !in platforms) browsePlatform = null
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tabs)
+        }
+        downloads.addView(row, spaced(8))
+        (listOf<String?>(null) + platforms).forEachIndexed { i, platform ->
+            val tab = button(platform ?: getString(R.string.pack_browse_all), if (platform == browsePlatform) Pixel.YELLOW else Pixel.CREAM) {
+                if (!active() || operation != null || platform == browsePlatform) return@button
+                browsePlatform = platform
+                showBrowse()
+            }
+            tabs.addView(tab, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { if (i > 0) marginStart = dp(8) })
+            actions += tab
+            browseTabs += tab
+            setActionEnabled(tab, operation == null)
+            if (platform == browsePlatform) focusFirst(tab)
+        }
+        val shown = browsePacks.filter { browsePlatform == null || it.platform == browsePlatform }.sorted()
+        if (shown.isEmpty()) addNote(downloads, getString(R.string.pack_browse_none, browsePlatform ?: getString(R.string.pack_browse_all)))
+        else addCards(shown, showPlatform = browsePlatform == null)
+    }
+
+    private fun addCards(packs: List<CatalogPack>, showPlatform: Boolean = false) {
         for (pack in packs) {
             val status = PackCatalog.status(pack, packStore.byId(pack.id)?.version, BuildConfig.VERSION_NAME)
             val statusText = when (status) {
@@ -230,7 +277,7 @@ class PackCatalogActivity : PixelPage() {
                 CatalogStatus.UPDATE -> getString(R.string.pack_web_update)
                 CatalogStatus.NEEDS_NEWER_APP -> getString(R.string.pack_web_needs_app, pack.minAppVersion.orEmpty())
             }
-            val meta = listOfNotNull("v${pack.version}", pack.author.ifBlank { null },
+            val meta = listOfNotNull(if (showPlatform) pack.platform else null, "v${pack.version}", pack.author.ifBlank { null },
                 if (pack.canModifyGame) getString(R.string.pack_modifies_game) else null, statusText).joinToString(" · ")
             val (card, _) = menuCard(R.drawable.ic_settings, Pixel.PINK, pack.title, "$meta\n${pack.description}") {
                 if (!active() || operation != null) return@menuCard
@@ -303,6 +350,13 @@ class PackCatalogActivity : PixelPage() {
 
     private fun complete(manifest: PackManifest) {
         if (!active()) return
+        if (browse) {
+            // Nothing to hand back: stay on the list, with the pack now shown as installed.
+            end()
+            Toast.makeText(this, getString(R.string.pack_browse_installed, manifest.name), Toast.LENGTH_SHORT).show()
+            showBrowse()
+            return
+        }
         val target = source
         if (target != null && !manifest.matches(target.entry.gameCode, target.crc32)) {
             end(getString(R.string.plus_web_pack_mismatch))
@@ -335,6 +389,7 @@ class PackCatalogActivity : PixelPage() {
     private enum class Operation { DOWNLOAD, CREATE }
 
     companion object {
+        private val PLATFORM_ORDER = listOf("GBA", "SNES", "NES", "DS", "PS1")
         const val EXTRA_GAME_CODE = "game_code"
         const val EXTRA_CRC = "crc"
         const val EXTRA_TITLE = "title"

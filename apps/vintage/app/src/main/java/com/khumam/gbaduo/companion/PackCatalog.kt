@@ -20,6 +20,8 @@ data class CatalogPack(
     val canModifyGame: Boolean,
     /** An https image shown on the pack's carousel card; the catalog's optional `overview` field. */
     val overview: String? = null,
+    /** The console it's for ("GBA", "SNES", "NES", "DS", "PS1"): the catalog's `platform`, else the catalog it came from. */
+    val platform: String? = null,
 )
 
 enum class CatalogStatus { NEW, INSTALLED, UPDATE, NEEDS_NEWER_APP }
@@ -82,6 +84,7 @@ object PackCatalog {
             minAppVersion = o.optString("minAppVersion").ifBlank { null },
             canModifyGame = o.optBoolean("canModifyGame", false),
             overview = overviewUrl(o.optString("overview"), base),
+            platform = o.optString("platform").ifBlank { null },
         )
     }
 
@@ -110,6 +113,7 @@ object PackCatalog {
                 val entry = entries.optJSONObject(i) ?: continue
                 val id = entry.optString("id")
                 if (id.isBlank() || !seen.add(id)) continue
+                if (entry.optString("platform").isBlank()) platformOf(url)?.let { entry.put("platform", it) }
                 val overview = entry.optString("overview")
                 if (overview.isNotBlank()) {
                     val resolved = overviewUrl(overview, url)
@@ -123,6 +127,10 @@ object PackCatalog {
     }
 
     private fun normalize(code: String) = code.trim().uppercase()
+
+    /** The console a catalog url is for: one of this app's own, or the original GBA Duo catalog. */
+    fun platformOf(url: String): String? =
+        com.khumam.gbaduo.emu.Console.entries.firstOrNull { it.packCatalogUrl == url }?.label ?: if (url == URL) "GBA" else null
 
     /** Packs for this game: the same header code, or (for ROMs without one) a listed checksum. */
     fun forGame(packs: List<CatalogPack>, gameCode: String, crc32: Long = 0L): List<CatalogPack> {

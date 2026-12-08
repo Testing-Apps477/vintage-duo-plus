@@ -7,11 +7,15 @@ package com.khumam.gbaduo.library
  * That becomes "The Legend of Zelda: The Minish Cap". Pure, no Android deps.
  */
 object GameTitle {
+    /** Names the player gave games (Game settings > Name), by file name; see GameNames. */
+    @Volatile var custom: Map<String, String> = emptyMap()
+
     private val TAGS = Regex("""\s*[(\[][^)\]]*[)\]]""")
     private val ARTICLE = Regex("""^(.+), (The|A|An)$""", RegexOption.IGNORE_CASE)
 
     /** The cleaned file name, or [headerTitle] when the file name gives nothing usable. */
     fun display(fileName: String, headerTitle: String): String {
+        custom[fileName]?.takeIf { it.isNotBlank() }?.let { return it }
         val fromFile = fromFileName(fileName)
         return fromFile.ifBlank { headerTitle.trim() }.ifBlank { fileName }
     }
