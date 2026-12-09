@@ -169,38 +169,6 @@ function M.owRoom(attrs, room, found)
   return tiles, objs, caves
 end
 
--- Where Link can walk on the whole overworld, one cell per square: 16 x 8 screens of 16 x 11 squares, as a
--- table indexed x * 88 + y (x 0-255 left to right, y 0-87 top to bottom). A square is open when its tile is below
--- $89, the game's first solid overworld tile, or it is a cave mouth ($F3). Ladder and raft crossings don't count.
-local walkGrid = {}
-function M.owWalk(attrs, quest)
-  local g = walkGrid[quest]
-  if g then return g end
-  g = {}
-  local PRIM = OFF.prim - BASE + 1
-  for room = 0, 127 do
-    local layout = attrs[3 * 128 + room] & 0x7F
-    local rx, ry = (room % 16) * 16, (room // 16) * 11
-    for c = 0, 15 do
-      local p, rep = columnStart(b(OFF.layouts + layout * 16 + c)) - BASE + 1, 0
-      local base = (rx + c) * 88 + ry
-      for row = 0, 10 do
-        local d = B:byte(p)
-        local prim = B:byte(PRIM + (d & 0x3F))
-        g[base + row] = prim < 0x89 or prim == 0xF3
-        if d & 0x40 ~= 0 then
-          rep = rep ~ 1
-          if rep == 0 then p = p + 1 end
-        else
-          p = p + 1
-        end
-      end
-    end
-  end
-  walkGrid[quest] = g
-  return g
-end
-
 -- Square palette banks: the outer one, and the inner one for square columns 2-13, rows 2-8.
 local function owBanks(attrs, room)
   return attrs[room] & 3, attrs[128 + room] & 3

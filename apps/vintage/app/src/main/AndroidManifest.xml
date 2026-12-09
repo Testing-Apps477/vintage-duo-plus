@@ -98,6 +98,7 @@
         <activity android:name=".settings.SaveFolderActivity" android:exported="false" />
         <activity android:name=".settings.ControllerActivity" android:exported="false" />
         <activity android:name=".settings.AppearanceActivity" android:exported="false" />
+        <activity android:name=".settings.QuickMenuSettingsActivity" android:exported="false" />
         <activity android:name=".settings.GameSettingsActivity" android:exported="false" />
         <activity android:name=".settings.CoverActivity" android:exported="false" />
         <activity android:name=".settings.ScrapingActivity" android:exported="false" />

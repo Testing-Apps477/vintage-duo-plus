@@ -31,6 +31,22 @@
 
     <!-- Fast-forward speed. -->
     <string name="ff_speed_title">Fast-forward speed</string>
+    <string name="support_button">Support</string>
+    <string name="support_title">Support Vintage Duo Plus</string>
+    <string name="support_message">Enjoying the app? A tip on Ko-fi lets me start working on the companion packs you have suggested. Only if you want to, though: your support is already appreciated just by playing.</string>
+    <string name="support_open">Open Ko-fi</string>
+    <string name="support_close">Maybe later</string>
+    <string name="support_kofi_url">https://ko-fi.com/blazerunner2019</string>
+    <string name="credits_support_tab">Support</string>
+    <string name="credits_support_link">Tip BlazeRunner2019 on Ko-fi</string>
+    <string name="credits_khumam_note">Also show some support for khumam: Vintage Duo Plus could not have been done without his idea to begin with.</string>
+    <string name="hint_platform">Platform</string>
+    <string name="quick_menu_settings_title">Quick menu</string>
+    <string name="quick_menu_settings_summary">Choose what the in-game menu shows</string>
+    <string name="quick_menu_settings_note">Tap a row to show or hide it in the in-game quick menu. Resume and Quit always show.</string>
+    <string name="quick_menu_settings_reset">Show everything</string>
+    <string name="quick_menu_item_shown">Shown</string>
+    <string name="quick_menu_item_hidden">Hidden</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_summary">Colour theme, background and how the games are laid out</string>
     <string name="appearance_theme">Theme</string>

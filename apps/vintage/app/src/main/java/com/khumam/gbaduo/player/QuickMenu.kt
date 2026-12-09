@@ -50,23 +50,25 @@ class QuickMenu(
     fun show() {
         emu.paused = true
         // Hardcore mode leaves out save state, load state, fast-forward and cheats.
+        val hidden = QuickMenuItems.hidden(context)
+        fun on(item: QuickMenuItem) = item.id !in hidden
         val entries = buildList<Pair<String, () -> Unit>> {
             add(context.getString(R.string.resume) to { emu.paused = false })
-            onShowCompanion?.let { show -> add(context.getString(R.string.companion_show) to show) }   // it keeps the game paused
+            if (on(QuickMenuItem.COMPANION)) onShowCompanion?.let { show -> add(context.getString(R.string.companion_show) to show) }   // it keeps the game paused
             if (!hardcore) {
-                add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
-                add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
-                add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
-                if (onCheats != null) add("Cheats" to ::openCheatsFromMenu)
+                if (on(QuickMenuItem.SAVE_STATE)) add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
+                if (on(QuickMenuItem.LOAD_STATE)) add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
+                if (on(QuickMenuItem.FF_SPEED)) add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
+                if (onCheats != null && on(QuickMenuItem.CHEATS)) add("Cheats" to ::openCheatsFromMenu)
             }
             // A PS1 game on more than one disc: swap like opening the lid on the console.
             val discs = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX)
                 com.khumam.gbaduo.emu.NativeCore.discCount() else 0
-            if (discs > 1) {
+            if (discs > 1 && on(QuickMenuItem.SWAP_DISC)) {
                 val current = com.khumam.gbaduo.emu.NativeCore.discIndex()
                 add(context.getString(R.string.swap_disc, current + 1, discs) to { showDiscPicker(discs, current) })
             }
-            onPerformance?.let { open ->
+            if (on(QuickMenuItem.PERFORMANCE)) onPerformance?.let { open ->
                 val label = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX) R.string.psx_performance_menu
                     else R.string.ds_performance_menu
                 add(context.getString(label) to {
@@ -74,23 +76,23 @@ class QuickMenu(
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
-            add(context.getString(R.string.shader_label, shader.displayName) to ::showShaderPicker)
-            add(context.getString(R.string.tilt_label, tilt.displayName) to ::showTiltPicker)
-            add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)
-            screenLayout?.let { (label, open) ->
+            if (on(QuickMenuItem.SHADER)) add(context.getString(R.string.shader_label, shader.displayName) to ::showShaderPicker)
+            if (on(QuickMenuItem.TILT)) add(context.getString(R.string.tilt_label, tilt.displayName) to ::showTiltPicker)
+            if (on(QuickMenuItem.SCALING)) add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)
+            if (on(QuickMenuItem.SCREEN_LAYOUT)) screenLayout?.let { (label, open) ->
                 add(label() to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
-            screenToggles.forEach { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
-            onAchievements?.let { open ->
+            if (on(QuickMenuItem.SCREEN_LAYOUT)) screenToggles.forEach { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
+            if (on(QuickMenuItem.ACHIEVEMENTS)) onAchievements?.let { open ->
                 add("RetroAchievements" to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
-            add(context.getString(R.string.restart_game) to ::confirmRestart)
+            if (on(QuickMenuItem.RESTART)) add(context.getString(R.string.restart_game) to ::confirmRestart)
             add(context.getString(R.string.quit) to onQuit)
         }
 

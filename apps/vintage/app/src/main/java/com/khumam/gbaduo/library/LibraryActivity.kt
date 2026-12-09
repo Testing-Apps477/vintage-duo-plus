@@ -175,6 +175,7 @@ class LibraryActivity : Activity() {
 
         findViewById<PixelButton>(R.id.open_settings).setOnClickListener { openSettings() }
         findViewById<PixelButton>(R.id.packs_button).setOnClickListener { openPackBrowser() }
+        findViewById<PixelButton>(R.id.support_button).setOnClickListener { showSupport() }
         findViewById<PixelButton>(R.id.play).setOnClickListener { play() }
         findViewById<PixelButton>(R.id.pack_button).setOnClickListener { selectedEntry()?.let(::openCompanionPacks) }
         findViewById<PixelButton>(R.id.game_settings_button).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
@@ -475,8 +476,9 @@ class LibraryActivity : Activity() {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (splitMode || carousel.grid) carousel.step(-carousel.columns) else return super.onKeyDown(keyCode, event)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (splitMode || carousel.grid) carousel.step(carousel.columns) else return super.onKeyDown(keyCode, event)
-            KeyEvent.KEYCODE_BUTTON_L2 -> if (event.repeatCount == 0) cycleFilter(-1)
-            KeyEvent.KEYCODE_BUTTON_R2 -> if (event.repeatCount == 0) cycleFilter(1)
+            KeyEvent.KEYCODE_BUTTON_L2 -> if (event.repeatCount == 0) stepPlatformTab(-1)
+            KeyEvent.KEYCODE_BUTTON_R2 -> if (event.repeatCount == 0) stepPlatformTab(1)
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (event.repeatCount == 0) pickFilter()
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (event.repeatCount == 0) toggleFavorite()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (event.repeatCount == 0) toggleView()
             KeyEvent.KEYCODE_DPAD_LEFT -> carousel.step(-1)
@@ -624,6 +626,28 @@ class LibraryActivity : Activity() {
             row.addView(tab, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { if (i > 0) marginStart = gap })
         }
+    }
+
+    /** L2 and R2: the platform tab to the left or right (All, then each platform with games), round again. */
+    private fun stepPlatformTab(direction: Int) {
+        val present = Platform.entries.filter { p -> allEntries.any { it.platform == p } }
+        if (present.isEmpty()) return
+        val tabs = listOf<LibraryFilter>(LibraryFilter.All) + present.map { LibraryFilter.OfPlatform(it) }
+        val from = tabs.indexOf(filter)
+        val next = if (from < 0) (if (direction > 0) 0 else tabs.size - 1) else Math.floorMod(from + direction, tabs.size)
+        selectFilter(tabs[next])
+    }
+
+    /** The support button: what a tip does, and the way to Ko-fi. */
+    private fun showSupport() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.support_title)
+            .setMessage(R.string.support_message)
+            .setPositiveButton(R.string.support_open) { _, _ ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(getString(R.string.support_kofi_url)))) }
+            }
+            .setNegativeButton(R.string.support_close, null)
+            .show()
     }
 
     private fun selectFilter(target: LibraryFilter) {
@@ -787,7 +811,8 @@ class LibraryActivity : Activity() {
             hint("A", getString(R.string.play))
             hint("Y", getString(R.string.hint_pack))
             if (!compact) hint("X", getString(R.string.hint_game_settings))
-            hint("L2 R2", getString(R.string.hint_filter))
+            hint("L2 R2", getString(R.string.hint_platform))
+            if (!compact) hint("L3", getString(R.string.hint_filter))
             if (!compact) hint("R3", getString(R.string.hint_favorite))
             if (!compact) hint("SELECT", getString(R.string.hint_view))
             if (!compact) hint("L R", getString(R.string.hint_jump))

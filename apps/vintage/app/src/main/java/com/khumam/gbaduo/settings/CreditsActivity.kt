@@ -17,10 +17,17 @@ class CreditsActivity : PixelPage() {
         super.onCreate(savedInstanceState)
         page(getString(R.string.credits_title), hints = listOf("A" to "Open", "B" to "Back"))
 
+        dialogBox(getString(R.string.credits_support_tab)) {
+            addView(boxText(getString(R.string.support_message), 15f))
+        }
+        val first = link(getString(R.string.credits_support_link), getString(R.string.support_kofi_url), top = 16)
+
+        content.addView(android.view.View(this), spaced(12, ViewGroup.LayoutParams.WRAP_CONTENT))
         dialogBox(getString(R.string.credits_thanks_tab)) {
             addView(boxText(getString(R.string.credits_thanks), 15f))
         }
-        val first = link(getString(R.string.credits_gba_duo_link), "https://github.com/khumam/gba-duo", top = 16)
+        link(getString(R.string.credits_gba_duo_link), "https://github.com/khumam/gba-duo", top = 16)
+        note(getString(R.string.credits_khumam_note), top = 10)
         link(getString(R.string.credits_kofi_link), getString(R.string.kofi_url))
 
         section(R.string.credits_fork_title, R.string.credits_fork)

@@ -124,6 +124,10 @@ class SettingsActivity : PixelPage() {
             getString(R.string.controls_title), getString(R.string.controls_summary)) {
             startActivity(Intent(this, ControllerActivity::class.java))
         }
+        menuCard(R.drawable.ic_settings, Pixel.PINK,
+            getString(R.string.quick_menu_settings_title), getString(R.string.quick_menu_settings_summary)) {
+            startActivity(Intent(this, QuickMenuSettingsActivity::class.java))
+        }
         ffSpeedSummary = menuCard(R.drawable.ic_settings, Pixel.YELLOW, getString(R.string.ff_speed_title),
             getString(R.string.ff_speed_value, com.khumam.gbaduo.player.FastForwardSpeed.get(this))) { chooseFfSpeed() }.second
 
