@@ -22,6 +22,9 @@ local FLUTE = { [0x42] = 0, [0x06] = 1, [0x29] = 1, [0x2B] = 1, [0x30] = 1, [0x3
                 [0x60] = 1, [0x6E] = 1, [0x72] = 1 }       -- room -> quest (0 first, 1 second) with a recorder secret
 local ARMOS = { [0x24] = 0xE0, [0x0B] = 0xB0, [0x1C] = 0xB0, [0x22] = 0x30, [0x34] = 0x40, [0x3D] = 0x90, [0x4E] = 0xA0 }
 local ROWS = "ABCDEFGH"
+-- Screens with a cave that can't be walked to from the start, in either quest: only the raft gets there
+-- (found by flood-filling the cartridge's walkable squares from the start screen).
+local RAFT_ONLY = { [0x0F] = true, [0x2F] = true, [0x45] = true }
 
 local function u8(a) return mem.u8(a) end
 local function label(room) return ROWS:sub(room // 16 + 1, room // 16 + 1) .. (room % 16 + 1) end
@@ -413,9 +416,6 @@ end
 
 -- What a hidden entrance needs before you can open it.
 local HOW_NEED = { wall = "bombs", bush = "candle", rock = "bracelet", flute = "recorder" }
--- Screens with a cave that can't be walked to from the start, in either quest: only the raft gets there
--- (found by flood-filling the cartridge's walkable squares from the start screen).
-local RAFT_ONLY = { [0x0F] = true, [0x2F] = true, [0x45] = true }
 local function owDist(a, b) return math.abs(a % 16 - b % 16) + math.abs(a // 16 - b // 16) end
 
 local function compass(st, tab)
