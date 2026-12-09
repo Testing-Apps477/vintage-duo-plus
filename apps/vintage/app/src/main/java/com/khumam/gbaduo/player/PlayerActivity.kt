@@ -304,7 +304,7 @@ class PlayerActivity : Activity() {
 
         // With a save folder set, take in newer saves from it (another device) before the
         // core opens game.sav, then mirror changes out while playing.
-        input = InputMapper(ControlPrefs.load(this).forConsole(Console.current))
+        input = InputMapper(ControlPrefs.load(this, Console.current).forConsole(Console.current))
         audioOut = AudioOut()
         val gameView = findViewById<GameView>(R.id.game_view)
         savedShader = ShaderSettings.forGame(this, storage.settings)
@@ -808,7 +808,7 @@ class PlayerActivity : Activity() {
                     else if (host.companionPackShowing) host.toggleCompanionShowing() else dsScreens?.swapMain()
                 }
                 else {
-                    if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT) {
+                    if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT || result.action == com.khumam.gbaduo.controls.HotkeyAction.CHEATS) {
                         input.releaseAll(); singleScreen?.releaseControls()
                     }
                     hotkeys?.perform(result.action)

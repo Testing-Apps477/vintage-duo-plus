@@ -57,12 +57,7 @@ class QuickMenu(
                 add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
                 add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
                 add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
-                onCheats?.let { open ->
-                    add("Cheats" to {
-                        externalMenuShowing = true
-                        open { externalMenuShowing = false; emu.paused = false }
-                    })
-                }
+                if (onCheats != null) add("Cheats" to ::openCheatsFromMenu)
             }
             // A PS1 game on more than one disc: swap like opening the lid on the console.
             val discs = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX)
@@ -79,8 +74,8 @@ class QuickMenu(
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
-            add(context.getString(R.string.shader_label, shader.displayName) to ::cycleShader)
-            add(context.getString(R.string.tilt_label, tilt.displayName) to ::cycleTiltShift)
+            add(context.getString(R.string.shader_label, shader.displayName) to ::showShaderPicker)
+            add(context.getString(R.string.tilt_label, tilt.displayName) to ::showTiltPicker)
             add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)
             screenLayout?.let { (label, open) ->
                 add(label() to {
@@ -154,18 +149,54 @@ class QuickMenu(
             .also { it.show() }
     }
 
-    private fun cycleShader() {
-        // The built-ins cycle in order; from a library shader the next step is the first built-in.
-        shader = ShaderChoice.Builtin((shader as? ShaderChoice.Builtin)?.let { ShaderPreset.next(it.preset) } ?: ShaderPreset.entries.first())
-        onSetShader(shader)
-        emu.paused = false
+    /** The cheats hotkey: opens the Cheats screen straight from the game (not in hardcore mode). */
+    fun openCheats(): Boolean {
+        val open = onCheats ?: return false
+        if (hardcore || isShowing) return false
+        emu.paused = true
+        externalMenuShowing = true
+        open { externalMenuShowing = false; emu.paused = false }
+        return true
     }
 
-    private fun cycleTiltShift() {
+    private fun openCheatsFromMenu() {
+        val open = onCheats ?: return
+        externalMenuShowing = true
+        open { externalMenuShowing = false; emu.paused = false }
+    }
+
+    /** Every built-in shader in a list, the current one ticked (a library shader shows first while it's in use). */
+    private fun showShaderPicker() {
+        val choices = buildList<ShaderChoice> {
+            if (shader !is ShaderChoice.Builtin) add(shader)
+            ShaderPreset.entries.forEach { add(ShaderChoice.Builtin(it)) }
+        }
+        val current = choices.indexOfFirst { it == shader }.coerceAtLeast(0)
+        val rows = choices.mapIndexed { index, choice ->
+            (if (index == current) "▶ ${choice.displayName}" else choice.displayName) to {
+                shader = choice
+                onSetShader(choice)
+                emu.paused = false
+            }
+        }
+        dialog = PixelMenuDialog(context, context.getString(R.string.shader_title), rows, focusIndex = current)
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
+    }
+
+    private fun showTiltPicker() {
         val all = TiltShift.entries
-        tilt = all[(all.indexOf(tilt) + 1) % all.size]
-        onSetTiltShift(tilt)
-        emu.paused = false
+        val current = all.indexOf(tilt).coerceAtLeast(0)
+        val rows = all.mapIndexed { index, choice ->
+            (if (index == current) "▶ ${choice.displayName}" else choice.displayName) to {
+                tilt = choice
+                onSetTiltShift(choice)
+                emu.paused = false
+            }
+        }
+        dialog = PixelMenuDialog(context, context.getString(R.string.tilt_title), rows, focusIndex = current)
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
     }
 
     private fun toggleIntegerScaling() {

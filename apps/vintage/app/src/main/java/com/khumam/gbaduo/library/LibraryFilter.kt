@@ -54,6 +54,10 @@ object ShelfFilter {
         is LibraryFilter.OfPlatform -> entries.filter { it.platform == filter.platform }
     }
 
+    /** Every filter that has games, in order (All always): the Show list. */
+    fun choices(entries: List<RomEntry>, packCodes: Set<String>, marks: GameMarks = GameMarks()): List<LibraryFilter> =
+        ORDER.filter { it == LibraryFilter.All || apply(entries, it, packCodes, marks).isNotEmpty() }
+
     /** The filter [direction] steps from [current], skipping filters with no games. */
     fun cycle(
         current: LibraryFilter,

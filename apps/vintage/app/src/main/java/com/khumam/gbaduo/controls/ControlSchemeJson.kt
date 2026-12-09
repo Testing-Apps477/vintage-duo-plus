@@ -17,11 +17,16 @@ object ControlSchemeJson {
         GbaKeys.A to "A", GbaKeys.B to "B", GbaKeys.X to "X", GbaKeys.Y to "Y", GbaKeys.L to "L", GbaKeys.R to "R",
         GbaKeys.START to "START", GbaKeys.SELECT to "SELECT",
         GbaKeys.UP to "UP", GbaKeys.DOWN to "DOWN", GbaKeys.LEFT to "LEFT", GbaKeys.RIGHT to "RIGHT",
+        GbaKeys.L2 to "L2", GbaKeys.R2 to "R2",
     )
+
+    /** Buttons a scheme may leave out: L2 and R2 (only a PS1 profile has them), and X and Y on a console without them. */
+    private fun required(console: com.khumam.gbaduo.emu.Console?): Set<Int> =
+        GAME_BUTTONS.filter { console == null || it and console.keyMask != 0 }.toSet()
 
     fun encode(scheme: ControlScheme): String {
         val buttons = JSONObject()
-        for ((bit, name) in BUTTON_NAMES) buttons.put(name, scheme.buttons.getValue(bit))
+        for ((bit, name) in BUTTON_NAMES) scheme.buttons[bit]?.let { buttons.put(name, it) }
         val actions = JSONObject()
         for ((action, binding) in scheme.actions) {
             actions.put(action.name, JSONObject().put("key", binding.keyCode).put("hotkey", binding is Binding.WithHotkey))
@@ -34,12 +39,13 @@ object ControlSchemeJson {
         return JSONObject().put("version", VERSION).put("profiles", JSONObject().put(PROFILE, profile)).toString()
     }
 
-    fun decode(json: String?): ControlScheme {
+    /** [console] set reads a console's own profile: its defaults fill in, and buttons it doesn't have may be missing. */
+    fun decode(json: String?, console: com.khumam.gbaduo.emu.Console? = null): ControlScheme {
+        val default = console?.let { ControlScheme.defaultFor(it) } ?: ControlScheme.DEFAULT
         val profile = runCatching { JSONObject(json!!).getJSONObject("profiles").getJSONObject(PROFILE) }.getOrNull()
-            ?: return ControlScheme.DEFAULT
-        val default = ControlScheme.DEFAULT
+            ?: return default
 
-        val buttons = decodeButtons(profile.optJSONObject("buttons")) ?: default.buttons
+        val buttons = decodeButtons(profile.optJSONObject("buttons"), required(console)) ?: default.buttons
         val hotkey = if (profile.has("hotkey") && !profile.isNull("hotkey")) {
             profile.optInt("hotkey", 0).takeIf { it > 0 && it != KeyEvent.KEYCODE_BACK }
         } else {
@@ -50,12 +56,14 @@ object ControlSchemeJson {
         return ControlScheme(buttons, hotkey, actions, ffMode)
     }
 
-    private fun decodeButtons(json: JSONObject?): Map<Int, Int>? {
+    private fun decodeButtons(json: JSONObject?, required: Set<Int>): Map<Int, Int>? {
         json ?: return null
         val out = linkedMapOf<Int, Int>()
         for ((bit, name) in BUTTON_NAMES) {
             val key = json.optInt(name, 0)
-            if (key <= 0 || key == KeyEvent.KEYCODE_BACK) return null
+            if (key <= 0 || key == KeyEvent.KEYCODE_BACK) {
+                if (bit in required) return null else continue
+            }
             out[bit] = key
         }
         return if (out.values.toSet().size == out.size) out else null

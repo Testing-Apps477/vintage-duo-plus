@@ -167,7 +167,8 @@
                "class": "medal",
                "src": "$src",
                "classIf": {
-                "got": "$got"
+                "got": "$got",
+                "now": "$now"
                }
               }
              },
@@ -178,6 +179,23 @@
               "visibleIf": "$course.cleared"
              }
             ]
+           },
+           {
+            "type": "row",
+            "class": "pop",
+            "children": [
+             {
+              "type": "image",
+              "class": "pop-i",
+              "src": "$course.popSrc"
+             },
+             {
+              "type": "text",
+              "class": "pop-t",
+              "text": "{course.popText}"
+             }
+            ],
+            "visibleIf": "$course.pop"
            },
            {
             "type": "text",

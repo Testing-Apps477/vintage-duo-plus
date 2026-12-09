@@ -114,9 +114,9 @@ class PixelMenuDialog(
 
     private companion object {
         // Solid: nothing behind shows through the panel or its rows.
-        const val PANEL_FILL = Pixel.INK
+        val PANEL_FILL: Int get() = Pixel.INK
         const val SHADOW = 0x99000000.toInt()
-        const val ROW_FILL = Pixel.PURPLE_DARK
-        const val ROW_BORDER = Pixel.PURPLE
+        val ROW_FILL: Int get() = Pixel.PURPLE_DARK
+        val ROW_BORDER: Int get() = Pixel.PURPLE
     }
 }

@@ -30,6 +30,7 @@ class HotkeyActions(
             HotkeyAction.QUICK_SAVE, HotkeyAction.QUICK_LOAD, HotkeyAction.NEXT_SLOT, HotkeyAction.PREV_SLOT ->
                 if (hardcore) activity.runOnUiThread { notes.show(activity.getString(R.string.hardcore_blocked)) } else stateAction(action)
             HotkeyAction.EXIT -> confirmExit()
+            HotkeyAction.CHEATS -> if (hardcore) notes.show(activity.getString(R.string.hardcore_blocked)) else quickMenu.openCheats()
             HotkeyAction.FAST_FORWARD -> Unit // handled by the InputMapper
             // Held rewind is read by the emu thread from the InputMapper; the press only explains why nothing happens.
             HotkeyAction.REWIND -> when {

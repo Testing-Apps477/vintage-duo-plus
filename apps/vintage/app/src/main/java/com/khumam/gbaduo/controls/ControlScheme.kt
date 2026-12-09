@@ -5,7 +5,7 @@ import com.khumam.gbaduo.emu.GbaKeys
 
 /** The things a hotkey can do, in the order the Hotkeys page lists them. */
 enum class HotkeyAction {
-    QUICK_MENU, COMPANION, FAST_FORWARD, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, EXIT;
+    QUICK_MENU, CHEATS, COMPANION, FAST_FORWARD, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, EXIT;
 
     /**
      * True for actions that only ever fire while the hotkey button is held. Their button may
@@ -73,7 +73,7 @@ data class ControlScheme(
 
     fun assignButton(bit: Int, keyCode: Int): Change {
         if (keyCode == KeyEvent.KEYCODE_BACK) return Change.Refused(Refusal.BACK_KEY)
-        val previous = buttons.getValue(bit)
+        val previous = buttons[bit] ?: return Change.Done(this, null)
         if (previous == keyCode) return Change.Done(this, null)
         gameBitFor(keyCode)?.let { other ->
             val next = copy(buttons = buttons + (bit to keyCode) + (other to previous))
@@ -142,21 +142,34 @@ data class ControlScheme(
 
     fun withFfMode(mode: FastForwardMode): ControlScheme = copy(ffMode = mode)
 
-    /** The default game buttons. A Single action on a key a default button now uses becomes unassigned. */
-    fun withDefaultButtons(): ControlScheme {
-        val keys = DEFAULT.buttons.values.toSet()
-        return copy(buttons = DEFAULT.buttons, actions = actions.filterValues { !(it is Binding.Single && it.keyCode in keys) })
+    /**
+     * The default game buttons ([console]'s, for its own profile). A Single action on a key a default button now
+     * uses becomes unassigned.
+     */
+    fun withDefaultButtons(console: com.khumam.gbaduo.emu.Console? = null): ControlScheme {
+        val base = console?.let { defaultFor(it) } ?: DEFAULT
+        val keys = base.buttons.values.toSet()
+        return copy(buttons = base.buttons, actions = actions.filterValues { !(it is Binding.Single && it.keyCode in keys) })
     }
 
     /** The default hotkey button (none), actions and fast-forward mode. A default on a key a game button uses stays unassigned. */
-    fun withDefaultHotkeys(): ControlScheme {
+    fun withDefaultHotkeys(console: com.khumam.gbaduo.emu.Console? = null): ControlScheme {
+        val base = console?.let { defaultFor(it) } ?: DEFAULT
         val used = buttons.values.toSet()
         return copy(
             hotkeyButton = null,
-            ffMode = DEFAULT.ffMode,
-            actions = DEFAULT.actions.filterValues { !(it is Binding.Single && it.keyCode in used) },
+            ffMode = base.ffMode,
+            actions = base.actions.filterValues { !(it is Binding.Single && it.keyCode in used) },
         )
     }
+
+    /** Only the game buttons [console] has (the GBA has no X or Y), so the rest of the pad is free for hotkeys. */
+    fun onlyButtonsOf(console: com.khumam.gbaduo.emu.Console): ControlScheme =
+        copy(buttons = buttons.filterKeys { it and console.keyMask != 0 })
+
+    /** The game buttons a settings page lists, in order: the usual ones this scheme has, then the PS1's L2 and R2. */
+    val listedButtons: List<Int>
+        get() = (GAME_BUTTONS + listOf(GbaKeys.L2, GbaKeys.R2)).filter { it in buttons }
 
     /**
      * The scheme as [console]'s game plays it; nothing is saved. The PS1 pad has L2 and R2 too: they go on the
@@ -179,6 +192,9 @@ data class ControlScheme(
     }
 
     companion object {
+        /** A console's own profile as it starts when reset: the defaults as that console plays them. */
+        fun defaultFor(console: com.khumam.gbaduo.emu.Console): ControlScheme = DEFAULT.forConsole(console).onlyButtonsOf(console)
+
         val DEFAULT = ControlScheme(
             buttons = mapOf(
                 GbaKeys.A to KeyEvent.KEYCODE_BUTTON_A,

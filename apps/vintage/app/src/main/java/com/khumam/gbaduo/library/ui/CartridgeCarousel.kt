@@ -2,6 +2,7 @@ package com.khumam.gbaduo.library.ui
 
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -27,7 +28,18 @@ class CartridgeCarousel(
 ) {
     private val context = recycler.context
     private val itemWidth = Pixel.dp(context, ITEM_WIDTH_DP).roundToInt()
-    private val layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+    private var layoutManager: LinearLayoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+    private val snap = LinearSnapHelper()
+    /** The shelf's own top and bottom padding (the layout's), for coming back from the grid. */
+    private val shelfTop = recycler.paddingTop
+    private val shelfBottom = recycler.paddingBottom
+
+    /** Every cartridge in rows instead of one shelf: the Grid layout. */
+    var grid = false
+        private set
+
+    /** Cartridges per row: what the D-pad's up and down step by in the grid. */
+    val columns: Int get() = (layoutManager as? GridLayoutManager)?.spanCount ?: 1
     private val adapter = Adapter()
     private val artwork = ArtworkLoader(context)
     private val easeOut = PathInterpolator(0.25f, 1f, 0.5f, 1f) // ease-out-quart
@@ -48,9 +60,12 @@ class CartridgeCarousel(
         recycler.itemAnimator = null
         recycler.isFocusable = false
         recycler.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        LinearSnapHelper().attachToRecyclerView(recycler)
+        snap.attachToRecyclerView(recycler)
         recycler.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ ->
-            if (r - l != or - ol) {
+            if (r - l != or - ol && grid) {
+                (layoutManager as? GridLayoutManager)?.spanCount = spanFor(r - l)
+                v.post { jumpTo(selected.coerceAtLeast(0)); applyTransforms() }
+            } else if (r - l != or - ol) {
                 // Side padding so the first and last cartridges can sit in the centre.
                 val side = ((r - l) - itemWidth) / 2
                 v.setPadding(side, v.paddingTop, side, v.paddingBottom)
@@ -61,7 +76,7 @@ class CartridgeCarousel(
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = applyTransforms()
             override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
                 // A fling or drag ends wherever the snap lands: that's the selection.
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) centredPosition()?.let { setSelected(it) }
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && !grid) centredPosition()?.let { setSelected(it) }
             }
         })
     }
@@ -77,6 +92,32 @@ class CartridgeCarousel(
         if (entries.isEmpty()) { onSelected(-1); return }
         recycler.post { jumpTo(target); setSelected(target); applyTransforms() }
     }
+
+    /** Switches between the sliding shelf and the grid, keeping the selection. */
+    fun setGrid(on: Boolean) {
+        if (on == grid) return
+        grid = on
+        val keep = selected
+        if (on) {
+            snap.attachToRecyclerView(null)
+            val pad = Pixel.dp(context, 8f).roundToInt()
+            recycler.setPadding(pad, pad, pad, pad)
+            layoutManager = GridLayoutManager(context, spanFor(recycler.width), RecyclerView.VERTICAL, false)
+        } else {
+            val side = ((recycler.width) - itemWidth).coerceAtLeast(0) / 2
+            recycler.setPadding(side, shelfTop, side, shelfBottom)
+            layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+        }
+        recycler.layoutManager = layoutManager
+        recycler.clipToPadding = on
+        if (!on) snap.attachToRecyclerView(recycler)
+        recycler.adapter = adapter // new cells for the new shape
+        recycler.post { jumpTo(keep.coerceAtLeast(0)); applyTransforms() }
+    }
+
+    private fun spanFor(width: Int): Int = (width / gridCellWidth).coerceAtLeast(2)
+
+    private val gridCellWidth = Pixel.dp(context, GRID_CELL_DP).roundToInt()
 
     /** Reloads covers if the artwork store changed (after scraping, or a per-game pick). */
     fun reloadArtwork() {
@@ -99,6 +140,10 @@ class CartridgeCarousel(
 
     private fun scrollTo(position: Int) {
         setSelected(position)
+        if (grid) {
+            if (stepMs == 0) layoutManager.scrollToPosition(position) else recycler.smoothScrollToPosition(position)
+            return
+        }
         val view = layoutManager.findViewByPosition(position)
         if (view == null || stepMs == 0) {
             jumpTo(position)
@@ -111,7 +156,7 @@ class CartridgeCarousel(
 
     private fun jumpTo(position: Int) {
         if (position < 0 || position >= items.size) return
-        layoutManager.scrollToPositionWithOffset(position, 0)
+        if (grid) layoutManager.scrollToPosition(position) else layoutManager.scrollToPositionWithOffset(position, 0)
     }
 
     private fun setSelected(position: Int) {
@@ -135,6 +180,14 @@ class CartridgeCarousel(
 
     /** Scale and fade by distance from the centre (transform and alpha only, no layout). */
     private fun applyTransforms() {
+        if (grid) {
+            for (i in 0 until recycler.childCount) {
+                val child = recycler.getChildAt(i)
+                child.scaleX = 1f; child.scaleY = 1f; child.alpha = 1f; child.translationX = 0f
+                (child as? CartridgeView)?.selectedCart = recycler.getChildAdapterPosition(child) == selected
+            }
+            return
+        }
         val centre = recycler.width / 2f
         for (i in 0 until recycler.childCount) {
             val child = recycler.getChildAt(i)
@@ -158,7 +211,8 @@ class CartridgeCarousel(
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val cart = CartridgeView(parent.context).apply {
-                layoutParams = RecyclerView.LayoutParams(itemWidth, ViewGroup.LayoutParams.MATCH_PARENT)
+                layoutParams = if (grid) RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Pixel.dp(context, GRID_CELL_HEIGHT_DP).roundToInt())
+                    else RecyclerView.LayoutParams(itemWidth, ViewGroup.LayoutParams.MATCH_PARENT)
                 isClickable = true
                 isFocusable = false
             }
@@ -166,7 +220,7 @@ class CartridgeCarousel(
             cart.setOnClickListener {
                 val position = holder.bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION) return@setOnClickListener
-                if (position == selected) onPlay(position) else scrollTo(position)
+                if (position == selected) onPlay(position) else if (grid) setSelected(position) else scrollTo(position)
             }
             return holder
         }
@@ -187,5 +241,7 @@ class CartridgeCarousel(
 
     private companion object {
         const val ITEM_WIDTH_DP = 158f
+        const val GRID_CELL_DP = 132f
+        const val GRID_CELL_HEIGHT_DP = 176f
     }
 }

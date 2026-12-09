@@ -184,6 +184,7 @@ abstract class PixelPage : Activity() {
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(TextView(this).apply {
+            tag = TITLE_TAG
             text = title.uppercase()
             typeface = Fonts.display(this@PixelPage, bold = true)
             textSize = 16f
@@ -349,6 +350,9 @@ abstract class PixelPage : Activity() {
     companion object {
         /** Darker than the ink page: hard shadows and the hints bar. */
         const val SHADE = 0xFF120C26.toInt()
+
+        /** The tag on a [menuCard]'s title, for a page that renames a card. */
+        const val TITLE_TAG = "menu_card_title"
 
         val DEFAULT_HINTS = listOf("▲ ▼" to "Choose", "A" to "Open", "B" to "Back")
     }

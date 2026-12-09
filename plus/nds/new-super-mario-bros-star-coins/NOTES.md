@@ -41,6 +41,12 @@ map, a course intro and in course 1-1, then checked by running this pack's scrip
 | Save | `0x0209B240` ("7000"): +0x18 Star Coins collected, +0x1C spent, +0x20 world, +0x28 map node (kept while that course is played), +0x70 node flags (25 a world; bits 0-2 the Star Coins, 0x80 cleared) |
 | World map nodes | `0x020F99A4`, 8 worlds x 0x28: node list pointer at +0, count at +0x20; a node is 12 bytes, its kind at +7. Only loaded on the map. |
 
+Star Coins taken in the course being played (Europe only): `0x0209806C`, bits 0-2 for coins 1-3. The game sets a bit
+the moment the coin is grabbed and only copies them to the save's node flags when the course is cleared, so the pack
+shows them straight away as "this run" and takes them away again if Mario loses a life (`0x0209DC00`,
+`Game::playerLives`, goes down). Found by comparing the RAM of 38 save states taken in courses against the coins each
+one showed (the byte also keeps the last course's coins on the map, so it is only read in a course).
+
 USA (`A2DE`), from the NSMB Code Reference (github.com/MammaMiaTeam/NSMB-Code-Reference): scene `0x0203BD34`
 (`Scene::currentSceneID`), save `0x02088BDC` (`Save::mainSave`), same save layout.
 

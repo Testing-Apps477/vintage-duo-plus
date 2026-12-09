@@ -106,7 +106,9 @@ class LibraryActivity : Activity() {
     private var filterPackCodes: Set<String> = emptySet()
     private var filter: LibraryFilter = LibraryFilter.All
     private var marks = GameMarks()
-    private var splitMode = false
+    /** Shelf, list (the split view) or grid: Settings > Appearance, or Select here. */
+    private var layoutMode = com.khumam.gbaduo.library.ui.LibraryLayout.SHELF
+    private val splitMode: Boolean get() = layoutMode == com.khumam.gbaduo.library.ui.LibraryLayout.LIST
     private var pickPackFor: GameStorage? = null
     private data class WebPackRequest(
         val id: String,
@@ -156,7 +158,8 @@ class LibraryActivity : Activity() {
         }
         if (BuildConfig.SINGLE_SCREEN) com.khumam.gbaduo.player.singlescreen.SingleScreenLibraryChrome.attach(this)
         filter = LibraryFilter.byId(prefs.getString(KEY_FILTER, null))
-        splitMode = prefs.getBoolean(KEY_SPLIT, false)
+        layoutMode = com.khumam.gbaduo.library.ui.Appearance.layout(this)
+        carousel.setGrid(layoutMode == com.khumam.gbaduo.library.ui.LibraryLayout.GRID)
         gameList = GameList(findViewById(R.id.game_list), onTap = { position ->
             if (position == carousel.selected) play() else carousel.step(position - carousel.selected)
         })
@@ -167,7 +170,7 @@ class LibraryActivity : Activity() {
         findViewById<PixelButton>(R.id.split_settings).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
         findViewById<PixelButton>(R.id.split_favorite).setOnClickListener { toggleFavorite() }
         findViewById<PixelButton>(R.id.favorite_button).setOnClickListener { toggleFavorite() }
-        filterButton.setOnClickListener { cycleFilter(1) }
+        filterButton.setOnClickListener { pickFilter() }
         viewButton.setOnClickListener { toggleView() }
 
         findViewById<PixelButton>(R.id.open_settings).setOnClickListener { openSettings() }
@@ -429,6 +432,7 @@ class LibraryActivity : Activity() {
         super.onResume()
         carousel.reloadArtwork()
         splitArtwork.refresh()
+        com.khumam.gbaduo.library.ui.Appearance.layout(this).let { if (it != layoutMode) applyLayout(it) }
         refresh()
         checkPackUpdates()
         com.khumam.gbaduo.update.UpdateNotifications.checkOnLaunch(this)
@@ -469,8 +473,8 @@ class LibraryActivity : Activity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (splitMode) carousel.step(-1) else return super.onKeyDown(keyCode, event)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (splitMode) carousel.step(1) else return super.onKeyDown(keyCode, event)
+            KeyEvent.KEYCODE_DPAD_UP -> if (splitMode || carousel.grid) carousel.step(-carousel.columns) else return super.onKeyDown(keyCode, event)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (splitMode || carousel.grid) carousel.step(carousel.columns) else return super.onKeyDown(keyCode, event)
             KeyEvent.KEYCODE_BUTTON_L2 -> if (event.repeatCount == 0) cycleFilter(-1)
             KeyEvent.KEYCODE_BUTTON_R2 -> if (event.repeatCount == 0) cycleFilter(1)
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (event.repeatCount == 0) toggleFavorite()
@@ -545,11 +549,44 @@ class LibraryActivity : Activity() {
         carousel.submit(shown, packCodes, packUpdateCodes, keepFileName = target?.fileName)
     }
 
+    /** Select or the view button: a list of the layouts to pick from. */
     private fun toggleView() {
-        splitMode = !splitMode
-        prefs.edit().putBoolean(KEY_SPLIT, splitMode).apply()
+        val layouts = com.khumam.gbaduo.library.ui.LibraryLayout.entries
+        val current = layouts.indexOf(layoutMode).coerceAtLeast(0)
+        val rows = layouts.mapIndexed { index, l ->
+            (if (index == current) "▶ ${l.label}" else l.label) to {
+                com.khumam.gbaduo.library.ui.Appearance.setLayout(this, l)
+                applyLayout(l)
+            }
+        }
+        com.khumam.gbaduo.player.PixelMenuDialog(this, getString(R.string.library_layout_title), rows, focusIndex = current).show()
+    }
+
+    private fun applyLayout(next: com.khumam.gbaduo.library.ui.LibraryLayout) {
+        layoutMode = next
+        carousel.setGrid(next == com.khumam.gbaduo.library.ui.LibraryLayout.GRID)
         renderViewMode()
         if (carousel.items.isNotEmpty()) showShelf()
+    }
+
+    /** The filter button: every filter with games, in a list. */
+    private fun pickFilter() {
+        if (allEntries.isEmpty()) return
+        val choices = ShelfFilter.choices(allEntries, filterPackCodes, marks)
+        val current = choices.indexOf(filter).coerceAtLeast(0)
+        val rows = choices.mapIndexed { index, f ->
+            val label = filterLabel(f)
+            (if (index == current) "▶ $label" else label) to { selectFilter(f) }
+        }
+        com.khumam.gbaduo.player.PixelMenuDialog(this, getString(R.string.filter_title), rows, focusIndex = current).show()
+    }
+
+    private fun filterLabel(f: LibraryFilter): String = when (f) {
+        LibraryFilter.All -> getString(R.string.filter_all)
+        LibraryFilter.Recent -> getString(R.string.filter_recent)
+        LibraryFilter.Favorites -> getString(R.string.filter_favorites)
+        LibraryFilter.Packs -> getString(R.string.filter_packs)
+        is LibraryFilter.OfPlatform -> f.platform.label
     }
 
     private fun renderFilter() {
@@ -633,7 +670,7 @@ class LibraryActivity : Activity() {
 
     private fun renderViewMode() {
         // The button names what a press switches to.
-        viewButton.text = getString(if (splitMode) R.string.view_shelf else R.string.view_list)
+        viewButton.text = layoutMode.label
     }
 
     private fun play() {
@@ -694,7 +731,7 @@ class LibraryActivity : Activity() {
     private fun showShelf() {
         empty.visibility = View.GONE
         recycler.visibility = View.VISIBLE
-        pointer.visibility = View.VISIBLE
+        pointer.visibility = if (carousel.grid) View.INVISIBLE else View.VISIBLE
         // The split view replaces the shelf, the selected game's info and its buttons.
         split.visibility = if (splitMode) View.VISIBLE else View.GONE
         shelfFrame.visibility = if (splitMode) View.GONE else View.VISIBLE
@@ -1006,7 +1043,6 @@ class LibraryActivity : Activity() {
         private const val REQUEST_WEB_PACK = 0x2000
         private const val KEY_LAST_SELECTED = "last_selected"
         private const val KEY_FILTER = "filter"
-        private const val KEY_SPLIT = "view_split"
         private const val JUMP = 5
         private const val BLINK_MS = 530L
         private const val SHELF_DEBOUNCE_MS = 120L

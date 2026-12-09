@@ -34,13 +34,15 @@ class HotkeysActivity : CapturePage() {
     private lateinit var clearHotkey: PixelButton
     private lateinit var ffMode: PixelButton
     private val values = mutableMapOf<HotkeyAction, TextView>()
+    /** Set when editing a console's own profile; null is the global setup. */
+    private val console by lazy { com.khumam.gbaduo.emu.Console.byId(intent.getStringExtra(ControllerActivity.EXTRA_CONSOLE)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        page(getString(R.string.controls_hotkeys_title), listOf("▲ ▼" to "Choose", "A" to "Change", "Y" to "Clear", "B" to "Back"))
+        page(ControllerActivity.titleFor(this, R.string.controls_hotkeys_title, console), listOf("▲ ▼" to "Choose", "A" to "Change", "Y" to "Clear", "B" to "Back"))
         // Results show here (and as a toast); the "press a button" prompt is a modal.
         addStatus(top = 0)
-        scheme = ControlPrefs.load(this)
+        scheme = console?.let { ControlPrefs.loadOwn(this, it) } ?: ControlPrefs.loadGlobal(this)
 
         val (hotkeyCard, hotkeyText) = menuCard(R.drawable.ic_settings, Pixel.PINK,
             getString(R.string.controls_hotkey_button), "") { changeHotkeyButton() }
@@ -78,7 +80,7 @@ class HotkeysActivity : CapturePage() {
 
     private fun save(next: ControlScheme) {
         scheme = next
-        ControlPrefs.save(this, scheme)
+        ControlPrefs.save(this, scheme, console)
         render()
     }
 
@@ -133,7 +135,7 @@ class HotkeysActivity : CapturePage() {
                     save(result.scheme)
                     result.moved?.let { moved ->
                         val target = when (val to = moved.to) {
-                            is Target.Button -> KeyNames.gameButton(to.bit)
+                            is Target.Button -> KeyNames.gameButton(to.bit, console)
                             is Target.Action -> getString(to.action.labelRes())
                         }
                         showStatus(
@@ -149,7 +151,7 @@ class HotkeysActivity : CapturePage() {
                         Refusal.NEEDS_HOTKEY_BUTTON -> getString(R.string.controls_refused_needs_hotkey)
                         Refusal.WOULD_LEAVE_BUTTON_EMPTY -> {
                             val key = binding.keyCode
-                            val owner = scheme.gameBitFor(key)?.let { KeyNames.gameButton(it) } ?: ""
+                            val owner = scheme.gameBitFor(key)?.let { KeyNames.gameButton(it, console) } ?: ""
                             getString(R.string.controls_refused_empty, KeyNames.name(key), owner)
                         }
                     },
@@ -168,7 +170,7 @@ class HotkeysActivity : CapturePage() {
     }
 
     private fun reset() {
-        save(scheme.withDefaultHotkeys())
+        save(scheme.withDefaultHotkeys(console))
         showStatus(getString(R.string.controls_reset_done))
     }
 }

@@ -22,26 +22,32 @@ object Pixel {
      */
     const val FLAT = true
 
-    const val CREAM = 0xFFFDF6E1.toInt()
-    const val GRID = 0x47D6C48C            // rgb(214 196 140 / 0.28)
-    const val INK = 0xFF241A45.toInt()
-    const val INK_SOFT = 0xFF4A3F6B.toInt()
-    const val PURPLE = 0xFF5B4B95.toInt()
-    const val PURPLE_LIGHT = 0xFF7B6BB5.toInt()
-    const val PURPLE_DARK = 0xFF3D2F6E.toInt()
-    const val LAVENDER = 0xFFF1EEFB.toInt()
-    const val YELLOW = 0xFFF3C234.toInt()
-    const val YELLOW_SOFT = 0xFFFFE9A3.toInt()
-    const val CORAL = 0xFFF2707A.toInt()
-    const val PINK = 0xFFF25C8A.toInt()
-    const val SCREEN = 0xFFE4E1EA.toInt()
-    const val MINT = 0xFFA8E6B0.toInt()
+    /** The colours below come from here: see [AppTheme] and [Appearance]. */
+    @Volatile var theme: AppTheme = AppTheme.CLASSIC
+
+    /** Pages without the graph-paper grid. */
+    @Volatile var plainBackground = false
+
+    val CREAM: Int get() = theme.cream
+    val GRID: Int get() = theme.grid
+    val INK: Int get() = theme.ink
+    val INK_SOFT: Int get() = theme.inkSoft
+    val PURPLE: Int get() = theme.purple
+    val PURPLE_LIGHT: Int get() = theme.purpleLight
+    val PURPLE_DARK: Int get() = theme.purpleDark
+    val LAVENDER: Int get() = theme.lavender
+    val YELLOW: Int get() = theme.yellow
+    val YELLOW_SOFT: Int get() = theme.yellowSoft
+    val CORAL: Int get() = theme.coral
+    val PINK: Int get() = theme.pink
+    val SCREEN: Int get() = theme.screen
+    val MINT: Int get() = theme.mint
     /** "White" for items inside cards (DESIGN.md), tinted so it isn't #fff. */
-    const val WHITE_SOFT = 0xFFFFFDF7.toInt()
+    val WHITE_SOFT: Int get() = theme.whiteSoft
 
     /** Text on ink surfaces. */
-    const val ON_INK = 0xFFF1EEFB.toInt()
-    const val ON_INK_SOFT = 0xFFB3ABD3.toInt()
+    val ON_INK: Int get() = theme.onInk
+    val ON_INK_SOFT: Int get() = theme.onInkSoft
 
     fun dp(context: Context, value: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics)
@@ -59,6 +65,7 @@ class GraphPaperDrawable(context: Context) : Drawable() {
     override fun draw(canvas: Canvas) {
         val b = bounds
         canvas.drawColor(Pixel.CREAM)
+        if (Pixel.plainBackground) return
         var x = b.left.toFloat()
         while (x <= b.right) { canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), line); x += step }
         var y = b.top.toFloat()

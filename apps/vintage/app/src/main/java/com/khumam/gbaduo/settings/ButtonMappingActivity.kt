@@ -7,7 +7,6 @@ import com.khumam.gbaduo.controls.Binding
 import com.khumam.gbaduo.controls.Change
 import com.khumam.gbaduo.controls.ControlPrefs
 import com.khumam.gbaduo.controls.ControlScheme
-import com.khumam.gbaduo.controls.GAME_BUTTONS
 import com.khumam.gbaduo.controls.KeyCapture
 import com.khumam.gbaduo.controls.KeyNames
 import com.khumam.gbaduo.controls.Refusal
@@ -20,18 +19,20 @@ class ButtonMappingActivity : CapturePage() {
 
     private lateinit var scheme: ControlScheme
     private val values = mutableMapOf<Int, TextView>()
+    /** Set when editing a console's own profile; null is the global setup. */
+    private val console by lazy { com.khumam.gbaduo.emu.Console.byId(intent.getStringExtra(ControllerActivity.EXTRA_CONSOLE)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        page(getString(R.string.controls_buttons_title), listOf("▲ ▼" to "Choose", "A" to "Change", "B" to "Back"))
+        page(ControllerActivity.titleFor(this, R.string.controls_buttons_title, console), listOf("▲ ▼" to "Choose", "A" to "Change", "B" to "Back"))
         // Results show here (and as a toast); the "press a button" prompt is a modal.
         addStatus(top = 0)
-        scheme = ControlPrefs.load(this)
+        scheme = console?.let { ControlPrefs.loadOwn(this, it) } ?: ControlPrefs.loadGlobal(this)
 
         var first: android.view.View? = null
-        for (bit in GAME_BUTTONS) {
+        for (bit in scheme.listedButtons) {
             val (card, value) = menuCard(R.drawable.ic_settings, Pixel.YELLOW,
-                KeyNames.gameButton(bit), KeyNames.name(scheme.buttons.getValue(bit))) { change(bit) }
+                KeyNames.gameButton(bit, console), KeyNames.name(scheme.buttons.getValue(bit))) { change(bit) }
             values[bit] = value
             if (first == null) first = card
         }
@@ -45,16 +46,16 @@ class ButtonMappingActivity : CapturePage() {
     }
 
     private fun change(bit: Int) {
-        beginCapture(KeyCapture(scheme.hotkeyButton, allowCombo = false), KeyNames.gameButton(bit)) { binding ->
+        beginCapture(KeyCapture(scheme.hotkeyButton, allowCombo = false), KeyNames.gameButton(bit, console)) { binding ->
             val key = (binding as? Binding.Single)?.keyCode ?: return@beginCapture
             when (val result = scheme.assignButton(bit, key)) {
                 is Change.Done -> {
                     scheme = result.scheme
-                    ControlPrefs.save(this, scheme)
+                    ControlPrefs.save(this, scheme, console)
                     render()
                     result.moved?.let { moved ->
                         val target = when (val to = moved.to) {
-                            is Target.Button -> KeyNames.gameButton(to.bit)
+                            is Target.Button -> KeyNames.gameButton(to.bit, console)
                             is Target.Action -> getString(to.action.labelRes())
                         }
                         showStatus(getString(R.string.controls_moved, KeyNames.name(moved.keyCode), target))
@@ -72,8 +73,8 @@ class ButtonMappingActivity : CapturePage() {
     }
 
     private fun reset() {
-        scheme = scheme.withDefaultButtons()
-        ControlPrefs.save(this, scheme)
+        scheme = scheme.withDefaultButtons(console)
+        ControlPrefs.save(this, scheme, console)
         render()
         showStatus(getString(R.string.controls_reset_done))
     }

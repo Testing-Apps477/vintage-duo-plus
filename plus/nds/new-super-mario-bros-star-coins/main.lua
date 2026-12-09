@@ -24,6 +24,11 @@ local SAVE_COINS_SPENT, SAVE_COINS = SAVE + 0x1C, SAVE + 0x18
 local NODE_FLAGS = SAVE + 0x70   -- 25 a world: bits 0-2 the Star Coins taken, 0x80 the course cleared
 local WORLDS = region and region.worlds -- the world map's 8 world records (0x28 each: node list, node count at +0x20)
 
+-- Europe: the Star Coins taken in the course being played, bits 0-2 for coins 1-3 (0x0209806C), and Mario's lives
+-- (0x0209DC00, Game::playerLives). Found by comparing 38 save states taken in courses with the coins each showed.
+-- The game only writes a coin to the save when the course is cleared; until then the pack shows it as "this run".
+local LIVE = game.code == "A2DP" and { coins = 0x0209806C, lives = 0x0209DC00 } or nil
+
 -- Each world map's nodes in order, by kind: 1-8 numbered courses, 9 A, 10 B, 11 C, 12 Ghost House, 13 Tower,
 -- 14 Castle, 21 Tower 2, 22 Bowser's Castle; 20 a Toad House; 0 the start; others are paths, pipes and signs.
 -- Read from the European ROM's world map data.
@@ -111,11 +116,58 @@ local function current()
   return nil, ""
 end
 
-local function coinIcons(flags)
+-- Coins taken in this run of the course: shown as soon as Mario grabs one, and taken away again if he loses a life
+-- before clearing the course (the game forgets them then, and asks for them again).
+local live = { key = nil, prev = 0, hidden = 0, lives = nil, pop = 0, popText = "", popSrc = "", mask = 0, armed = false, stale = 0 }
+local POP_TICKS = 12
+
+local function trackLive(here, scene)
+  if not LIVE or not here or (scene ~= SCENE_STAGE and scene ~= SCENE_INTRO) then
+    live.key, live.prev, live.hidden, live.lives, live.mask = nil, 0, 0, nil, 0
+    if live.pop > 0 then live.pop = live.pop - 1 end
+    return
+  end
+  if live.key ~= here.key then
+    live.key, live.prev, live.hidden, live.lives, live.mask = here.key, 0, 0, nil, 0
+    -- Until the course has loaded, the byte still holds the last course's coins: wait for the game to clear it.
+    live.armed, live.stale = false, mem.u8(LIVE.coins) & 7
+  end
+  local lives = mem.u32(LIVE.lives)
+  if live.lives and lives < live.lives and live.mask ~= 0 then
+    -- Lost a life: the coins of this run are gone until they are taken again.
+    local n = 0
+    for i = 0, 2 do if live.mask & (1 << i) ~= 0 then n = n + 1 end end
+    live.hidden = live.hidden | live.prev
+    live.pop, live.popSrc = POP_TICKS, "asset:ui/starcoin-empty.png"
+    live.popText = n == 1 and "STAR COIN LOST" or "STAR COINS LOST"
+  end
+  live.lives = lives
+  if live.pop > 0 then live.pop = live.pop - 1 end
+  if scene ~= SCENE_STAGE then live.mask = 0; return end -- the intro still holds the last course's coins
+  local mask = mem.u8(LIVE.coins) & 7
+  if not live.armed then
+    if mask ~= 0 and mask == live.stale then live.mask = 0; return end
+    live.armed = true
+  end
+  local new = mask & ~live.prev
+  live.hidden = (live.hidden & mask) & ~new
+  live.prev = mask
+  live.mask = mask & ~live.hidden
+  for i = 0, 2 do
+    if new & (1 << i) ~= 0 and live.hidden & (1 << i) == 0 then
+      live.pop, live.popSrc, live.popText = POP_TICKS, "asset:ui/starcoin.png", "STAR COIN " .. (i + 1) .. " GET!"
+    end
+  end
+end
+
+local function liveOf(course) return (live.key == course.key) and live.mask or 0 end
+
+local function coinIcons(flags, run)
   local out = {}
   for i = 1, 3 do
-    local got = flags ~= nil and (flags & (1 << (i - 1))) ~= 0
-    out[i] = { got = got, src = got and "asset:ui/starcoin.png" or "asset:ui/starcoin-empty.png" }
+    local saved = flags ~= nil and (flags & (1 << (i - 1))) ~= 0
+    local now = not saved and (run or 0) & (1 << (i - 1)) ~= 0
+    out[i] = { got = saved or now, now = now, src = (saved or now) and "asset:ui/starcoin.png" or "asset:ui/starcoin-empty.png" }
   end
   return out
 end
@@ -128,7 +180,7 @@ local function title(c)
 end
 
 -- Which rows are open, as "<course key>/<0 or 1 per row>" in ui.rv: a new course starts all hidden.
-local function rows(ui, c, flags)
+local function rows(ui, c, flags, run)
   local open = ""
   local rv = ui.rv or ""
   if rv:sub(1, #c.key + 1) == c.key .. "/" then open = rv:sub(#c.key + 2) end
@@ -145,7 +197,7 @@ local function rows(ui, c, flags)
   local coins, secrets = {}, {}
   for i, text in ipairs(c.coins) do
     local on = open:sub(i, i) == "1"
-    local got = flags ~= nil and (flags & (1 << (i - 1))) ~= 0
+    local got = (flags ~= nil and (flags & (1 << (i - 1))) ~= 0) or (run & (1 << (i - 1))) ~= 0
     coins[i] = { label = "STAR COIN " .. i, detail = text, open = on, closed = not on, flip = flip(i),
                  got = got, block = on and "asset:ui/used.png" or "asset:ui/qblock.png",
                  coin = got and "asset:ui/starcoin.png" or "asset:ui/starcoin-empty.png" }
@@ -163,18 +215,27 @@ end
 
 local function coursePage(ui, c, tag, here)
   local flags = flagsOf(c)
-  local coins, secrets = rows(ui, c, flags)
+  local run = liveOf(c)
+  local coins, secrets = rows(ui, c, flags, run)
   local list = byWorld[c.world]
   local pos = 1
   for i, x in ipairs(list) do if x == c then pos = i end end
   local prev = list[pos - 1] or (byWorld[c.world - 1] and byWorld[c.world - 1][#byWorld[c.world - 1]])
   local nxt = list[pos + 1] or (byWorld[c.world + 1] and byWorld[c.world + 1][1])
   local got = 0
-  if flags then for i = 0, 2 do if flags & (1 << i) ~= 0 then got = got + 1 end end end
+  local now = 0
+  for i = 0, 2 do
+    local saved = flags ~= nil and flags & (1 << i) ~= 0
+    if saved then got = got + 1 elseif run & (1 << i) ~= 0 then now = now + 1 end
+  end
+  local gotText = flags and (got .. " / 3 IN YOUR SAVE") or (supported and "LOAD A FILE TO SEE YOUR COINS" or "")
+  if now > 0 then gotText = gotText .. "  +" .. now .. " THIS RUN: CLEAR THE COURSE TO KEEP" end
+  local popHere = live.pop > 0 and live.key == c.key
   return {
+    pop = popHere, popText = live.popText, popSrc = live.popSrc ~= "" and live.popSrc or "asset:ui/starcoin.png",
     title = title(c), world = "WORLD " .. c.world, tag = tag,
-    medals = coinIcons(flags),
-    gotText = flags and (got .. " / 3 IN YOUR SAVE") or (supported and "LOAD A FILE TO SEE YOUR COINS" or ""),
+    medals = coinIcons(flags, run),
+    gotText = gotText,
     cleared = flags ~= nil and flags & 0x80 ~= 0,
     coins = coins, secrets = secrets,
     hasSecrets = #secrets > 0, noSecrets = #secrets == 0,
@@ -228,6 +289,7 @@ local lastHere
 
 function update(ui)
   local here, tag = current()
+  trackLive(here, supported and saveReady() and mem.u16(SCENE) or 0)
   local out = { ready = true, waiting = false, supported = supported, unsupported = not supported }
   -- The course follows the game: when the player reaches another course, the guide turns to it.
   if here and here ~= lastHere then

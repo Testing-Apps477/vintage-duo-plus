@@ -369,6 +369,85 @@ end
 local HOW_NEED = { wall = "bombs", bush = "candle", rock = "bracelet", flute = "recorder" }
 local function owDist(a, b) return math.abs(a % 16 - b % 16) + math.abs(a // 16 - b // 16) end
 
+-- Overworld routes: how many screens Link really walks through to get somewhere, going around cliffs, water and
+-- trees, and which edge of this screen the route leaves by. One search over every square of the overworld from
+-- where Link stood when he came into the screen; done again only when he changes screens.
+local route = { quest = -1, room = -1 }
+local EXIT_NAME = { "exit north", "exit south", "exit west", "exit east" }
+
+local function owSearch(st)
+  if route.quest == st.quest and route.room == st.room then return route end
+  local walk = ROMX.owWalk(ROMX.owAttrs(st.quest), st.quest)
+  local dist, first = {}, {}
+  local rx, ry = (st.room % 16) * 16, (st.room // 16) * 11
+  -- A double-ended queue: same-screen steps go to the front, screen changes to the back.
+  local q, head, tail = {}, 0, 0
+  local function push(i, front)
+    if front then head = head - 1; q[head] = i else q[tail] = i; tail = tail + 1 end
+  end
+  local lc, lr = (u8(LINK_X) + 8) // 16, (u8(LINK_Y) - 0x40 + 8) // 16
+  local start = (rx + math.min(15, math.max(0, lc))) * 88 + ry + math.min(10, math.max(0, lr))
+  if walk[start] then
+    dist[start] = 0; push(start)
+  else
+    for c = 0, 15 do for r = 0, 10 do
+      local i = (rx + c) * 88 + ry + r
+      if walk[i] then dist[i] = 0; push(i) end
+    end end
+  end
+  while head < tail do
+    local i = q[head]; q[head] = nil; head = head + 1
+    local d, x, y = dist[i], i // 88, i % 88
+    for k = 1, 4 do
+      local nx, ny = x, y
+      if k == 1 then ny = y - 1 elseif k == 2 then ny = y + 1 elseif k == 3 then nx = x - 1 else nx = x + 1 end
+      if nx >= 0 and nx < 256 and ny >= 0 and ny < 88 then
+        local j = nx * 88 + ny
+        if walk[j] then
+          local cross = nx // 16 ~= x // 16 or ny // 11 ~= y // 11
+          local nd = cross and d + 1 or d
+          if dist[j] == nil or nd < dist[j] then
+            dist[j] = nd
+            first[j] = first[i] or (cross and k) or nil
+            push(j, not cross)
+          end
+        end
+      end
+    end
+  end
+  route.quest, route.room, route.dist, route.first = st.quest, st.room, dist, first
+  return route
+end
+
+-- Screens to walk to place p (to its entrance square, or next to it), and the edge to leave by; nil if Link can't
+-- walk there (a raft or the ladder is needed), and the compass falls back to the straight-line count.
+local function owRoute(st, p)
+  local R = owSearch(st)
+  local rx, ry = (p.room % 16) * 16, (p.room // 16) * 11
+  local c, r = math.max(0, math.min(15, p.x // 16)), math.max(0, math.min(10, p.y // 16))
+  local best, how
+  for _, o in ipairs({ { 0, 0 }, { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } }) do
+    local cc, rr = c + o[1], r + o[2]
+    if cc >= 0 and cc <= 15 and rr >= 0 and rr <= 10 then
+      local i = (rx + cc) * 88 + ry + rr
+      local d = R.dist[i]
+      if d and (best == nil or d < best) then best, how = d, R.first[i] end
+    end
+  end
+  if best == nil then return nil end
+  return best, how and EXIT_NAME[how] or nil
+end
+
+-- "6 screens" and "exit west" by the walking route, else the straight-line count and compass.
+local function owAway(st, p)
+  local n, exit = owRoute(st, p)
+  if n == nil then
+    local d = owDist(st.room, p.room)
+    return d, d == 0 and "This screen" or plural(d, "screen"), direction(st.room, p.room)
+  end
+  return n, n == 0 and "This screen" or plural(n, "screen"), exit or direction(st.room, p.room)
+end
+
 local function compass(st, tab)
   local out = {}
   if st.uw then
@@ -404,9 +483,9 @@ local function compass(st, tab)
           for _, x in ipairs(m) do if x == t then dup = true end end
           if not dup then m[#m + 1] = t end
         end
-        local d = owDist(st.room, p.room)
-        out[#out + 1] = { name = "Level " .. n .. "  " .. label(p.room), key = #m == 0, dist = d == 0 and "This screen" or plural(d, "screen"),
-                          dir = direction(st.room, p.room), n = d, sortKey = n,
+        local d, distText, dirText = owAway(st, p)
+        out[#out + 1] = { name = "Level " .. n .. "  " .. label(p.room), key = #m == 0, dist = distText,
+                          dir = dirText, n = d, sortKey = n,
                           note = #m == 0 and "Ready" or ("Needs " .. table.concat(m, ", ")) }
       end
     end
@@ -426,9 +505,9 @@ local function compass(st, tab)
         if hn then want = have(st.inv, hn) end
       end
       if want then
-        local n = owDist(st.room, p.room)
-        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = false, dist = n == 0 and "This screen" or plural(n, "screen"),
-                          dir = direction(st.room, p.room), n = n, sortKey = n, note = p.hidden and (D.HOW[p.how] or "") or "" }
+        local n, distText, dirText = owAway(st, p)
+        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = false, dist = distText,
+                          dir = dirText, n = n, sortKey = n, note = p.hidden and (D.HOW[p.how] or "") or "" }
       end
     end
   end

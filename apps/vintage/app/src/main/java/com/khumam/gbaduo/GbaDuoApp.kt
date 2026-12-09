@@ -26,6 +26,8 @@ open class GbaDuoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.khumam.gbaduo.library.GameNames.load(this)
+        com.khumam.gbaduo.library.ui.Appearance.load(this)
+        registerActivityLifecycleCallbacks(themeFollower)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 if (!counts(activity)) return
@@ -47,6 +49,27 @@ open class GbaDuoApp : Application() {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })
+    }
+
+    /**
+     * A page drawn with an older theme redraws when it comes back to the front (the game's own screen never does:
+     * it would restart the game).
+     */
+    private val themeFollower = object : ActivityLifecycleCallbacks {
+        private val drawnWith = java.util.WeakHashMap<Activity, Int>()
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            drawnWith[activity] = com.khumam.gbaduo.library.ui.Appearance.version
+        }
+        override fun onActivityResumed(activity: Activity) {
+            if (activity is com.khumam.gbaduo.player.PlayerActivity) return
+            val drawn = drawnWith[activity] ?: return
+            if (drawn != com.khumam.gbaduo.library.ui.Appearance.version) activity.recreate()
+        }
+        override fun onActivityStarted(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivityStopped(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) { drawnWith.remove(activity) }
     }
 
     /** The second-screen helpers are not "the app being open". */

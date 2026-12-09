@@ -30,9 +30,10 @@ course_page = BOX("column", "page", [
         ]),
         BOX("row", "medal-row", [
             {"type": "list", "class": "medals", "items": "$course.medals",
-             "template": IMG("medal", "$src", classIf={"got": "$got"})},
+             "template": IMG("medal", "$src", classIf={"got": "$got", "now": "$now"})},
             T("clear", "CLEAR!", visibleIf="$course.cleared"),
         ]),
+        BOX("row", "pop", [IMG("pop-i", "$course.popSrc"), T("pop-t", "{course.popText}")], visibleIf="$course.pop"),
         T("gotline", "{course.gotText}"),
     ]),
     {"type": "button", "class": "back-here", "visibleIf": "$course.away", "onClick": {"set": {"pick": ""}},

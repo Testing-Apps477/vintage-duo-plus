@@ -1,14 +1,14 @@
 {
   "id": "new-super-mario-bros-star-coins",
   "name": "New Super Mario Bros. Star Coin Guide",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "BlazeRunner2019",
   "formatVersion": 3,
   "match": {
     "gameCode": ["A2DP", "A2DE", "A2DJ", "A2DK"],
     "crc32": []
   },
-  "tickHz": 4,
+  "tickHz": 6,
   "layout": "layout.json",
   "styles": ["style.css"],
   "script": "main.lua",

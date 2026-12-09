@@ -76,6 +76,9 @@ class SettingsActivity : PixelPage() {
             startActivity(Intent(this, RomFoldersActivity::class.java))
         }
         foldersSummary = foldersText
+        menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.appearance_title), getString(R.string.appearance_summary)) {
+            startActivity(Intent(this, AppearanceActivity::class.java))
+        }
         scrapingSummary = menuCard(R.drawable.ic_settings, Pixel.PINK,
             getString(R.string.scraping_title), getString(R.string.scraping_summary)) {
             startActivity(Intent(this, ScrapingActivity::class.java))

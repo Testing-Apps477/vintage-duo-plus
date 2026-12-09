@@ -31,6 +31,28 @@
 
     <!-- Fast-forward speed. -->
     <string name="ff_speed_title">Fast-forward speed</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_summary">Colour theme, background and how the games are laid out</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_background">Background</string>
+    <string name="appearance_background_grid">Graph paper</string>
+    <string name="appearance_background_plain">Plain</string>
+    <string name="appearance_layout">Game layout</string>
+    <string name="appearance_note">Shelf shows one cartridge at a time, List puts names beside the cartridge, Grid shows every cartridge in rows. Select on the library also opens this list.</string>
+    <string name="library_layout_title">Game layout</string>
+    <string name="filter_title">Show</string>
+    <string name="hotkey_cheats">Open cheats</string>
+    <string name="controls_profile_title">Profile</string>
+    <string name="controls_profile_global">Global (every console)</string>
+    <string name="controls_profile_own">%s: own profile</string>
+    <string name="controls_profile_uses_global">%s: uses global</string>
+    <string name="controls_own_title">Own %s profile</string>
+    <string name="controls_own_on">On: %s games use their own buttons and hotkeys</string>
+    <string name="controls_own_off">Off: %s games use the global setup. Turn on to change them for this console only.</string>
+    <string name="controls_own_drop">Go back to the global setup for %s? Its own buttons and hotkeys are deleted.</string>
+    <string name="controls_use_global">Use global</string>
+    <string name="controls_global_note">Every console uses this unless you give it its own profile.</string>
+    <string name="controls_uses_global">%s plays with the global setup for now.</string>
     <string name="ff_speed_value">%dx</string>
 
     <!-- Library: the pack browser, the platform tabs, renaming a game. -->
