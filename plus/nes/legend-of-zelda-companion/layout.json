@@ -968,6 +968,27 @@
               "text": "{c.shopWhere}"
              }
             ]
+           },
+           {
+            "type": "button",
+            "class": "c-map",
+            "onClick": [
+             {
+              "call": "showRow",
+              "args": [
+               "{c.shopRoom}",
+               "0"
+              ]
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "c-map-t",
+              "text": "MAP"
+             }
+            ],
+            "visibleIf": "$c.hasShop"
            }
           ],
           "classIf": {
@@ -1057,19 +1078,46 @@
                ]
               },
               {
-               "type": "text",
-               "class": "c-dist",
-               "text": "{dist}"
+               "type": "box",
+               "class": "c-where",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "c-dist",
+                 "text": "{dist}"
+                },
+                {
+                 "type": "text",
+                 "class": "c-dir",
+                 "text": "{dir}"
+                }
+               ]
               },
               {
-               "type": "text",
-               "class": "c-dir",
-               "text": "{dir}"
+               "type": "button",
+               "class": "c-map",
+               "onClick": [
+                {
+                 "call": "showRow",
+                 "args": [
+                  "{room}",
+                  "{lvl}"
+                 ]
+                }
+               ],
+               "children": [
+                {
+                 "type": "text",
+                 "class": "c-map-t",
+                 "text": "MAP"
+                }
+               ]
               }
              ],
              "classIf": {
               "key": "$key",
-              "new": "$new"
+              "new": "$new",
+              "beaten": "$beaten"
              }
             }
            },

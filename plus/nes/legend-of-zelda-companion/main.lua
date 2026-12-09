@@ -316,6 +316,7 @@ local function worldPage(ui, st, out)
   m.cardTitle = p and placeTitle(p) or m.cardTitle or "Nothing hidden here"
   m.cardLines = p and placeLines(setmetatable({ quest = quest }, { __index = p }), attrs, found) or {}
   if r == 0x61 then m.cardLines[#m.cardLines + 1] = { t = "Lost Woods: go north, west, south, west to get through", cls = "secret" } end
+  if p and RAFT_ONLY[r] and inv.raft == 0 then m.cardLines[#m.cardLines + 1] = { t = "Only the raft gets you here", cls = "secret" } end
   if r == 0x1B then m.cardLines[#m.cardLines + 1] = { t = "Lost Hills: go north four times to reach Level 5", cls = "secret" } end
   m.cardSub = here and "YOU ARE HERE" or (st.uw and "" or ("FROM YOU: " .. direction(st.room, r)))
   local pic = here and ROMX.screenPicture(false) or WORLD.roomPicture(r)
@@ -412,6 +413,9 @@ end
 
 -- What a hidden entrance needs before you can open it.
 local HOW_NEED = { wall = "bombs", bush = "candle", rock = "bracelet", flute = "recorder" }
+-- Screens with a cave that can't be walked to from the start, in either quest: only the raft gets there
+-- (found by flood-filling the cartridge's walkable squares from the start screen).
+local RAFT_ONLY = { [0x0F] = true, [0x2F] = true, [0x45] = true }
 local function owDist(a, b) return math.abs(a % 16 - b % 16) + math.abs(a // 16 - b // 16) end
 
 local function compass(st, tab)
@@ -425,34 +429,50 @@ local function compass(st, tab)
         out[#out + 1] = {
           name = D.ITEM[it.item] .. (it.cellar and " (cellar)" or ""), key = D.KEY_ITEM[it.item] or false,
           dist = n == nil and "?" or (n == 0 and "This room" or plural(n, "screen")), dir = direction(st.room, it.room),
+          room = it.room, lvl = st.level,
           n = n or 99, sortKey = (D.KEY_ITEM[it.item] and 0 or 1000) + (n or 99),
           note = it.trigger == 7 and "Beat every enemy" or (it.cellar and "Down the stairs" or ""),
         }
       end
     end
     local bossN = dist[L.info.boss]
-    if bossN then out[#out + 1] = { name = "Boss room", key = true, dist = bossN == 0 and "This room" or plural(bossN, "screen"), dir = direction(st.room, L.info.boss), n = bossN, sortKey = 500 + bossN, note = "" } end
+    if bossN then out[#out + 1] = { name = "Boss room", key = true, dist = bossN == 0 and "This room" or plural(bossN, "screen"), dir = direction(st.room, L.info.boss), n = bossN, sortKey = 500 + bossN, note = "", room = L.info.boss, lvl = st.level } end
   elseif tab == "levels" then
-    -- every level not yet beaten, always 1 to 9, with what it still needs
+    -- every level, always 1 to 9: what it takes to get in, what its boss needs, and which are beaten
     local byLevel = {}
     for _, p in ipairs(places(st.quest).list) do if p.level then byLevel[p.level] = byLevel[p.level] or p end end
+    local function add(list, need)
+      if have(st.inv, need) then return end
+      local t = D.NEED_TEXT[need] or need
+      for _, x in ipairs(list) do if x == t then return end end
+      list[#list + 1] = t
+    end
     for n = 1, 9 do
       local p = byLevel[n]
       local done = n <= 8 and st.inv.triforce & (1 << (n - 1)) ~= 0
-      if p and not done then
-        local L = D.LEVEL_Q1[n]
-        local m = missing(st.inv, st.quest == 0 and L and L.needs or (n == 9 and { "triforce8" } or {}))
+      if p then
+        local L = st.quest == 0 and D.LEVEL_Q1[n] or nil
+        local enter, boss = {}, {}
+        for _, need in ipairs(L and L.needs or (n == 9 and { "triforce8" } or {})) do add(enter, need) end
         local hn = HOW_NEED[p.how]
-        if hn and p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 and not have(st.inv, hn) then
-          local t = D.NEED_TEXT[hn]
-          local dup = false
-          for _, x in ipairs(m) do if x == t then dup = true end end
-          if not dup then m[#m + 1] = t end
+        if hn and p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 then add(enter, hn) end
+        if RAFT_ONLY[p.room] then add(enter, "raft") end
+        for _, need in ipairs(L and L.bossNeeds or (n == 9 and { "silver" } or {})) do add(boss, need) end
+        local bossName = L and L.boss or (n == 9 and "Ganon" or "the boss")
+        local note
+        if done then note = "Beaten"
+        elseif #enter == 0 and #boss == 0 then note = "Ready: you have what it takes"
+        else
+          local parts = {}
+          if #enter > 0 then parts[#parts + 1] = "To get in: " .. table.concat(enter, ", ") end
+          if #boss > 0 then parts[#parts + 1] = bossName .. " needs " .. table.concat(boss, ", ") end
+          note = table.concat(parts, "  ·  ")
         end
         local d = owDist(st.room, p.room)
-        out[#out + 1] = { name = "Level " .. n .. "  " .. label(p.room), key = #m == 0, dist = d == 0 and "This screen" or plural(d, "screen"),
-                          dir = direction(st.room, p.room), n = d, sortKey = n,
-                          note = #m == 0 and "Ready" or ("Needs " .. table.concat(m, ", ")) }
+        out[#out + 1] = { name = "Level " .. n .. (L and (" " .. L.name) or "") .. "  " .. label(p.room),
+                          key = not done and #enter == 0 and #boss == 0, beaten = done,
+                          dist = d == 0 and "This screen" or plural(d, "screen"),
+                          dir = direction(st.room, p.room), n = d, sortKey = n, room = p.room, lvl = 0, note = note }
       end
     end
   else
@@ -466,6 +486,7 @@ local function compass(st, tab)
       elseif p.cave == 0x18 then want = st.inv.letter == 0
       elseif p.cave == 0x11 or p.item then want = u8(OW_FLAGS + p.room) & 0x10 == 0 end
       if want and p.item == 0x1A then want = st.inv.raft > 0 or st.inv.ladder > 0 end
+      if want and RAFT_ONLY[p.room] then want = st.inv.raft > 0 end
       if want and p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 then
         local hn = HOW_NEED[p.how]
         if hn then want = have(st.inv, hn) end
@@ -479,7 +500,7 @@ local function compass(st, tab)
         elseif p.how == "bush" and why ~= "Open" then why = why .. ": you have the candle" end
         out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = p.cave == 0x12 or p.cave == 0x13 or p.cave == 0x11 or p.item ~= nil,
                           dist = n == 0 and "This screen" or plural(n, "screen"), new = n == 0,
-                          dir = direction(st.room, p.room), n = n, sortKey = n, note = why }
+                          dir = direction(st.room, p.room), n = n, sortKey = n, note = why, room = p.room, lvl = 0 }
       end
     end
   end
@@ -495,7 +516,7 @@ local function bombShop(st)
   for _, p in ipairs(places(st.quest).list) do
     local c = D.CAVE[p.cave]
     if c and c.kind == "shop" then
-      local open = not p.hidden or u8(OW_FLAGS + p.room) & 0x80 ~= 0 or (HOW_NEED[p.how] and have(st.inv, HOW_NEED[p.how]))
+      local open = (not RAFT_ONLY[p.room] or have(st.inv, "raft")) and (not p.hidden or u8(OW_FLAGS + p.room) & 0x80 ~= 0 or (HOW_NEED[p.how] and have(st.inv, HOW_NEED[p.how])))
       if open then
         for _, it in ipairs(caveContents(WORLD.attrs(), p.cave)) do
           if it.item == 0x00 then
@@ -521,6 +542,7 @@ local function compassPage(ui, st, out)
     if st.uw then where = "OUTSIDE THE LEVEL  ·  " .. where end
     if inv.rupees < shop.price then where = where .. "  ·  NEED " .. (shop.price - inv.rupees) .. " MORE RUPEES" end
     c.shopWhere = where
+    c.shopRoom, c.hasShop = shop.p.room, true
   else
     c.shopTitle, c.shopWhere = "No bomb shop you can reach yet", ""
   end
@@ -850,6 +872,14 @@ end
 function actions.pickDRoom(room, sel)
   if sel == true or sel == "true" then return { set = { dRoom = "" } } end
   return { set = { dRoom = tonumber(room) } }
+end
+
+-- A compass row's MAP button: the overworld screen (lvl 0), or the room in a level's map.
+function actions.showRow(room, lvl)
+  room, lvl = tonumber(room), tonumber(lvl) or 0
+  if not room then return end
+  if lvl > 0 then return { set = { lvl = lvl, dRoom = room, mapView = "dungeon" }, navigate = "map" } end
+  return { set = { mapRoom = room, mapView = "world" }, navigate = "map" }
 end
 
 function actions.showRoom(room)

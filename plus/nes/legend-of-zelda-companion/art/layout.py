@@ -157,6 +157,7 @@ compass_page = box("page", [
     box("bombbox", [
         box("bb-l", [text("bb-k", "BOMBS"), text("bb-v", "{c.bombs}")]),
         box("bb-r", [text("bb-shop", "{c.shopTitle}"), text("bb-where", "{c.shopWhere}")]),
+        button("c-map", [{"call": "showRow", "args": ["{c.shopRoom}", "0"]}], [text("c-map-t", "MAP")], visibleIf="$c.hasShop"),
     ], classIf={"low": "$c.bombsLow"}),
     text("sec-h cc-h", "{c.title}"),
     box("ctabs", [
@@ -166,9 +167,9 @@ compass_page = box("page", [
     box("compass", [
         lst("crows", "$c.rows", box("crow", [
             box("c-main", [text("c-name", "{name}"), text("c-note", "{note}")]),
-            text("c-dist", "{dist}"),
-            text("c-dir", "{dir}"),
-        ], classIf={"key": "$key", "new": "$new"})),
+            box("c-where", [text("c-dist", "{dist}"), text("c-dir", "{dir}")]),
+            button("c-map", [{"call": "showRow", "args": ["{room}", "{lvl}"]}], [text("c-map-t", "MAP")]),
+        ], classIf={"key": "$key", "new": "$new", "beaten": "$beaten"})),
         text("c-none", "{c.noneText}", visibleIf="$c.none"),
     ]),
 ])

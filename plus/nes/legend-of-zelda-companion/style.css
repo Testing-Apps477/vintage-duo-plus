@@ -206,13 +206,18 @@ image { image-rendering: pixelated; }
 .crows { width: 524.656px; gap: 4.336px; }
 .crow { flex-direction: row; align-items: center; gap: 6.504px; width: 524.656px; height: 43.36px; padding: 0 8.672px; background-color: var(--panel); border-radius: 2.168px; }
 .crow.key { background-color: #2a1a10; }
+.crow.beaten { opacity: 0.55; }
 .crow.new { border: 2.168px solid var(--green); }
 .c-main { flex: 1; gap: 0; }
 .c-name { font-size: 21.68px; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .crow.key .c-name { color: var(--sand); }
 .c-note { font-size: 17.344px; color: var(--dim); white-space: nowrap; overflow: hidden; }
-.c-dist { width: 86.72px; font-size: 21.68px; color: var(--gold); white-space: nowrap; text-align: right; }
-.c-dir { width: 47.696px; font-family: "Silk"; font-size: 10.84px; color: var(--green); white-space: nowrap; }
+.c-where { width: 112.736px; align-items: flex-end; }
+.c-dist { font-size: 21.68px; color: var(--gold); white-space: nowrap; }
+.c-dir { font-family: "Silk"; font-size: 13.008px; color: var(--green); white-space: nowrap; }
+.c-map { width: 47.696px; height: 30.352px; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: #2a1408; border: 2.168px solid var(--gold); border-radius: 4.336px; }
+.c-map-t { font-family: "Silk"; font-size: 10.84px; color: var(--gold); }
+.c-map:pressed { background-color: #4a2410; }
 .c-none { font-size: 21.68px; color: var(--dim); padding: 8.672px; }
 
 /* ITEMS */
