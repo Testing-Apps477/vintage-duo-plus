@@ -14,8 +14,8 @@ The only hand-written knowledge is in `data.lua`: item and cave names, and the f
 
 | Tab | What |
 |---|---|
-| MAP · WORLD | The whole overworld drawn from the cartridge, pinch to zoom (up to 6x) or use the - / + buttons. Markers show level entrances, the sword caves, shops, heart containers, money and hint caves. A dashed red border means the entrance is still hidden. Link's position is the green dot. Tap a marker to see what's there, how to open it, and what the shop sells. |
-| MAP · DUNGEON | Pick a level, 1 to 9. Its map stays hidden until you tap SHOW MAP. Once shown, it has every room with its doors (open, locked, bomb, shutter, fake wall), the items still there, stairs, the boss and triforce rooms, and where you are. The key to the door colors and room letters stays under the map. Tap a room to see what's in it. |
+| MAP · WORLD | The whole overworld drawn from the cartridge, pinch to zoom (up to 6x) or use the - / + buttons. Markers show level entrances, the sword caves, shops, heart containers, money and hint caves. A dashed red border means the entrance is still hidden. Link's position is the green dot. Tap a marker to see what's there, how to open it, and what the shop sells; tap it again to clear the highlight. |
+| MAP · DUNGEON | Pick a level, 1 to 9. Its map stays hidden until you tap SHOW MAP. Once shown, it has every room with its doors (open, locked, bomb, shutter, fake wall), the items still there, stairs, the boss and triforce rooms, and where you are. The key to the door colors and room letters stays under the map. Tap a room to see what's in it, and again to clear it. |
 | SCREEN | The screen you're on, as the game shows it. Overworld: the hidden entrance on this screen (marked on the picture) and how to open it, plus the cave's contents. Dungeons: doors, bombable and fake walls, push blocks, stairs, the item and what makes it appear. Under it is the COMPASS: every item still in this level, with how many screens away it is and which way. On the overworld, the compass has two lists: PLACES (caves and items you can get into now, nearest first; a bush needs a candle, a cracked wall bombs and so on) and LEVELS (every level not yet beaten, in order 1 to 9, with what each still needs). |
 | ITEMS | Tap an item to put it on B: boomerang, bombs, arrows, candle, recorder, food, potion or letter, magic rod. The sword is always on A, because the game has no way to swap it. This page also shows what you've collected, hearts, rupees, keys, bombs and the triforce. |
 | QUEST | What you can do now (GO), what needs an item first (LATER, with what it needs), and what's done. It covers each level, the swords, the letter, the blue ring and candle, and the bracelet. Tap a row to see how; SHOW ON MAP jumps to the place and frames its screen with a blinking box. |
@@ -23,8 +23,14 @@ The only hand-written knowledge is in `data.lua`: item and cave names, and the f
 
 ## Equipping (memory-write)
 
-ITEMS writes one byte: `SelectedItemSlot` (`$0656`), and only while the game is in play mode (`GameMode` `$12` = 5).
-The game itself redraws the B box and corrects a choice it doesn't accept. The manifest's `writes` is limited to `0656`.
+ITEMS and the hotbar write one byte: `SelectedItemSlot` (`$0656`), whenever a game is going (any `GameMode` but the
+title, file select, register and eliminate screens), caves, cellars and screen scrolls included. The game itself
+redraws the B box and corrects a choice it doesn't accept. The manifest's `writes` is limited to `0656`.
+
+The hotbar is the square at the end of the tab bar, on every page. It holds two B items: tap it to swap B between
+them, hold it to pick the two (UI keys `hb1`, `hb2`; `hbPick` opens the picker; needs an app with `onHold`). An item
+that runs out (bombs) shows EMPTY until another is picked. Notes such as "you don't have that yet" replace the top
+bar's location for three seconds.
 
 ## Sources
 

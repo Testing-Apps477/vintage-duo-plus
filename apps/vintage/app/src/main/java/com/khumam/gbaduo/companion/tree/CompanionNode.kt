@@ -49,6 +49,10 @@ class CompanionNode internal constructor(
     var onClick: (() -> Unit)? = null
         internal set
 
+    /** Set for widgets with an `onHold`: what a long press does. */
+    var onHold: (() -> Unit)? = null
+        internal set
+
     /** Set for nodes that can be dragged: starts a drag, returning the payload (resolved against the node's data). */
     var dragPayload: (() -> Any?)? = null
         internal set

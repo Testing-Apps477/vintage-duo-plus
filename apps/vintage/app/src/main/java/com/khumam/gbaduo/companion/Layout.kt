@@ -14,7 +14,7 @@ data class PageEntry(val name: String, val child: Widget)
  * Hooks every widget accepts: `id`, `class` (space-separated), `style`
  * (inline CSS; also holds the legacy widget keys converted to CSS), `classIf`
  * (class -> binding path), `bindStyle` (property -> `{binding}` template) and
- * `onClick` (what tapping it does), `drag` (makes it draggable by a long press; the value is
+ * `onClick` (what tapping it does), `onHold` (what a long press does, same shape as `onClick`), `drag` (makes it draggable by a long press; the value is
  * the payload, `{binding}` placeholders resolved when the drag starts; `dragIf` limits it to data
  * where that binding is truthy) and `onDrop` (what
  * dropping a dragged widget on it does; the payload is `{drag}` in its actions).
@@ -43,6 +43,8 @@ data class WidgetMeta(
     val dragIf: String? = null,
     /** Set on a zoomable box. */
     val zoom: ZoomSpec? = null,
+    /** What a long press does (`onHold`): same shape as [onClick]. */
+    val onHold: List<Action> = emptyList(),
 ) {
     companion object {
         val NONE = WidgetMeta()
@@ -315,6 +317,9 @@ object LayoutParser {
         val actionWarnings = mutableListOf<String>()
         val onClick = Actions.parse(JsonTree.convertValue(obj.opt("onClick")), actionWarnings)
         actionWarnings.forEach { warnings += CssWarning("$source: onClick: $it") }
+        val holdWarnings = mutableListOf<String>()
+        val onHold = Actions.parse(JsonTree.convertValue(obj.opt("onHold")), holdWarnings)
+        holdWarnings.forEach { warnings += CssWarning("$source: onHold: $it") }
         val dropWarnings = mutableListOf<String>()
         val onDrop = Actions.parse(JsonTree.convertValue(obj.opt("onDrop")), dropWarnings)
         dropWarnings.forEach { warnings += CssWarning("$source: onDrop: $it") }
@@ -323,8 +328,8 @@ object LayoutParser {
         val dragIf = if (draggable && obj.has("dragIf")) bindingKey(obj.getString("dragIf")) else null
         val id = if (obj.has("id")) obj.getString("id") else null
         val zoom = parseZoom(obj.opt("zoom"), source, warnings)
-        if (id == null && classes.isEmpty() && inline.isEmpty() && classIf.isEmpty() && bindStyle.isEmpty() && onClick.isEmpty() && !draggable && onDrop.isEmpty() && zoom == null) return WidgetMeta.NONE
-        return WidgetMeta(id, classes, inline, classIf, bindStyle, onClick, draggable, drag, onDrop, dragIf, zoom)
+        if (id == null && classes.isEmpty() && inline.isEmpty() && classIf.isEmpty() && bindStyle.isEmpty() && onClick.isEmpty() && onHold.isEmpty() && !draggable && onDrop.isEmpty() && zoom == null) return WidgetMeta.NONE
+        return WidgetMeta(id, classes, inline, classIf, bindStyle, onClick, draggable, drag, onDrop, dragIf, zoom, onHold)
     }
 
     /** `"zoom": true` or `{ "min", "max", "state" }`; null (with a warning when malformed) otherwise. */

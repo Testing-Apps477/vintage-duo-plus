@@ -26,6 +26,30 @@ image { image-rendering: pixelated; }
 .tb-rup { color: var(--gold); }
 .tb-v { font-size: 11ap; color: var(--ink); }
 
+/* the mini hotbar in the top bar, on every page, and its picker */
+.tb-note { font-family: "Silk"; font-size: 6ap; color: var(--green); white-space: nowrap; }
+.tb-note.bad { color: #ffb0a0; }
+.hb { width: 34ap; height: 18ap; padding: 1ap 0; margin: 0; align-items: center; justify-content: center; gap: 1ap; background-color: #2a1408; border: 1ap solid var(--gold); border-radius: 2ap; }
+.hb:pressed { background-color: #4a2410; }
+.hb-now { font-family: "Silk"; font-size: 6ap; color: var(--gold); white-space: nowrap; }
+.hb-next { font-family: "Silk"; font-size: 4ap; color: var(--dim); white-space: nowrap; }
+.hb-now.empty, .hb-next.empty { color: #55556a; }
+.hp { position: absolute; left: 0; top: 0; width: 248ap; height: 216ap; align-items: center; justify-content: center; background-color: #000000c0; }
+.hp-box { width: 226ap; padding: 5ap 6ap; gap: 4ap; background-color: var(--panel); border: 1ap solid var(--gold); border-radius: 2ap; }
+.hp-h { font-family: "Silk"; font-size: 6ap; color: var(--gold); }
+.hp-row { flex-direction: row; align-items: center; gap: 3ap; }
+.hp-k { width: 14ap; font-family: "Silk"; font-size: 5ap; color: var(--dim); }
+.hp-chips { flex: 1; flex-direction: row; flex-wrap: wrap; gap: 2ap; }
+.hp-chip { width: 21ap; height: 12ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: #000000; border: 1ap solid var(--edge); border-radius: 2ap; }
+.hp-chip:pressed { background-color: var(--panel2); }
+.hp-chip.none { opacity: 0.4; }
+.hp-chip.sel { background-color: #2a1408; border-color: var(--gold); }
+.hp-ct { font-family: "Silk"; font-size: 4.5ap; color: var(--ink); }
+.hp-note { font-size: 9ap; line-height: 10ap; color: var(--dim); white-space: normal; }
+.hp-done { align-self: flex-end; padding: 2ap 10ap; margin: 0; background-color: #2a1408; border: 1ap solid var(--gold); border-radius: 2ap; }
+.hp-done-t { font-family: "Silk"; font-size: 7ap; color: var(--gold); }
+.hp-done:pressed { background-color: #4a2410; }
+
 /* tab bar */
 .tabbar { position: absolute; left: 2ap; top: 194ap; width: 244ap; height: 20ap; flex-direction: row; align-items: center; gap: 2ap; }
 .ntab { flex: 1; height: 18ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }

@@ -214,6 +214,7 @@ class CompanionTree(
         attach(node, parent)
         bindCommon(node, widget)
         if (meta.onClick.isNotEmpty()) bindClick(node, meta.onClick)
+        if (meta.onHold.isNotEmpty()) bindHold(node, meta.onHold)
         if (meta.draggable || meta.onDrop.isNotEmpty()) bindDragDrop(node, meta)
         meta.zoom?.let { bindZoom(node, it) }
 
@@ -280,6 +281,12 @@ class CompanionTree(
         var context: Any? = null
         node.bindings += { ctx -> context = ctx }
         node.onClick = { perform(actions, context) }
+    }
+
+    private fun bindHold(node: CompanionNode, actions: List<Action>) {
+        var context: Any? = null
+        node.bindings += { ctx -> context = ctx }
+        node.onHold = { perform(actions, context) }
     }
 
     /** The binding context of a drop: the dragged payload as `{drag}`, then the drop target's own data. */

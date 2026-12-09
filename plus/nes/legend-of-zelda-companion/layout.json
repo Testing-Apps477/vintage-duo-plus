@@ -65,7 +65,17 @@
       {
        "type": "text",
        "class": "tb-where",
-       "text": "{top.where}"
+       "text": "{top.where}",
+       "visibleIf": "$top.noNote"
+      },
+      {
+       "type": "text",
+       "class": "tb-note",
+       "text": "{top.note}",
+       "visibleIf": "$top.hasNote",
+       "classIf": {
+        "bad": "$top.noteBad"
+       }
       },
       {
        "type": "text",
@@ -212,9 +222,11 @@
                  "class": "mk",
                  "onClick": [
                   {
-                   "set": {
-                    "mapRoom": "{room}"
-                   }
+                   "call": "pickRoom",
+                   "args": [
+                    "{room}",
+                    "{sel}"
+                   ]
                   }
                  ],
                  "children": [
@@ -565,9 +577,11 @@
                  "class": "droom",
                  "onClick": [
                   {
-                   "set": {
-                    "dRoom": "{id}"
-                   }
+                   "call": "pickDRoom",
+                   "args": [
+                    "{id}",
+                    "{sel}"
+                   ]
                   }
                  ],
                  "children": [
@@ -1075,12 +1089,6 @@
          },
          {
           "type": "text",
-          "class": "i-msg",
-          "text": "{i.msg}",
-          "visibleIf": "$i.hasMsg"
-         },
-         {
-          "type": "text",
           "class": "sec-h g-h",
           "text": "COLLECTED"
          },
@@ -1547,8 +1555,163 @@
        "classIf": {
         "on": "$nav_hints"
        }
+      },
+      {
+       "type": "button",
+       "class": "hb",
+       "onClick": [
+        {
+         "call": "hotSwap",
+         "args": [
+          "{hb.s1}",
+          "{hb.s2}"
+         ]
+        }
+       ],
+       "children": [
+        {
+         "type": "text",
+         "class": "hb-now",
+         "text": "{hb.now}",
+         "classIf": {
+          "empty": "$hb.nowEmpty"
+         }
+        },
+        {
+         "type": "text",
+         "class": "hb-next",
+         "text": "{hb.next}",
+         "classIf": {
+          "empty": "$hb.nextEmpty"
+         }
+        }
+       ],
+       "onHold": [
+        {
+         "set": {
+          "hbPick": "1"
+         }
+        }
+       ]
       }
      ]
+    },
+    {
+     "type": "box",
+     "class": "hp",
+     "children": [
+      {
+       "type": "box",
+       "class": "hp-box",
+       "children": [
+        {
+         "type": "text",
+         "class": "hp-h",
+         "text": "HOTBAR  \u00b7  PICK TWO ITEMS"
+        },
+        {
+         "type": "box",
+         "class": "hp-row",
+         "children": [
+          {
+           "type": "text",
+           "class": "hp-k",
+           "text": "1ST"
+          },
+          {
+           "type": "list",
+           "class": "hp-chips",
+           "items": "$hp.row1",
+           "template": {
+            "type": "button",
+            "class": "hp-chip",
+            "onClick": [
+             {
+              "set": {
+               "hb1": "{slot}"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "hp-ct",
+              "text": "{short}"
+             }
+            ],
+            "classIf": {
+             "sel": "$sel",
+             "none": "$none"
+            }
+           }
+          }
+         ]
+        },
+        {
+         "type": "box",
+         "class": "hp-row",
+         "children": [
+          {
+           "type": "text",
+           "class": "hp-k",
+           "text": "2ND"
+          },
+          {
+           "type": "list",
+           "class": "hp-chips",
+           "items": "$hp.row2",
+           "template": {
+            "type": "button",
+            "class": "hp-chip",
+            "onClick": [
+             {
+              "set": {
+               "hb2": "{slot}"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "hp-ct",
+              "text": "{short}"
+             }
+            ],
+            "classIf": {
+             "sel": "$sel",
+             "none": "$none"
+            }
+           }
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "class": "hp-note",
+         "text": "Tap the hotbar to swap B between them. Bombs leave an empty space when they run out."
+        },
+        {
+         "type": "button",
+         "class": "hp-done",
+         "onClick": [
+          {
+           "set": {
+            "hbPick": ""
+           }
+          }
+         ],
+         "children": [
+          {
+           "type": "text",
+           "class": "hp-done-t",
+           "text": "DONE"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$hp.open"
     }
    ],
    "visibleIf": "$ready"

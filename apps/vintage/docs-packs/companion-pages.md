@@ -70,6 +70,9 @@ on the next frame.
 While a widget with `onClick` is held down it matches `:pressed`, so you can style that:
 `.mon:pressed { transform: scale(.97); }`.
 
+A widget with `onClick` may also have `onHold`: the same actions, run on a long press instead of a tap
+(`"onHold": { "set": { "picker": "1" } }`). Older app versions ignore it.
+
 ## `pages`
 
 ```json

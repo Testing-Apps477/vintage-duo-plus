@@ -10,6 +10,14 @@ local CUR_LEVEL, GAME_MODE, SAVE_SLOT, LINK_X, LINK_Y, ROOM = 0x10, 0x12, 0x16, 
 local QUESTS, SELECTED, INV, OW_FLAGS = 0x62D, 0x656, 0x657, 0x67F
 
 local tick = 0
+
+-- a short note at the top left (equipped, can't equip...), gone after NOTE_TICKS
+local NOTE_TICKS = 12   -- 3 seconds at tickHz 4
+local note = { text = "", bad = false, till = 0 }
+local function say(text, bad) note.text, note.bad, note.till = text, bad or false, tick + NOTE_TICKS end
+
+-- GameMode values where Link isn't in the game at all (title, file select, register, eliminate)
+local function inGameMode(mode) return mode >= 2 and mode ~= 0x0E and mode ~= 0x0F and mode ~= 0x01 end
 local FLUTE = { [0x42] = 0, [0x06] = 1, [0x29] = 1, [0x2B] = 1, [0x30] = 1, [0x3A] = 1, [0x3C] = 1, [0x58] = 1,
                 [0x60] = 1, [0x6E] = 1, [0x72] = 1 }       -- room -> quest (0 first, 1 second) with a recorder secret
 local ARMOS = { [0x24] = 0xE0, [0x0B] = 0xB0, [0x1C] = 0xB0, [0x22] = 0x30, [0x34] = 0x40, [0x3D] = 0x90, [0x4E] = 0xA0 }
@@ -521,9 +529,39 @@ local function itemsPage(ui, st, out)
   i.hearts = inv.containers .. " of 16"
   i.rupees, i.keys = tostring(inv.rupees), inv.mkey > 0 and "Magic key" or tostring(inv.keys)
   i.bombs = inv.bombs .. "/" .. inv.maxBombs
-  i.msg = ui.msg or ""
-  i.hasMsg = i.msg ~= ""
   out.i = i
+end
+
+-- The mini hotbar at the end of the tab bar: two B items, tap to swap, hold to pick (UI keys hb1, hb2, hbPick).
+local function hotPair(ui, list)
+  local s1, s2 = tonumber(ui.hb1), tonumber(ui.hb2)
+  if s1 and s2 then return s1, s2 end
+  local own = {}
+  for _, s in ipairs(list) do if s.name then own[#own + 1] = s.slot end end
+  s1 = s1 or own[1] or 1
+  if not s2 then
+    s2 = 2
+    for _, o in ipairs(own) do if o ~= s1 then s2 = o break end end
+  end
+  return s1, s2
+end
+
+local function hotbar(ui, st, out)
+  local list = bSlots(st.inv)
+  local by = {}
+  for _, s in ipairs(list) do by[s.slot] = s end
+  local s1, s2 = hotPair(ui, list)
+  local now, nxt = s1, s2
+  if u8(SELECTED) == s2 then now, nxt = s2, s1 end
+  local function shown(slot) local s = by[slot] return s and s.name and s.short or "EMPTY" end
+  out.hb = { s1 = s1, s2 = s2, now = shown(now), next = "> " .. shown(nxt),
+             nowEmpty = not (by[now] and by[now].name), nextEmpty = not (by[nxt] and by[nxt].name) }
+  local function row(pick)
+    local r = {}
+    for _, s in ipairs(list) do r[#r + 1] = { slot = s.slot, short = s.short, sel = s.slot == pick, none = s.name == nil } end
+    return r
+  end
+  out.hp = { open = ui.hbPick == "1", row1 = row(s1), row2 = row(s2) }
 end
 
 -- ------------------------------------------------------------------ quest
@@ -691,7 +729,7 @@ function update(ui)
   st.lastOwRoom = lastOwRoom
   WORLD.reset(st.quest)
   WORLD.step(32, function(r) return u8(OW_FLAGS + r) & 0x80 ~= 0 end)
-  local inGame = mode >= 2 and mode ~= 0x0E and mode ~= 0x0F and mode ~= 0x01
+  local inGame = inGameMode(mode)
   if not inGame and ui.openEarly ~= "1" then
     return { waiting = true, ready = false, waitText = "Start or continue a game to open the companion." }
   end
@@ -702,6 +740,9 @@ function update(ui)
     hearts = st.inv.containers .. "", rupees = st.inv.rupees .. "", keys = st.inv.mkey > 0 and "A" or (st.inv.keys .. ""),
     bombs = st.inv.bombs .. "", quest = st.quest == 1 and "2ND QUEST" or "",
   }
+  local noting = note.text ~= "" and tick <= note.till
+  out.top.note, out.top.hasNote, out.top.noNote, out.top.noteBad = noting and note.text or "", noting, not noting, note.bad
+  hotbar(ui, st, out)
   local page = ui.page or "map"
   for _, p in ipairs({ "map", "screen", "items", "quest", "hints" }) do out["nav_" .. p] = page == p end
   local view = ui.mapView or (st.uw and "dungeon" or "world")
@@ -721,19 +762,45 @@ end
 -- ------------------------------------------------------------------ actions (memory-write, from taps)
 actions = {}
 
-function actions.equip(slot)
-  slot = tonumber(slot)
-  if not slot then return end
-  if u8(GAME_MODE) ~= 5 then return { set = { msg = "Equip while you're playing (not during a screen change)." } } end
-  local inv = readInv()
-  for _, s in ipairs(bSlots(inv)) do
+-- Puts B slot `slot` on. Any in-game mode will do (caves, cellars and screen scrolls included): the game reads the
+-- slot when it next draws the B box, and corrects a slot it doesn't accept.
+local function equip(slot)
+  if not inGameMode(u8(GAME_MODE)) then say("START A GAME FIRST", true) return false end
+  for _, s in ipairs(bSlots(readInv())) do
     if s.slot == slot then
-      if not s.name then return { set = { msg = "You don't have that yet." } } end
+      if not s.name then say("YOU DON'T HAVE THAT YET", true) return false end
+      if u8(SELECTED) == slot then say(s.short .. " IS ALREADY ON B") return true end
       local ok, why = mem.write8(SELECTED, slot)
-      if not ok then return { set = { msg = "Couldn't equip: " .. tostring(why) } } end
-      return { set = { msg = s.name .. " is on B." } }
+      if not ok then say("COULDN'T EQUIP: " .. tostring(why):upper(), true) return false end
+      say(s.short .. " IS ON B")
+      return true
     end
   end
+  return false
+end
+
+function actions.equip(slot)
+  slot = tonumber(slot)
+  if slot then equip(slot) end
+end
+
+-- The hotbar: put on whichever of its two items isn't on B now (an item that ran out says so).
+function actions.hotSwap(s1, s2)
+  s1, s2 = tonumber(s1), tonumber(s2)
+  if not s1 or not s2 then return end
+  local target = u8(SELECTED) == s1 and s2 or s1
+  equip(target)
+end
+
+-- Tapping the highlighted map square (or dungeon room) again clears the highlight.
+function actions.pickRoom(room, sel)
+  if sel == true or sel == "true" then return { set = { mapRoom = "" } } end
+  return { set = { mapRoom = tonumber(room) } }
+end
+
+function actions.pickDRoom(room, sel)
+  if sel == true or sel == "true" then return { set = { dRoom = "" } } end
+  return { set = { dRoom = tonumber(room) } }
 end
 
 function actions.showRoom(room)

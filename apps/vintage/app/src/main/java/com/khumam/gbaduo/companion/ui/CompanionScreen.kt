@@ -8,6 +8,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -168,6 +170,7 @@ private val IMAGE_CONTENT = ContainerStyle(display = Display.STACK, alignItems =
 
 private const val DEFAULT_ACCENT = 0xFF6C4AB6.toInt()
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CssNode(node: CompanionNode, tree: CompanionTree, platform: CompanionPlatform) {
     if (node.hidden) return
@@ -336,7 +339,12 @@ private fun CssNode(node: CompanionNode, tree: CompanionTree, platform: Companio
         val interactions = remember { MutableInteractionSource() }
         val pressed by interactions.collectIsPressedAsState()
         LaunchedEffect(pressed) { tree.setPressed(node, pressed) }
-        modifier = modifier.clickable(interactionSource = interactions, indication = null, onClick = onClick)
+        val onHold = node.onHold
+        modifier = if (onHold != null) {
+            modifier.combinedClickable(interactionSource = interactions, indication = null, onLongClick = onHold, onClick = onClick)
+        } else {
+            modifier.clickable(interactionSource = interactions, indication = null, onClick = onClick)
+        }
     }
     // A tap that makes its own box untappable removes the effect above before it sees the
     // release, so clear `:pressed` here or the box keeps its pressed look.

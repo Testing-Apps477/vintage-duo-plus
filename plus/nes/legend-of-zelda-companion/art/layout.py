@@ -17,9 +17,32 @@ def pos(l, t, w, h): return {"left": l, "top": t, "width": w, "height": h}
 TABS = [("map", "MAP"), ("screen", "SCREEN"), ("items", "ITEMS"), ("quest", "QUEST"), ("hints", "HINTS")]
 
 
+def hotbar():
+    # the mini hotbar: tap swaps B between two items, hold picks the two
+    return button("hb", [{"call": "hotSwap", "args": ["{hb.s1}", "{hb.s2}"]}], [
+        text("hb-now", "{hb.now}", classIf={"empty": "$hb.nowEmpty"}),
+        text("hb-next", "{hb.next}", classIf={"empty": "$hb.nextEmpty"}),
+    ], onHold=[{"set": {"hbPick": "1"}}])
+
+
+def hotpicker():
+    def row(n):
+        return box("hp-row", [text("hp-k", "%s" % ("1ST" if n == 1 else "2ND")),
+                              lst("hp-chips", "$hp.row%d" % n, button("hp-chip", [{"set": {"hb%d" % n: "{slot}"}}],
+                                                                       [text("hp-ct", "{short}")],
+                                                                       classIf={"sel": "$sel", "none": "$none"}))])
+    return box("hp", [box("hp-box", [
+        text("hp-h", "HOTBAR  ·  PICK TWO ITEMS"),
+        row(1), row(2),
+        text("hp-note", "Tap the hotbar to swap B between them. Bombs leave an empty space when they run out."),
+        button("hp-done", [{"set": {"hbPick": ""}}], [text("hp-done-t", "DONE")]),
+    ])], visibleIf="$hp.open")
+
+
 def topbar():
     return box("topbar", [
-        text("tb-where", "{top.where}"),
+        text("tb-where", "{top.where}", visibleIf="$top.noNote"),
+        text("tb-note", "{top.note}", visibleIf="$top.hasNote", classIf={"bad": "$top.noteBad"}),
         text("tb-q2", "{top.quest}"),
         box("tb-stats", [
             text("tb-k tb-heart", "LIFE"), text("tb-v", "{top.hearts}"),
@@ -32,7 +55,7 @@ def topbar():
 
 def tabbar():
     return box("tabbar", [button("ntab", [{"navigate": pid}], [text("ntab-t", label)], classIf={"on": "$nav_" + pid})
-                          for pid, label in TABS])
+                          for pid, label in TABS] + [hotbar()])
 
 
 def line_list(cls, items):
@@ -54,7 +77,7 @@ world = box("world", [
         box("mapzoom", [
             img("half half-a", "$w.a", visibleIf="$w.hasA"),
             img("half half-b", "$w.b", visibleIf="$w.hasB"),
-            lst("marks", "$w.marks", button("mk", [{"set": {"mapRoom": "{room}"}}], [text("mk-t", "{text}")],
+            lst("marks", "$w.marks", button("mk", [{"call": "pickRoom", "args": ["{room}", "{sel}"]}], [text("mk-t", "{text}")],
                                              bindStyle={"left": "{l}", "top": "{t}"},
                                              classIf={"lv": "$lv", "hid": "$hid", "done": "$done", "sel": "$sel",
                                                       "k-sword": "$k_sword", "k-shop": "$k_shop", "k-heart": "$k_heart",
@@ -87,7 +110,7 @@ dungeon = box("dungeon", [
     text("d-title", "{d.title}"),
     box("dframe", [
         box("dmap", [
-            lst("drooms", "$d.rooms", button("droom", [{"set": {"dRoom": "{id}"}}], [text("droom-t", "{tag}")],
+            lst("drooms", "$d.rooms", button("droom", [{"call": "pickDRoom", "args": ["{id}", "{sel}"]}], [text("droom-t", "{tag}")],
                                              bindStyle={"left": "{l}", "top": "{t}", "width": "{w}", "height": "{h}"},
                                              classIf={"seen": "$seen", "here": "$here", "sel": "$sel", "key": "$key", "stairs": "$stairs"})),
             lst("ddoors", "$d.doors", box("door", [], bindStyle={"left": "{l}", "top": "{t}", "width": "{w}", "height": "{h}"},
@@ -145,7 +168,6 @@ items_page = box("page", [
     ], classIf={"on": "$on", "none": "$none"})),
     box("ab", [text("ab-b", "{i.bNow}"), text("ab-a", "{i.aNow}")]),
     text("a-note", "{i.aNote}"),
-    text("i-msg", "{i.msg}", visibleIf="$i.hasMsg"),
     text("sec-h g-h", "COLLECTED"),
     lst("gear", "$i.gear", box("gchip", [text("gchip-t", "{name}")], classIf={"has": "$has"})),
     box("stats", [
@@ -198,6 +220,7 @@ root = box("main", [
         topbar(),
         {"type": "pages", "class": "stage", "initial": "map", "pages": [{"name": n, "child": c} for n, c in PAGES]},
         tabbar(),
+        hotpicker(),
     ], visibleIf="$ready"),
 ], id="screen")
 

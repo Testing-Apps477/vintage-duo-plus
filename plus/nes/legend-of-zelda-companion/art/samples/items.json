@@ -1,4 +1,115 @@
 {
+ "hb": {
+  "next": "> BOOM",
+  "nextEmpty": false,
+  "now": "BOMB",
+  "nowEmpty": false,
+  "s1": 1,
+  "s2": 0
+ },
+ "hp": {
+  "open": true,
+  "row1": [
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOOM",
+    "slot": 0
+   },
+   {
+    "none": false,
+    "sel": true,
+    "short": "BOMB",
+    "slot": 1
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOW",
+    "slot": 2
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FIRE",
+    "slot": 4
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FLUTE",
+    "slot": 5
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "FOOD",
+    "slot": 6
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "DRINK",
+    "slot": 7
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "ROD",
+    "slot": 8
+   }
+  ],
+  "row2": [
+   {
+    "none": false,
+    "sel": true,
+    "short": "BOOM",
+    "slot": 0
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOMB",
+    "slot": 1
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOW",
+    "slot": 2
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FIRE",
+    "slot": 4
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FLUTE",
+    "slot": 5
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "FOOD",
+    "slot": 6
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "DRINK",
+    "slot": 7
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "ROD",
+    "slot": 8
+   }
+  ]
+ },
  "i": {
   "aNote": "The sword is always on A: the game has no way to swap it",
   "aNow": "A: White sword",
@@ -46,10 +157,8 @@
     "name": "Letter"
    }
   ],
-  "hasMsg": false,
   "hearts": "7 of 16",
   "keys": "2",
-  "msg": "",
   "rupees": "120",
   "slots": [
    {
@@ -161,8 +270,12 @@
  "ready": true,
  "top": {
   "bombs": "6",
+  "hasNote": false,
   "hearts": "7",
   "keys": "2",
+  "noNote": true,
+  "note": "",
+  "noteBad": false,
   "quest": "",
   "rupees": "120",
   "where": "OVERWORLD  H8"

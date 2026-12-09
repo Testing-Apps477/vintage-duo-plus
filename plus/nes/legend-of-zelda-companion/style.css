@@ -26,6 +26,30 @@ image { image-rendering: pixelated; }
 .tb-rup { color: var(--gold); }
 .tb-v { font-size: 23.848px; color: var(--ink); }
 
+/* the mini hotbar in the top bar, on every page, and its picker */
+.tb-note { font-family: "Silk"; font-size: 13.008px; color: var(--green); white-space: nowrap; }
+.tb-note.bad { color: #ffb0a0; }
+.hb { width: 73.712px; height: 39.024px; padding: 2.168px 0; margin: 0; align-items: center; justify-content: center; gap: 2.168px; background-color: #2a1408; border: 2.168px solid var(--gold); border-radius: 4.336px; }
+.hb:pressed { background-color: #4a2410; }
+.hb-now { font-family: "Silk"; font-size: 13.008px; color: var(--gold); white-space: nowrap; }
+.hb-next { font-family: "Silk"; font-size: 8.672px; color: var(--dim); white-space: nowrap; }
+.hb-now.empty, .hb-next.empty { color: #55556a; }
+.hp { position: absolute; left: 0; top: 0; width: 537.664px; height: 468.288px; align-items: center; justify-content: center; background-color: #000000c0; }
+.hp-box { width: 489.968px; padding: 10.84px 13.008px; gap: 8.672px; background-color: var(--panel); border: 2.168px solid var(--gold); border-radius: 4.336px; }
+.hp-h { font-family: "Silk"; font-size: 13.008px; color: var(--gold); }
+.hp-row { flex-direction: row; align-items: center; gap: 6.504px; }
+.hp-k { width: 30.352px; font-family: "Silk"; font-size: 10.84px; color: var(--dim); }
+.hp-chips { flex: 1; flex-direction: row; flex-wrap: wrap; gap: 4.336px; }
+.hp-chip { width: 45.528px; height: 26.016px; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: #000000; border: 2.168px solid var(--edge); border-radius: 4.336px; }
+.hp-chip:pressed { background-color: var(--panel2); }
+.hp-chip.none { opacity: 0.4; }
+.hp-chip.sel { background-color: #2a1408; border-color: var(--gold); }
+.hp-ct { font-family: "Silk"; font-size: 9.756px; color: var(--ink); }
+.hp-note { font-size: 19.512px; line-height: 21.68px; color: var(--dim); white-space: normal; }
+.hp-done { align-self: flex-end; padding: 4.336px 21.68px; margin: 0; background-color: #2a1408; border: 2.168px solid var(--gold); border-radius: 4.336px; }
+.hp-done-t { font-family: "Silk"; font-size: 15.176px; color: var(--gold); }
+.hp-done:pressed { background-color: #4a2410; }
+
 /* tab bar */
 .tabbar { position: absolute; left: 4.336px; top: 420.592px; width: 528.992px; height: 43.36px; flex-direction: row; align-items: center; gap: 4.336px; }
 .ntab { flex: 1; height: 39.024px; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 2.168px solid var(--edge); border-radius: 4.336px; }
