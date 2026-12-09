@@ -486,6 +486,8 @@ class PlayerActivity : Activity() {
                             listOf<Pair<() -> String, () -> Unit>>(
                                 Pair({ if (host.touchControlsHidden) "Touch controls: Hidden" else "Touch controls: Shown" },
                                     { host.setTouchControlsHidden(!host.touchControlsHidden) }),
+                                Pair({ if (host.cornerButtonsHidden) "Menu & Swap buttons: Hidden (Back opens the menu)" else "Menu & Swap buttons: Shown" },
+                                    { host.setCornerButtonsHidden(!host.cornerButtonsHidden) }),
                                 Pair({ if (host.borderlessScreen) "Borderless screen: On" else "Borderless screen: Off" },
                                     { host.setBorderlessScreen(!host.borderlessScreen) }),
                             ) + if (dsScreens == null) emptyList<Pair<() -> String, () -> Unit>>() else listOf<Pair<() -> String, () -> Unit>>(

@@ -464,7 +464,62 @@
            },
            {
             "type": "box",
-            "class": "card",
+            "class": "shot",
+            "children": [
+             {
+              "type": "image",
+              "class": "shot-pic",
+              "src": "$w.pic",
+              "visibleIf": "$w.hasPic"
+             },
+             {
+              "type": "list",
+              "class": "smarks",
+              "items": "$w.picMarks",
+              "template": {
+               "type": "box",
+               "class": "smk",
+               "children": [],
+               "bindStyle": {
+                "left": "{l}",
+                "top": "{t}"
+               },
+               "classIf": {
+                "secret": "$k_secret",
+                "entry": "$k_entry",
+                "item": "$k_item"
+               }
+              }
+             },
+             {
+              "type": "text",
+              "class": "shot-t",
+              "text": "{w.picLabel}"
+             },
+             {
+              "type": "button",
+              "class": "shot-x",
+              "onClick": [
+               {
+                "set": {
+                 "mapRoom": ""
+                }
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "shot-x-t",
+                "text": "CLEAR"
+               }
+              ],
+              "visibleIf": "$w.picked"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "card wcard",
             "children": [
              {
               "type": "box",
@@ -474,13 +529,13 @@
                 "type": "text",
                 "class": "card-title",
                 "text": "{w.cardTitle}"
-               },
-               {
-                "type": "text",
-                "class": "card-sub",
-                "text": "{w.cardSub}"
                }
               ]
+             },
+             {
+              "type": "text",
+              "class": "card-sub",
+              "text": "{w.cardSub}"
              },
              {
               "type": "box",
@@ -695,6 +750,38 @@
            },
            {
             "type": "box",
+            "class": "dshot",
+            "children": [
+             {
+              "type": "image",
+              "class": "shot-pic",
+              "src": "$d.pic",
+              "visibleIf": "$d.hasPic"
+             },
+             {
+              "type": "list",
+              "class": "smarks",
+              "items": "$d.picMarks",
+              "template": {
+               "type": "box",
+               "class": "smk",
+               "children": [],
+               "bindStyle": {
+                "left": "{l}",
+                "top": "{t}"
+               },
+               "classIf": {
+                "secret": "$k_secret",
+                "entry": "$k_entry",
+                "item": "$k_item"
+               }
+              }
+             }
+            ],
+            "visibleIf": "$d.hasPic"
+           },
+           {
+            "type": "box",
             "class": "dcard",
             "children": [
              {
@@ -738,7 +825,10 @@
               ]
              }
             ],
-            "visibleIf": "$d.shown"
+            "visibleIf": "$d.shown",
+            "classIf": {
+             "withpic": "$d.hasPic"
+            }
            },
            {
             "type": "box",
@@ -838,91 +928,56 @@
        }
       },
       {
-       "name": "screen",
+       "name": "compass",
        "child": {
         "type": "box",
         "class": "page",
         "children": [
          {
-          "type": "text",
-          "class": "s-title",
-          "text": "{s.title}"
-         },
-         {
           "type": "box",
-          "class": "sframe",
+          "class": "bombbox",
           "children": [
            {
-            "type": "image",
-            "class": "spic",
-            "src": "$s.pic",
-            "visibleIf": "$s.hasPic"
-           },
-           {
-            "type": "list",
-            "class": "smarks",
-            "items": "$s.marks",
-            "template": {
-             "type": "box",
-             "class": "smk",
-             "children": [],
-             "bindStyle": {
-              "left": "{l}",
-              "top": "{t}"
+            "type": "box",
+            "class": "bb-l",
+            "children": [
+             {
+              "type": "text",
+              "class": "bb-k",
+              "text": "BOMBS"
              },
-             "classIf": {
-              "secret": "$k_secret",
-              "entry": "$k_entry",
-              "item": "$k_item"
+             {
+              "type": "text",
+              "class": "bb-v",
+              "text": "{c.bombs}"
              }
-            }
-           }
-          ]
-         },
-         {
-          "type": "box",
-          "class": "sinfo",
-          "children": [
-           {
-            "type": "text",
-            "class": "sec-h",
-            "text": "ON THIS SCREEN"
+            ]
            },
            {
-            "type": "list",
-            "class": "lines",
-            "items": "$s.lines",
-            "template": {
-             "type": "box",
-             "class": "ln",
-             "children": [
-              {
-               "type": "box",
-               "class": "ln-dot",
-               "children": []
-              },
-              {
-               "type": "text",
-               "class": "ln-t",
-               "text": "{t}"
-              }
-             ],
-             "classIf": {
-              "secret": "$cls_secret",
-              "item": "$cls_item",
-              "ok": "$cls_ok",
-              "dim": "$cls_dim",
-              "boss": "$cls_boss",
-              "head": "$cls_head"
+            "type": "box",
+            "class": "bb-r",
+            "children": [
+             {
+              "type": "text",
+              "class": "bb-shop",
+              "text": "{c.shopTitle}"
+             },
+             {
+              "type": "text",
+              "class": "bb-where",
+              "text": "{c.shopWhere}"
              }
-            }
+            ]
            }
-          ]
+          ],
+          "classIf": {
+           "low": "$c.bombsLow"
+          }
          },
          {
           "type": "text",
-          "class": "sec-h comp-h",
-          "text": "{s.compassTitle}"
+          "class": "sec-h cc-h",
+          "text": "{c.title}"
          },
          {
           "type": "box",
@@ -942,11 +997,11 @@
              {
               "type": "text",
               "class": "ctab-t",
-              "text": "PLACES"
+              "text": "CAN DO NOW"
              }
             ],
             "classIf": {
-             "on": "$s.tabPlaces"
+             "on": "$c.tabPlaces"
             }
            },
            {
@@ -967,11 +1022,11 @@
              }
             ],
             "classIf": {
-             "on": "$s.tabLevels"
+             "on": "$c.tabLevels"
             }
            }
           ],
-          "visibleIf": "$s.ow"
+          "visibleIf": "$c.ow"
          },
          {
           "type": "box",
@@ -980,15 +1035,26 @@
            {
             "type": "list",
             "class": "crows",
-            "items": "$s.compass",
+            "items": "$c.rows",
             "template": {
              "type": "box",
              "class": "crow",
              "children": [
               {
-               "type": "text",
-               "class": "c-name",
-               "text": "{name}"
+               "type": "box",
+               "class": "c-main",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "c-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "c-note",
+                 "text": "{note}"
+                }
+               ]
               },
               {
                "type": "text",
@@ -999,23 +1065,19 @@
                "type": "text",
                "class": "c-dir",
                "text": "{dir}"
-              },
-              {
-               "type": "text",
-               "class": "c-note",
-               "text": "{note}"
               }
              ],
              "classIf": {
-              "key": "$key"
+              "key": "$key",
+              "new": "$new"
              }
             }
            },
            {
             "type": "text",
             "class": "c-none",
-            "text": "{s.noneText}",
-            "visibleIf": "$s.noCompass"
+            "text": "{c.noneText}",
+            "visibleIf": "$c.none"
            }
           ]
          }
@@ -1485,18 +1547,18 @@
        "class": "ntab",
        "onClick": [
         {
-         "navigate": "screen"
+         "navigate": "compass"
         }
        ],
        "children": [
         {
          "type": "text",
          "class": "ntab-t",
-         "text": "SCREEN"
+         "text": "COMPASS"
         }
        ],
        "classIf": {
-        "on": "$nav_screen"
+        "on": "$nav_compass"
        }
       },
       {

@@ -10,13 +10,14 @@ local nextRoom = 0
 local halves = {}      -- halves[h] = { map = string, key = gfx key }
 local dirty = { true, true }
 local attrs, quest
+local roomPics = {}   -- roomPics[room] = { key, found }: single screens for the map's card
 
 function M.reset(q)
   if quest == q and attrs then return end
   quest = q
   attrs = ROMX.owAttrs(q)
   rows, M.objs, M.caves, drawnFound, nextRoom = {}, {}, {}, {}, 0
-  halves, dirty = {}, { true, true }
+  halves, dirty, roomPics = {}, { true, true }, {}
 end
 
 function M.attrs() return attrs end
@@ -68,6 +69,21 @@ function M.picture(h, allowDraw)
     M.error = key
   end
   return hv and hv.key or nil, false
+end
+
+-- One screen's picture (256 x 176), drawn from the rows decoded above; kept until the room is redrawn.
+function M.roomPicture(room)
+  local r = rows[room]
+  if not r then return nil end
+  local have = roomPics[room]
+  if have and have.found == drawnFound[room] then return have.key end
+  local ok, key = pcall(gfx.tilemap, {
+    width = 256, height = 176, scale = 1, stride = 32,
+    layers = { { tiles = ROMX.tilesOW, map = table.concat(r), palette = ROMX.paletteOW, opaque = true } },
+  })
+  if not ok then return nil end
+  roomPics[room] = { key = key, found = drawnFound[room] }
+  return key
 end
 
 return M

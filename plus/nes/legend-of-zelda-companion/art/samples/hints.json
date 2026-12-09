@@ -741,11 +741,11 @@
    }
   ]
  },
+ "nav_compass": false,
  "nav_hints": true,
  "nav_items": false,
  "nav_map": false,
  "nav_quest": false,
- "nav_screen": false,
  "q2": false,
  "ready": true,
  "top": {

@@ -110,11 +110,11 @@
    }
   ]
  },
+ "nav_compass": false,
  "nav_hints": false,
  "nav_items": false,
  "nav_map": true,
  "nav_quest": false,
- "nav_screen": false,
  "q2": false,
  "ready": true,
  "top": {
@@ -145,10 +145,11 @@
     "t": "No special items needed. The bow is in a cellar here."
    }
   ],
-  "cardSub": "From you: 4 N",
+  "cardSub": "FROM YOU: 4 N",
   "cardTitle": "D8  Level 1 entrance",
   "hasA": true,
   "hasB": true,
+  "hasPic": false,
   "link": true,
   "linkL": "46.042%",
   "linkT": "91.326%",
@@ -1032,6 +1033,10 @@
     "text": "*"
    }
   ],
+  "pic": "",
+  "picLabel": "H8",
+  "picMarks": [],
+  "picked": false,
   "ready": true
  },
  "waiting": false

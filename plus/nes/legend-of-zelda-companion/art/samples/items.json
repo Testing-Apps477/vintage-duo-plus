@@ -261,11 +261,11 @@
    }
   ]
  },
+ "nav_compass": false,
  "nav_hints": false,
  "nav_items": true,
  "nav_map": false,
  "nav_quest": false,
- "nav_screen": false,
  "q2": false,
  "ready": true,
  "top": {

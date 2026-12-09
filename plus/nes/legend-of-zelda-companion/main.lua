@@ -162,6 +162,19 @@ local function placeLines(p, attrs, found)
   return lines
 end
 
+-- One-time things already collected: the swords, the letter, the bracelet, a heart container, the "take any one"
+-- prize and secret money (the game sets bit 0x10 of the room's flags once its item is taken).
+local function taken(p, inv)
+  local c = p.cave
+  if c == 0x10 then return inv.sword >= 1 end
+  if c == 0x12 then return inv.sword >= 2 end
+  if c == 0x13 then return inv.sword >= 3 end
+  if p.item == 0x14 then return inv.bracelet > 0 end
+  if c == 0x18 then return inv.letter > 0 or u8(OW_FLAGS + p.room) & 0x10 ~= 0 end
+  if c == 0x11 or p.item or (c and c >= 0x21 and c <= 0x23) then return u8(OW_FLAGS + p.room) & 0x10 ~= 0 end
+  return false
+end
+
 local function markerClass(p)
   if p.level then return "lv" end
   if p.item then return "it" end
@@ -265,16 +278,20 @@ local function worldPage(ui, st, out)
   local attrs = WORLD.attrs()
   local W, H = 4096, 1408
   local marks = {}
-  local sel = tonumber(ui.mapRoom) or (st.uw and -1 or st.room)
+  local picked = tonumber(ui.mapRoom)
+  if picked and (picked < 0 or picked > 127) then picked = nil end
+  local sel = picked or -1
   for _, p in ipairs(P.list) do
-    local found = u8(OW_FLAGS + p.room) & 0x80 ~= 0
-    local done = p.level and p.level <= 8 and inv.triforce & (1 << (p.level - 1)) ~= 0
-    local wx, wy = (p.room % 16) * 256 + p.x, (p.room // 16) * 176 + p.y
-    local cls = markerClass(p)
-    marks[#marks + 1] = {
-      l = pct(wx * 100 / W - 1.042), t = pct(wy * 100 / H - 3.030), room = p.room, text = p.level and tostring(p.level) or (MARK_TEXT[cls] or "o"),
-      lv = cls == "lv", hid = p.hidden and not found, done = done or false, sel = p.room == sel, kind = cls,
-    }
+    if not taken(p, inv) then
+      local found = u8(OW_FLAGS + p.room) & 0x80 ~= 0
+      local done = p.level and p.level <= 8 and inv.triforce & (1 << (p.level - 1)) ~= 0
+      local wx, wy = (p.room % 16) * 256 + p.x, (p.room // 16) * 176 + p.y
+      local cls = markerClass(p)
+      marks[#marks + 1] = {
+        l = pct(wx * 100 / W - 1.042), t = pct(wy * 100 / H - 3.030), room = p.room, text = p.level and tostring(p.level) or (MARK_TEXT[cls] or "o"),
+        lv = cls == "lv", hid = p.hidden and not found, done = done or false, sel = p.room == sel, kind = cls,
+      }
+    end
   end
   local m = { marks = marks, a = WORLD.picture(1, tick % 2 == 0) or "", b = "", ready = WORLD.progress() >= 128 }
   m.b = WORLD.picture(2, tick % 2 == 1) or ""
@@ -282,22 +299,35 @@ local function worldPage(ui, st, out)
   m.loading = not (m.hasA and m.hasB)
   m.loadText = "Drawing the map from your cartridge... " .. math.floor(WORLD.progress() * 100 / 128) .. "%"
   m.link = not st.uw
-  local tgt = tonumber(ui.mapRoom)
-  m.target = tgt ~= nil and tgt >= 0 and tgt < 128
+  local tgt = picked
+  m.target = tgt ~= nil
   if m.target then
     m.tgtL, m.tgtT = pct((tgt % 16) * 6.25 - 0.4), pct((tgt // 16) * 12.5 - 0.8)
     m.blink = tick % 2 == 0
   end
   m.linkL = pct(((st.room % 16) * 256 + st.x + 8) * 100 / W - 0.833)
   m.linkT = pct(((st.room // 16) * 176 + st.y - 0x3D + 8) * 100 / H - 2.424)
-  -- the info card: the tapped place, else the screen Link is on
-  local r = sel >= 0 and sel or st.lastOwRoom
+  -- the card: the screen picked on the map (it stays until tapped again), else the one Link is on
+  local r = picked or st.lastOwRoom
+  local here = r == st.room and not st.uw
   local p = P.byRoom[r]
+  if p and taken(p, inv) then p = nil; m.cardTitle = "Nothing left here" end
   local found = u8(OW_FLAGS + r) & 0x80 ~= 0
-  m.cardTitle = label(r) .. (p and ("  " .. placeTitle(p)) or "  Nothing hidden here")
+  m.cardTitle = p and placeTitle(p) or m.cardTitle or "Nothing hidden here"
   m.cardLines = p and placeLines(setmetatable({ quest = quest }, { __index = p }), attrs, found) or {}
-  m.cardHere = r == st.room and not st.uw
-  m.cardSub = m.cardHere and "You are here" or (st.uw and "" or ("From you: " .. direction(st.room, r)))
+  if r == 0x61 then m.cardLines[#m.cardLines + 1] = { t = "Lost Woods: go north, west, south, west to get through", cls = "secret" } end
+  if r == 0x1B then m.cardLines[#m.cardLines + 1] = { t = "Lost Hills: go north four times to reach Level 5", cls = "secret" } end
+  m.cardSub = here and "YOU ARE HERE" or (st.uw and "" or ("FROM YOU: " .. direction(st.room, r)))
+  local pic = here and ROMX.screenPicture(false) or WORLD.roomPicture(r)
+  m.pic, m.hasPic = pic or "", pic ~= nil
+  m.picLabel = label(r)
+  m.picked = picked ~= nil
+  local pm = {}
+  if p then
+    local kind = p.hidden and not found and "secret" or (p.item and "item" or "entry")
+    pm[1] = { l = pct(p.x * 100 / 256 - 4.8), t = pct(p.y * 100 / 176 - 7.0), kind = kind }
+  end
+  m.picMarks = pm
   out.w = m
 end
 
@@ -367,6 +397,13 @@ local function dungeonPage(ui, st, out)
   d.cardTitle = "Room " .. label(r.id) .. (r.id == here and "  (you are here)" or "")
   d.cardLines = roomLines(L, r, st.quest)
   if #d.cardLines == 0 then d.cardLines = { { t = "An ordinary room", cls = "dim" } } end
+  -- the room Link is in, as the game shows it, beside its card
+  local live = r.id == here and ROMX.screenPicture(true) or nil
+  d.pic, d.hasPic = live or "", live ~= nil
+  d.picMarks = {}
+  if live and r.item and r.item ~= 3 and roomFlags(L, r.id) & 0x10 == 0 and r.itemPos then
+    d.picMarks[1] = { l = pct(((r.itemPos & 0xF0) + 8) * 100 / 256 - 4.8), t = pct((((r.itemPos & 0x0F) << 4) - 0x40 + 8) * 100 / 176 - 7.0), kind = "item" }
+  end
   local nItems, nLeft = 0, 0
   for _, it in ipairs(levelItems(L)) do nItems = nItems + 1; if not it.taken then nLeft = nLeft + 1 end end
   d.count = d.sub .. (d.shown and ("  ·  " .. plural(#L.rooms, "room") .. " · " .. nLeft .. " of " .. nItems .. " items left") or "")
@@ -435,8 +472,14 @@ local function compass(st, tab)
       end
       if want then
         local n = owDist(st.room, p.room)
-        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = false, dist = n == 0 and "This screen" or plural(n, "screen"),
-                          dir = direction(st.room, p.room), n = n, sortKey = n, note = p.hidden and (D.HOW[p.how] or "") or "" }
+        local why = p.hidden and u8(OW_FLAGS + p.room) & 0x80 == 0 and (D.HOW[p.how] or "Hidden") or "Open"
+        if p.cave == 0x12 then why = why .. ": you have 5 heart containers"
+        elseif p.cave == 0x13 then why = why .. ": you have 12 heart containers"
+        elseif p.how == "wall" and why ~= "Open" then why = why .. ": you have bombs"
+        elseif p.how == "bush" and why ~= "Open" then why = why .. ": you have the candle" end
+        out[#out + 1] = { name = placeTitle(p) .. "  " .. label(p.room), key = p.cave == 0x12 or p.cave == 0x13 or p.cave == 0x11 or p.item ~= nil,
+                          dist = n == 0 and "This screen" or plural(n, "screen"), new = n == 0,
+                          dir = direction(st.room, p.room), n = n, sortKey = n, note = why }
       end
     end
   end
@@ -445,46 +488,50 @@ local function compass(st, tab)
   return out
 end
 
-local function screenPage(ui, st, out)
-  local s = {}
-  local key = ROMX.screenPicture(st.uw)
-  s.pic, s.hasPic = key or "", key ~= nil
-  local marks, lines = {}, {}
-  if st.uw then
-    local L = level(st.level, st.quest)
-    local room = L.byId[st.room]
-    s.title = "Level " .. st.level .. " · room " .. label(st.room)
-    if room then
-      lines = roomLines(L, room, st.quest)
-      if room.item ~= 3 and roomFlags(L, room.id) & 0x10 == 0 and room.itemPos then
-        marks[#marks + 1] = { l = pct(((room.itemPos & 0xF0) + 8) * 100 / 256 - 3.906), t = pct((((room.itemPos & 0x0F) << 4) - 0x40 + 8) * 100 / 176 - 5.682), kind = "item" }
+-- The nearest shop that sells bombs and can be walked into now (from Link's screen, or the last one outside).
+local function bombShop(st)
+  local from = st.uw and st.lastOwRoom or st.room
+  local best
+  for _, p in ipairs(places(st.quest).list) do
+    local c = D.CAVE[p.cave]
+    if c and c.kind == "shop" then
+      local open = not p.hidden or u8(OW_FLAGS + p.room) & 0x80 ~= 0 or (HOW_NEED[p.how] and have(st.inv, HOW_NEED[p.how]))
+      if open then
+        for _, it in ipairs(caveContents(WORLD.attrs(), p.cave)) do
+          if it.item == 0x00 then
+            local n = owDist(from, p.room)
+            if not best or n < best.n then best = { p = p, n = n, price = it.price, from = from } end
+          end
+        end
       end
-    else
-      lines = { { t = "A cellar or passage under the level", cls = "" } }
     end
-  else
-    s.title = "Overworld · screen " .. label(st.room)
-    local P = places(st.quest)
-    local p = P.byRoom[st.room]
-    local found = u8(OW_FLAGS + st.room) & 0x80 ~= 0
-    if p then
-      lines[#lines + 1] = { t = placeTitle(p), cls = "head" }
-      for _, l in ipairs(placeLines(setmetatable({ quest = st.quest }, { __index = p }), WORLD.attrs(), found)) do lines[#lines + 1] = l end
-      marks[#marks + 1] = { l = pct(p.x * 100 / 256 - 3.906), t = pct(p.y * 100 / 176 - 5.682), kind = p.hidden and not found and "secret" or "entry" }
-    end
-    if st.room == 0x61 then lines[#lines + 1] = { t = "Lost Woods: go north, west, south, west to get through", cls = "secret" } end
-    if st.room == 0x1B then lines[#lines + 1] = { t = "Lost Hills: go north four times to reach Level 5", cls = "secret" } end
-    if #lines == 0 then lines[#lines + 1] = { t = "Nothing hidden on this screen", cls = "dim" } end
   end
-  s.lines, s.marks = lines, marks
+  return best
+end
+
+local function compassPage(ui, st, out)
+  local c = {}
+  local inv = st.inv
+  c.bombs = inv.bombs .. "/" .. inv.maxBombs
+  c.bombsLow = inv.bombs <= 2
+  local shop = bombShop(st)
+  if shop then
+    c.shopTitle = "Bombs: " .. shop.price .. " rupees at the shop in " .. label(shop.p.room)
+    local where = shop.n == 0 and "THIS SCREEN" or (plural(shop.n, "screen"):upper() .. "  ·  " .. direction(shop.from, shop.p.room))
+    if st.uw then where = "OUTSIDE THE LEVEL  ·  " .. where end
+    if inv.rupees < shop.price then where = where .. "  ·  NEED " .. (shop.price - inv.rupees) .. " MORE RUPEES" end
+    c.shopWhere = where
+  else
+    c.shopTitle, c.shopWhere = "No bomb shop you can reach yet", ""
+  end
   local tab = ui.cTab == "levels" and "levels" or "places"
-  s.ow = not st.uw
-  s.tabPlaces, s.tabLevels = tab == "places", tab == "levels"
-  s.compass = compass(st, tab)
-  s.noCompass = #s.compass == 0
-  s.noneText = st.uw and "Nothing left to find here." or (tab == "levels" and "Every level is beaten." or "Nothing you can get into right now.")
-  s.compassTitle = st.uw and "COMPASS · items left in this level" or (tab == "levels" and "COMPASS · levels in order" or "COMPASS · places you can visit")
-  out.s = s
+  c.ow = not st.uw
+  c.tabPlaces, c.tabLevels = tab == "places", tab == "levels"
+  c.rows = compass(st, tab)
+  c.none = #c.rows == 0
+  c.noneText = st.uw and "Nothing left to find in this level." or (tab == "levels" and "Every level is beaten." or "Nothing new to get into with what you have. Look at LEVELS.")
+  c.title = st.uw and ("LEVEL " .. st.level .. "  ·  ITEMS LEFT HERE") or (tab == "levels" and "LEVELS IN ORDER" or "WITH WHAT YOU HAVE NOW")
+  out.c = c
 end
 
 -- B button slots (SelectedItemSlot $656) as the subscreen orders them.
@@ -656,7 +703,8 @@ local function hintsPage(ui, st, out)
         elseif it.trigger == 7 then text = text .. "It appears once every enemy in the room is beaten. "
         else text = text .. "It's in the room. " end
         local got = it.taken
-        items[#items + 1] = row("i" .. it.item .. "_" .. n, D.ITEM[it.item], got, text)
+        local r = row("i" .. it.item .. "_" .. n, D.ITEM[it.item], got, text); r.room = p and p.room or nil
+        items[#items + 1] = r
       end
     end
   end
@@ -665,8 +713,7 @@ local function hintsPage(ui, st, out)
   for _, p in ipairs(places(quest).list) do
     local c = D.CAVE[p.cave]
     if p.item or (c and (c.kind == "sword" or c.kind == "heart" or c.kind == "item")) then
-      local got = (p.cave == 0x10 and inv.sword >= 1) or (p.cave == 0x12 and inv.sword >= 2) or (p.cave == 0x13 and inv.sword >= 3)
-                  or (p.cave == 0x18 and inv.letter > 0) or (p.item == 0x14 and inv.bracelet > 0)
+      local got = taken(p, inv)
       local text = "Screen " .. label(p.room) .. ". " .. (p.hidden and ((D.HOW[p.how] or "Hidden") .. ". ") or "Open cave. ") .. (c and c.note and (c.note .. ".") or "")
       if p.item == 0x1A then text = "Screen " .. label(p.room) .. ". On the coast: walk along the shore with the ladder, or sail with the raft." end
       local r = row("o" .. p.room, placeTitle(p), got, text); r.room = p.room
@@ -680,8 +727,10 @@ local function hintsPage(ui, st, out)
     if c and c.kind == "shop" then
       local stock = {}
       for _, s in ipairs(caveContents(WORLD.attrs(), p.cave)) do stock[#stock + 1] = s.name .. " " .. s.price end
-      shops[#shops + 1] = row("s" .. p.room, placeTitle(p) .. " " .. label(p.room), false,
+      local r = row("s" .. p.room, placeTitle(p) .. " " .. label(p.room), false,
         (p.hidden and ((D.HOW[p.how] or "Hidden") .. ". ") or "") .. table.concat(stock, " · ") .. (c.note and (". " .. c.note) or ""))
+      r.room = p.room
+      shops[#shops + 1] = r
     end
   end
   groups[#groups + 1] = { title = "SHOPS", rows = shops }
@@ -744,12 +793,12 @@ function update(ui)
   out.top.note, out.top.hasNote, out.top.noNote, out.top.noteBad = noting and note.text or "", noting, not noting, note.bad
   hotbar(ui, st, out)
   local page = ui.page or "map"
-  for _, p in ipairs({ "map", "screen", "items", "quest", "hints" }) do out["nav_" .. p] = page == p end
+  for _, p in ipairs({ "map", "compass", "items", "quest", "hints" }) do out["nav_" .. p] = page == p end
   local view = ui.mapView or (st.uw and "dungeon" or "world")
   out.viewWorld, out.viewDungeon = view == "world", view == "dungeon"
   if page == "map" then
     if view == "world" then worldPage(ui, st, out) else dungeonPage(ui, st, out) end
-  elseif page == "screen" then screenPage(ui, st, out)
+  elseif page == "compass" then compassPage(ui, st, out)
   elseif page == "items" then itemsPage(ui, st, out)
   elseif page == "quest" then questPage(ui, st, out)
   elseif page == "hints" then hintsPage(ui, st, out) end

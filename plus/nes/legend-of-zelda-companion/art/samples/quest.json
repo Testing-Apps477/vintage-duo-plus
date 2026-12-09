@@ -110,11 +110,11 @@
    }
   ]
  },
+ "nav_compass": false,
  "nav_hints": false,
  "nav_items": false,
  "nav_map": false,
  "nav_quest": true,
- "nav_screen": false,
  "q": {
   "next": "Level 4: Snake",
   "nextWhy": "Sail from the dock with the raft. The ladder is here.  Screen E6",

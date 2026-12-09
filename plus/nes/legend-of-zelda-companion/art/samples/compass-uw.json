@@ -1,0 +1,272 @@
+{
+ "c": {
+  "bombs": "6/8",
+  "bombsLow": false,
+  "none": false,
+  "noneText": "",
+  "ow": false,
+  "rows": [
+   {
+    "dir": "3 N 1 E",
+    "dist": "4 screens",
+    "key": true,
+    "n": 4,
+    "name": "Boomerang",
+    "new": false,
+    "note": "Beat every enemy",
+    "sortKey": 4
+   },
+   {
+    "dir": "4 N 2 E",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Heart container",
+    "new": false,
+    "note": "Beat every enemy",
+    "sortKey": 6
+   },
+   {
+    "dir": "5 N 1 W",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Bow (cellar)",
+    "new": false,
+    "note": "Down the stairs",
+    "sortKey": 6
+   },
+   {
+    "dir": "4 N 3 E",
+    "dist": "7 screens",
+    "key": true,
+    "n": 7,
+    "name": "Triforce piece",
+    "new": false,
+    "note": "",
+    "sortKey": 7
+   },
+   {
+    "dir": "4 N 2 E",
+    "dist": "6 screens",
+    "key": true,
+    "n": 6,
+    "name": "Boss room",
+    "new": false,
+    "note": "",
+    "sortKey": 506
+   },
+   {
+    "dir": "1 E",
+    "dist": "1 screen",
+    "key": false,
+    "n": 1,
+    "name": "Key",
+    "new": false,
+    "note": "",
+    "sortKey": 1001
+   },
+   {
+    "dir": "1 W",
+    "dist": "1 screen",
+    "key": false,
+    "n": 1,
+    "name": "Key",
+    "new": false,
+    "note": "Beat every enemy",
+    "sortKey": 1001
+   },
+   {
+    "dir": "2 N",
+    "dist": "2 screens",
+    "key": false,
+    "n": 2,
+    "name": "Key",
+    "new": false,
+    "note": "Beat every enemy",
+    "sortKey": 1002
+   },
+   {
+    "dir": "3 N",
+    "dist": "3 screens",
+    "key": false,
+    "n": 3,
+    "name": "Dungeon map",
+    "new": false,
+    "note": "",
+    "sortKey": 1003
+   },
+   {
+    "dir": "2 N 1 E",
+    "dist": "3 screens",
+    "key": false,
+    "n": 3,
+    "name": "Compass",
+    "new": false,
+    "note": "",
+    "sortKey": 1003
+   },
+   {
+    "dir": "4 N",
+    "dist": "4 screens",
+    "key": false,
+    "n": 4,
+    "name": "Key",
+    "new": false,
+    "note": "",
+    "sortKey": 1004
+   },
+   {
+    "dir": "3 N 2 E",
+    "dist": "5 screens",
+    "key": false,
+    "n": 5,
+    "name": "Key",
+    "new": false,
+    "note": "",
+    "sortKey": 1005
+   }
+  ],
+  "shopTitle": "Bombs: 20 rupees at the shop in E11",
+  "shopWhere": "4 SCREENS  \u00b7  3 N 1 W",
+  "tabLevels": false,
+  "tabPlaces": false,
+  "title": "COMPASS \u00b7 ITEMS LEFT IN THIS LEVEL"
+ },
+ "hb": {
+  "next": "> BOOM",
+  "nextEmpty": false,
+  "now": "BOMB",
+  "nowEmpty": false,
+  "s1": 1,
+  "s2": 0
+ },
+ "hp": {
+  "open": false,
+  "row1": [
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOOM",
+    "slot": 0
+   },
+   {
+    "none": false,
+    "sel": true,
+    "short": "BOMB",
+    "slot": 1
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOW",
+    "slot": 2
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FIRE",
+    "slot": 4
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FLUTE",
+    "slot": 5
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "FOOD",
+    "slot": 6
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "DRINK",
+    "slot": 7
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "ROD",
+    "slot": 8
+   }
+  ],
+  "row2": [
+   {
+    "none": false,
+    "sel": true,
+    "short": "BOOM",
+    "slot": 0
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOMB",
+    "slot": 1
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "BOW",
+    "slot": 2
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FIRE",
+    "slot": 4
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "FLUTE",
+    "slot": 5
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "FOOD",
+    "slot": 6
+   },
+   {
+    "none": false,
+    "sel": false,
+    "short": "DRINK",
+    "slot": 7
+   },
+   {
+    "none": true,
+    "sel": false,
+    "short": "ROD",
+    "slot": 8
+   }
+  ]
+ },
+ "nav_compass": true,
+ "nav_hints": false,
+ "nav_items": false,
+ "nav_map": false,
+ "nav_quest": false,
+ "q2": false,
+ "ready": true,
+ "top": {
+  "bombs": "6",
+  "hasNote": false,
+  "hearts": "7",
+  "keys": "2",
+  "noNote": true,
+  "note": "",
+  "noteBad": false,
+  "quest": "",
+  "rupees": "120",
+  "where": "LEVEL-1  H4"
+ },
+ "ui": {
+  "navigate": "compass"
+ },
+ "viewDungeon": true,
+ "viewWorld": false,
+ "waiting": false
+}

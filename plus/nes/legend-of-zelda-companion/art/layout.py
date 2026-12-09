@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes layout.json for the Zelda companion: MAP (world / dungeon), SCREEN, ITEMS, QUEST, HINTS.
+"""Writes layout.json for the Zelda companion: MAP (world / dungeon), COMPASS, ITEMS, QUEST, HINTS.
 Edit here, not layout.json:   python3 art/layout.py && python3 art/css.py .
 """
 import json
@@ -14,7 +14,7 @@ def lst(cls, items, tpl, **kw): return {"type": "list", "class": cls, "items": i
 def pos(l, t, w, h): return {"left": l, "top": t, "width": w, "height": h}
 
 
-TABS = [("map", "MAP"), ("screen", "SCREEN"), ("items", "ITEMS"), ("quest", "QUEST"), ("hints", "HINTS")]
+TABS = [("map", "MAP"), ("compass", "COMPASS"), ("items", "ITEMS"), ("quest", "QUEST"), ("hints", "HINTS")]
 
 
 def hotbar():
@@ -65,6 +65,19 @@ def line_list(cls, items):
 
 
 # ---------------------------------------------------------------- MAP
+def shot(k, cls="shot", **kw):
+    # the screen picked on the map (or Link's), with its secret circled
+    kids = [
+        img("shot-pic", "$%s.pic" % k, visibleIf="$%s.hasPic" % k),
+        lst("smarks", "$%s.picMarks" % k, box("smk", [], bindStyle={"left": "{l}", "top": "{t}"},
+                                                classIf={"secret": "$k_secret", "entry": "$k_entry", "item": "$k_item"})),
+    ]
+    if k == "w":
+        kids += [text("shot-t", "{w.picLabel}"),
+                 button("shot-x", [{"set": {"mapRoom": ""}}], [text("shot-x-t", "CLEAR")], visibleIf="$w.picked")]
+    return box(cls, kids, **kw)
+
+
 def seg():
     return box("seg", [
         button("segb", [{"set": {"mapView": "world"}}], [text("segb-t", "WORLD")], classIf={"on": "$viewWorld"}),
@@ -98,8 +111,10 @@ world = box("world", [
         box("lg", [box("lgm hid", [text("lgm-t", "?")]), text("lg-t", "HIDDEN")]),
         box("lg", [box("lgdot", []), text("lg-t", "LINK")]),
     ]),
-    box("card", [
-        box("card-h", [text("card-title", "{w.cardTitle}"), text("card-sub", "{w.cardSub}")]),
+    shot("w"),
+    box("card wcard", [
+        box("card-h", [text("card-title", "{w.cardTitle}")]),
+        text("card-sub", "{w.cardSub}"),
         box("card-body", [line_list("lines", "$w.cardLines")]),
     ]),
 ], visibleIf="$viewWorld")
@@ -124,7 +139,9 @@ dungeon = box("dungeon", [
     ]),
     button("hidebtn", [{"set": {"dShown": "{d.hideSet}"}}], [text("hidebtn-t", "HIDE")], visibleIf="$d.shown"),
     text("d-count", "{d.count}"),
-    box("dcard", [text("card-title", "{d.cardTitle}"), box("card-body", [line_list("lines", "$d.cardLines")])], visibleIf="$d.shown"),
+    shot("d", "dshot", visibleIf="$d.hasPic"),
+    box("dcard", [text("card-title", "{d.cardTitle}"), box("card-body", [line_list("lines", "$d.cardLines")])], visibleIf="$d.shown",
+        classIf={"withpic": "$d.hasPic"}),
     box("dkey", [
         box("dk", [box("dkm open", []), text("dk-t", "OPEN")]), box("dk", [box("dkm locked", []), text("dk-t", "LOCKED")]),
         box("dk", [box("dkm bomb", []), text("dk-t", "BOMB")]), box("dk", [box("dkm shutter", []), text("dk-t", "SHUTTER")]),
@@ -135,28 +152,24 @@ dungeon = box("dungeon", [
 
 map_page = box("page", [seg(), world, dungeon])
 
-# ---------------------------------------------------------------- SCREEN
-screen_page = box("page", [
-    text("s-title", "{s.title}"),
-    box("sframe", [
-        img("spic", "$s.pic", visibleIf="$s.hasPic"),
-        lst("smarks", "$s.marks", box("smk", [], bindStyle={"left": "{l}", "top": "{t}"},
-                                      classIf={"secret": "$k_secret", "entry": "$k_entry", "item": "$k_item"})),
-    ]),
-    box("sinfo", [text("sec-h", "ON THIS SCREEN"), line_list("lines", "$s.lines")]),
-    text("sec-h comp-h", "{s.compassTitle}"),
+# ---------------------------------------------------------------- COMPASS
+compass_page = box("page", [
+    box("bombbox", [
+        box("bb-l", [text("bb-k", "BOMBS"), text("bb-v", "{c.bombs}")]),
+        box("bb-r", [text("bb-shop", "{c.shopTitle}"), text("bb-where", "{c.shopWhere}")]),
+    ], classIf={"low": "$c.bombsLow"}),
+    text("sec-h cc-h", "{c.title}"),
     box("ctabs", [
-        button("ctab", [{"set": {"cTab": "places"}}], [text("ctab-t", "PLACES")], classIf={"on": "$s.tabPlaces"}),
-        button("ctab", [{"set": {"cTab": "levels"}}], [text("ctab-t", "LEVELS")], classIf={"on": "$s.tabLevels"}),
-    ], visibleIf="$s.ow"),
+        button("ctab", [{"set": {"cTab": "places"}}], [text("ctab-t", "CAN DO NOW")], classIf={"on": "$c.tabPlaces"}),
+        button("ctab", [{"set": {"cTab": "levels"}}], [text("ctab-t", "LEVELS")], classIf={"on": "$c.tabLevels"}),
+    ], visibleIf="$c.ow"),
     box("compass", [
-        lst("crows", "$s.compass", box("crow", [
-            text("c-name", "{name}"),
+        lst("crows", "$c.rows", box("crow", [
+            box("c-main", [text("c-name", "{name}"), text("c-note", "{note}")]),
             text("c-dist", "{dist}"),
             text("c-dir", "{dir}"),
-            text("c-note", "{note}"),
-        ], classIf={"key": "$key"})),
-        text("c-none", "{s.noneText}", visibleIf="$s.noCompass"),
+        ], classIf={"key": "$key", "new": "$new"})),
+        text("c-none", "{c.noneText}", visibleIf="$c.none"),
     ]),
 ])
 
@@ -213,7 +226,7 @@ waiting = box("page page-waiting", [
                  button("wait-open", [{"set": {"openEarly": "1"}}], [text("wait-open-t", "OPEN")])]),
 ])
 
-PAGES = [("map", map_page), ("screen", screen_page), ("items", items_page), ("quest", quest_page), ("hints", hints_page)]
+PAGES = [("map", map_page), ("compass", compass_page), ("items", items_page), ("quest", quest_page), ("hints", hints_page)]
 root = box("main", [
     box("waiting", [waiting], visibleIf="$waiting"),
     box("ready", [

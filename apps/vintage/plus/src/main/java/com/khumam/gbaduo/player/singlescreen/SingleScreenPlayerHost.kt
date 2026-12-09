@@ -58,6 +58,9 @@ internal class SingleScreenPlayerHost(
     internal val companionVisible get() = companionFrame.visibility == VISIBLE
     /** The player's choice; shown by default so a fresh install without a controller can still play. */
     internal var touchControlsHidden = displayPreferences.getBoolean("touch_controls_hidden", false)
+
+    /** With the touch controls hidden, also hide the Menu and Swap buttons left on screen (Back still opens the menu). */
+    internal var cornerButtonsHidden = displayPreferences.getBoolean("corner_buttons_hidden", false)
         private set
     private var companionPackActive = false
     /** Screens fill the window and only Menu and Swap stay on screen. */
@@ -266,6 +269,13 @@ internal class SingleScreenPlayerHost(
         applyControlVisibility()
     }
 
+    fun setCornerButtonsHidden(hidden: Boolean) {
+        if (hidden == cornerButtonsHidden) return
+        cornerButtonsHidden = hidden
+        displayPreferences.edit().putBoolean("corner_buttons_hidden", hidden).apply()
+        applyControlVisibility()
+    }
+
     /** Turning borderless on also hides the touch controls, since it builds on that layout. */
     fun setBorderlessScreen(borderless: Boolean) {
         if (borderless == borderlessScreen) return
@@ -280,7 +290,8 @@ internal class SingleScreenPlayerHost(
         val floating = isBorderless
         companionFrame.visibility = if (gameOnlyLayout) GONE else VISIBLE
         controls.forEach { (control, view) ->
-            view.visibility = if (!fill || control == Control.MENU || control == Control.SWAP) VISIBLE else GONE
+            val corner = control == Control.MENU || control == Control.SWAP
+            view.visibility = if (!fill || (corner && !cornerButtonsHidden)) VISIBLE else GONE
             view.alpha = if (floating && (control == Control.MENU || control == Control.SWAP)) FLOATING_ALPHA else 1f
         }
         requestLayout()

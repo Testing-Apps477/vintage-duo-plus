@@ -313,10 +313,13 @@
    }
   ],
   "hasMap": true,
+  "hasPic": false,
   "hidden": false,
   "hiddenText": "Level 1's map is hidden (you have this level's map)",
   "hideSet": "",
   "n": 1,
+  "pic": "",
+  "picMarks": [],
   "picks": [
    {
     "done": true,
@@ -721,11 +724,11 @@
    }
   ]
  },
+ "nav_compass": false,
  "nav_hints": false,
  "nav_items": false,
  "nav_map": true,
  "nav_quest": false,
- "nav_screen": false,
  "q2": false,
  "ready": true,
  "top": {

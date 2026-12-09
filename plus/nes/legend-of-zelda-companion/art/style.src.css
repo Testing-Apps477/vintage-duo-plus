@@ -53,7 +53,7 @@ image { image-rendering: pixelated; }
 /* tab bar */
 .tabbar { position: absolute; left: 2ap; top: 194ap; width: 244ap; height: 20ap; flex-direction: row; align-items: center; gap: 2ap; }
 .ntab { flex: 1; height: 18ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }
-.ntab-t { font-family: "Silk"; font-size: 7ap; color: var(--dim); }
+.ntab-t { font-family: "Silk"; font-size: 6ap; color: var(--dim); }
 .ntab:pressed { background-color: var(--panel2); }
 .ntab.on { background-color: #2a1408; border-color: var(--gold); }
 .ntab.on .ntab-t { color: var(--gold); }
@@ -165,32 +165,54 @@ image { image-rendering: pixelated; }
 .dk-t { font-family: "Silk"; font-size: 5ap; color: var(--dim); }
 .dk-tags { position: absolute; left: 4ap; top: 150ap; width: 240ap; white-space: nowrap; }
 
-/* SCREEN */
-.s-title { position: absolute; left: 4ap; top: 16ap; font-size: 11ap; color: var(--gold); white-space: nowrap; }
-.sframe { position: absolute; left: 3ap; top: 28ap; width: 128ap; height: 88ap; background-color: #000000; border: 1ap solid var(--gold); }
-.spic { position: absolute; left: 0; top: 0; width: 128ap; height: 88ap; object-fit: fill; }
-.smarks { position: absolute; left: 0; top: 0; width: 128ap; height: 88ap; }
-.smk { position: absolute; width: 10ap; height: 10ap; border: 1ap solid var(--gold); border-radius: 5ap; }
-.smk.secret { border-color: var(--red); background-color: #e83c3040; }
+/* MAP: the picked screen beside its card */
+.shot { position: absolute; left: 3ap; top: 127ap; width: 96ap; height: 65ap; background-color: #000000; border: 1ap solid var(--gold); overflow: hidden; }
+.shot-pic { position: absolute; left: 0; top: 0; width: 94ap; height: 64.6ap; object-fit: fill; }
+.smarks { position: absolute; left: 0; top: 0; width: 94ap; height: 64.6ap; }
+.smk { position: absolute; width: 9ap; height: 9ap; border: 1ap solid var(--gold); border-radius: 5ap; }
+.smk.secret { border: 1.5ap solid var(--red); background-color: #e83c3030; }
 .smk.item { border-color: var(--gold); background-color: #fcbc3c40; }
-.sinfo { position: absolute; left: 136ap; top: 28ap; width: 108ap; height: 90ap; overflow: auto; gap: 2ap; }
-.sinfo .sec-h { position: relative; }
-.comp-h { left: 4ap; top: 121ap; }
-.ctabs { position: absolute; left: 160ap; top: 118ap; width: 84ap; height: 10ap; flex-direction: row; gap: 2ap; }
-.ctab { flex: 1; height: 10ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }
+.shot-t { position: absolute; left: 1ap; top: 0; padding: 0 2ap; font-family: "Silk"; font-size: 5ap; color: var(--ink); background-color: #000000a0; }
+.shot-x { position: absolute; right: 1ap; bottom: 1ap; padding: 1ap 3ap; margin: 0; background-color: #000000c0; border: 1ap solid var(--gold); border-radius: 2ap; }
+.shot-x-t { font-family: "Silk"; font-size: 5ap; color: var(--gold); }
+.shot-x:pressed { background-color: #4a2410; }
+.dshot { position: absolute; left: 3ap; top: 158ap; width: 50ap; height: 34.4ap; background-color: #000000; border: 1ap solid var(--gold); overflow: hidden; }
+.dshot .shot-pic, .dshot .smarks { width: 48ap; height: 32.4ap; }
+.dshot .smk { width: 6ap; height: 6ap; }
+.dcard.withpic { left: 55ap; width: 190ap; }
+.wcard { left: 102ap; width: 143ap; }
+.wcard .card-title { font-size: 11ap; white-space: normal; line-height: 11ap; }
+.wcard .card-sub { margin-left: 0; }
+.wcard .ln-t { font-size: 9ap; line-height: 10ap; }
+
+/* COMPASS */
+.bombbox { position: absolute; left: 3ap; top: 17ap; width: 242ap; height: 22ap; flex-direction: row; align-items: center; gap: 6ap; padding: 0 5ap; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }
+.bombbox.low { background-color: #2a0e0a; border-color: var(--red); }
+.bb-l { flex-direction: row; align-items: baseline; gap: 3ap; }
+.bb-k { font-family: "Silk"; font-size: 6ap; color: var(--gold); }
+.bombbox.low .bb-k { color: var(--red); }
+.bb-v { font-size: 16ap; color: var(--ink); }
+.bb-r { flex: 1; }
+.bb-shop { font-size: 10ap; color: var(--sand); white-space: nowrap; }
+.bb-where { font-family: "Silk"; font-size: 5ap; color: var(--green); white-space: nowrap; }
+.cc-h { left: 4ap; top: 45ap; }
+.ctabs { position: absolute; left: 136ap; top: 42ap; width: 108ap; height: 11ap; flex-direction: row; gap: 2ap; }
+.ctab { flex: 1; height: 11ap; padding: 0; margin: 0; align-items: center; justify-content: center; background-color: var(--panel); border: 1ap solid var(--edge); border-radius: 2ap; }
 .ctab-t { font-family: "Silk"; font-size: 5ap; color: var(--dim); }
 .ctab.on { background-color: #2a1408; border-color: var(--gold); }
 .ctab.on .ctab-t { color: var(--gold); }
 .ctab:pressed { background-color: var(--panel2); }
-.compass { position: absolute; left: 3ap; top: 129ap; width: 242ap; height: 63ap; overflow: auto; gap: 1ap; }
-.crows { width: 242ap; gap: 1ap; }
-.crow { flex-direction: row; align-items: center; gap: 3ap; width: 242ap; height: 11ap; padding: 0 3ap; background-color: var(--panel); border-radius: 1ap; }
+.compass { position: absolute; left: 3ap; top: 56ap; width: 242ap; height: 136ap; overflow: auto; gap: 1ap; }
+.crows { width: 242ap; gap: 2ap; }
+.crow { flex-direction: row; align-items: center; gap: 3ap; width: 242ap; height: 20ap; padding: 0 4ap; background-color: var(--panel); border-radius: 1ap; }
 .crow.key { background-color: #2a1a10; }
-.c-name { width: 98ap; font-size: 10ap; color: var(--ink); white-space: nowrap; overflow: hidden; }
+.crow.new { border: 1ap solid var(--green); }
+.c-main { flex: 1; gap: 0; }
+.c-name { font-size: 10ap; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .crow.key .c-name { color: var(--sand); }
-.c-dist { width: 40ap; font-size: 10ap; color: var(--gold); white-space: nowrap; }
-.c-dir { width: 34ap; font-family: "Silk"; font-size: 5ap; color: var(--green); white-space: nowrap; }
-.c-note { flex: 1; font-size: 8ap; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.c-note { font-size: 8ap; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.c-dist { width: 40ap; font-size: 10ap; color: var(--gold); white-space: nowrap; text-align: right; }
+.c-dir { width: 22ap; font-family: "Silk"; font-size: 5ap; color: var(--green); white-space: nowrap; }
 .c-none { font-size: 10ap; color: var(--dim); padding: 4ap; }
 
 /* ITEMS */
