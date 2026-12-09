@@ -18,7 +18,6 @@ internal object SingleScreenLibraryChrome {
         val title = activity.findViewById<OutlineText>(R.id.wordmark)
         val settings = activity.findViewById<View>(R.id.open_settings)
         val packs = activity.findViewById<View>(R.id.packs_button)
-        val support = activity.findViewById<View>(R.id.support_button)
         val hud = activity.findViewById<TextView>(R.id.hud)
         val header = title.parent as LinearLayout
         val actions = activity.findViewById<LinearLayout>(R.id.actions)
@@ -69,7 +68,7 @@ internal object SingleScreenLibraryChrome {
             }
 
             // These views may belong to the old header row after a window resize.
-            for (view in listOf(packs, support, title, hud, settings)) (view.parent as? ViewGroup)?.removeView(view)
+            for (view in listOf(packs, title, hud, settings)) (view.parent as? ViewGroup)?.removeView(view)
             header.removeAllViews()
             header.orientation = LinearLayout.VERTICAL
             header.gravity = Gravity.START
@@ -79,7 +78,6 @@ internal object SingleScreenLibraryChrome {
                 gravity = Gravity.CENTER_VERTICAL
             }
             row.addView(packs, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(if (narrow) 8f else 12f) })
-            row.addView(support, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(if (narrow) 8f else 12f) })
             if (narrow) {
                 row.addView(hud, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8f) })
                 row.addView(settings, LinearLayout.LayoutParams(-2, -2))

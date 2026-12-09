@@ -175,7 +175,6 @@ class LibraryActivity : Activity() {
 
         findViewById<PixelButton>(R.id.open_settings).setOnClickListener { openSettings() }
         findViewById<PixelButton>(R.id.packs_button).setOnClickListener { openPackBrowser() }
-        findViewById<PixelButton>(R.id.support_button).setOnClickListener { showSupport() }
         findViewById<PixelButton>(R.id.play).setOnClickListener { play() }
         findViewById<PixelButton>(R.id.pack_button).setOnClickListener { selectedEntry()?.let(::openCompanionPacks) }
         findViewById<PixelButton>(R.id.game_settings_button).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
@@ -636,18 +635,6 @@ class LibraryActivity : Activity() {
         val from = tabs.indexOf(filter)
         val next = if (from < 0) (if (direction > 0) 0 else tabs.size - 1) else Math.floorMod(from + direction, tabs.size)
         selectFilter(tabs[next])
-    }
-
-    /** The support button: what a tip does, and the way to Ko-fi. */
-    private fun showSupport() {
-        android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.support_title)
-            .setMessage(R.string.support_message)
-            .setPositiveButton(R.string.support_open) { _, _ ->
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(getString(R.string.support_kofi_url)))) }
-            }
-            .setNegativeButton(R.string.support_close, null)
-            .show()
     }
 
     private fun selectFilter(target: LibraryFilter) {

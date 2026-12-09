@@ -2,6 +2,8 @@
 <resources>
     <!-- Settings > About > Credits. -->
     <string name="credits_title">Credits</string>
+    <string name="about_thanks_title">Thank you</string>
+    <string name="about_thanks_intro">Vintage Duo Plus is built on the work of these people and projects. If you enjoy the app, please give them a look, and support them if you can.</string>
     <string name="about_credits_button">Credits and thanks</string>
     <string name="credits_thanks_tab">Thank you, khumam</string>
     <string name="credits_thanks">Vintage Duo Plus exists because of GBA Duo, created by khumam. GBA Duo gave us the app itself, the companion screen idea, the companion pack format and engine, the pixel-art look and the first companion packs, and khumam published all of it as free software for everyone to build on. Every system this app plays today runs on that foundation. A huge thank you to khumam and to everyone who contributed to GBA Duo.</string>
@@ -31,11 +33,7 @@
 
     <!-- Fast-forward speed. -->
     <string name="ff_speed_title">Fast-forward speed</string>
-    <string name="support_button">Support</string>
-    <string name="support_title">Support Vintage Duo Plus</string>
     <string name="support_message">Enjoying the app? A tip on Ko-fi lets me start working on the companion packs you have suggested. Only if you want to, though: your support is already appreciated just by playing.</string>
-    <string name="support_open">Open Ko-fi</string>
-    <string name="support_close">Maybe later</string>
     <string name="support_kofi_url">https://ko-fi.com/blazerunner2019</string>
     <string name="credits_support_tab">Support</string>
     <string name="credits_support_link">Tip BlazeRunner2019 on Ko-fi</string>

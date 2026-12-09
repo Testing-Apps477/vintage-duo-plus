@@ -30,13 +30,6 @@
                 android:layout_marginEnd="16dp"
                 android:text="@string/library_packs" />
 
-            <com.khumam.gbaduo.library.ui.PixelButton
-                android:id="@+id/support_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/support_button" />
-
             <com.khumam.gbaduo.library.ui.OutlineText
                 android:id="@+id/wordmark"
                 android:layout_width="wrap_content"

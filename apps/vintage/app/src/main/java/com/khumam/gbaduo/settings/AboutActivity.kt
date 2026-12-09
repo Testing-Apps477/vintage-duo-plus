@@ -73,8 +73,68 @@ class AboutActivity : PixelPage() {
         content.addView(button(getString(R.string.credits_gba_duo_link), Pixel.YELLOW) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/khumam/gba-duo"))) }
         }, spaced(12, ViewGroup.LayoutParams.WRAP_CONTENT))
+        content.addView(label(getString(R.string.about_thanks_title)), spaced(28))
+        note(getString(R.string.about_thanks_intro), top = 6)
+        for (t in Thanked.ALL) {
+            content.addView(label(t.name), spaced(20))
+            note(t.what, top = 4)
+            link(t.projectLabel, t.project, top = 8)
+            for ((text, url) in t.support) link(text, url, top = 8)
+        }
+
+        content.addView(View(this), spaced(24, ViewGroup.LayoutParams.WRAP_CONTENT))
+        dialogBox(getString(R.string.credits_support_tab)) {
+            addView(boxText(getString(R.string.support_message), 15f))
+        }
+        link(getString(R.string.credits_support_link), getString(R.string.support_kofi_url), top = 16)
+        note(getString(R.string.credits_license), top = 24)
+
         focusFirst(updates?.getChildAt(0) ?: source)
         if (updates != null && savedInstanceState == null && intent.getBooleanExtra(EXTRA_DOWNLOAD, false)) check(downloadIfAvailable = true)
+    }
+
+    private fun link(text: String, url: String, top: Int) = content.addView(button(text, Pixel.YELLOW) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }, spaced(top, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+    /** Someone the app is built on: what they made, their project, and where to support them (if they say). */
+    private class Thanks(val name: String, val what: String, val projectLabel: String, val project: String, val support: List<Pair<String, String>> = emptyList())
+
+    private object Thanked {
+        val ALL = listOf(
+            Thanks("khumam", "Created GBA Duo: the app itself, the companion screen idea, the companion pack format and engine, the pixel-art look and the first packs. Vintage Duo Plus could not exist without it.",
+                "GBA Duo on GitHub", "https://github.com/khumam/gba-duo", listOf("Support khumam on Ko-fi" to "https://ko-fi.com/khumam")),
+            Thanks("levi-soft", "Made GBA Duo Plus, the fork this app grew from: local companion pack creation, shaders, cursor profiles, and the idea of playing the game and its companion on one screen.",
+                "GBA Duo Plus on GitHub", "https://github.com/levi-soft/gba-duo-plus"),
+            Thanks("Vicki Pfau (endrift) and the mGBA team", "mGBA, the GBA, GBC and GB emulator.",
+                "mGBA on GitHub", "https://github.com/mgba-emu/mgba",
+                listOf("Support mGBA on Patreon" to "https://www.patreon.com/mgba", "Donate to mGBA" to "https://mgba.io/donate.html")),
+            Thanks("The Snes9x team", "Snes9x, the SNES emulator.", "Snes9x on GitHub", "https://github.com/snes9xgit/snes9x"),
+            Thanks("The FCE Ultra and FCEUmm contributors", "FCEUmm, the NES emulator.", "FCEUmm on GitHub", "https://github.com/libretro/libretro-fceumm"),
+            Thanks("Arisotura and the melonDS team", "melonDS, the DS emulator.", "melonDS on GitHub", "https://github.com/melonDS-emu/melonDS",
+                listOf("Support Arisotura on Patreon" to "https://www.patreon.com/Arisotura", "Donate to Arisotura on PayPal" to "https://paypal.me/Arisotura")),
+            Thanks("Rafael Caetano", "melonDS-android-lib, which brings melonDS to Android for this app.",
+                "melonDS-android-lib on GitHub", "https://github.com/rafaelvcaetano/melonDS-android-lib",
+                listOf("Sponsor Rafael Caetano on GitHub" to "https://github.com/sponsors/rafaelvcaetano")),
+            Thanks("The PCSX ReARMed authors", "PCSX ReARMed, the PS1 emulator, built on PCSX and PCSX-Reloaded.",
+                "PCSX ReARMed on GitHub", "https://github.com/libretro/pcsx_rearmed"),
+            Thanks("RetroArch and libretro", "The core interface the SNES, NES and PS1 emulators run through, the cheat database, the slang shaders, and the idea for the achievement popups.",
+                "RetroArch on GitHub", "https://github.com/libretro/RetroArch",
+                listOf("Support libretro on Patreon" to "https://www.patreon.com/libretro", "Sponsor libretro on GitHub" to "https://github.com/sponsors/libretro")),
+            Thanks("SapphireRhodonite", "WatermelonDS, whose approach the DS frame pacing and performance settings follow.",
+                "WatermelonDS on GitHub", "https://github.com/SapphireRhodonite/WatermelonDS",
+                listOf("Sponsor SapphireRhodonite on GitHub" to "https://github.com/sponsors/SapphireRhodonite", "Support SapphireRhodonite on Patreon" to "https://www.patreon.com/SapphireRhodonite")),
+            Thanks("RetroAchievements", "The achievements service and its community, and rcheevos, the library that runs them.",
+                "RetroAchievements", "https://retroachievements.org", listOf("Support RetroAchievements on Patreon" to "https://www.patreon.com/retroachievements")),
+            Thanks("Lua.org, PUC-Rio", "Lua, the language companion pack scripts are written in.", "Lua", "https://www.lua.org"),
+            Thanks("No-Intro", "The ROM checksums SNES and NES companion packs recognize games by, through libretro-database.",
+                "libretro-database on GitHub", "https://github.com/libretro/libretro-database"),
+            Thanks("Romain Tisserand", "libchdr, for playing PS1 games from .chd files.", "libchdr on GitHub", "https://github.com/rtissera/libchdr"),
+            Thanks("The font makers", "Silkscreen by Jason Kottke and IBM Plex Mono by IBM, both under the SIL Open Font License.",
+                "Silkscreen", "https://kottke.org/plus/type/silkscreen/"),
+            Thanks("The dual-screen handheld community", "Everyone who tested, reported problems and suggested companion packs.",
+                "Vintage Duo Plus on GitHub", "https://github.com/BlazeRunner2019/vintage-duo-plus"),
+        )
     }
 
     private fun notifyLabel() = getString(if (UpdateNotifications.enabled(this)) R.string.update_notify_on else R.string.update_notify_off)
