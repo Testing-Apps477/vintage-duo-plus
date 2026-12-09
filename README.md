@@ -38,6 +38,12 @@ match the ROM's CRC32 instead (the No-Intro checksum, without a copier or iNES h
 No pack contains a ROM, BIOS or art from the games. Anything a pack shows from the game (portraits, the
 Zelda overworld) is read from your own cartridge while it runs.
 
+## Making a pack
+
+[`plus/MAKING-PACKS.md`](plus/MAKING-PACKS.md) explains how to make your own pack for any of the consoles:
+each console's memory map, how a pack finds its game, testing it with **Import pack…**, and adding it to the
+in-app catalog.
+
 ## The apps
 
 **Vintage Duo Plus** ([`apps/vintage/`](apps/vintage/)) is one app for GBA, GB, GBC, SNES, NES, DS and PS1 games. It picks
