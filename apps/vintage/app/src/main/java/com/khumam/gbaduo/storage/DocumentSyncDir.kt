@@ -2,6 +2,8 @@ package com.khumam.gbaduo.storage
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import androidx.documentfile.provider.DocumentFile
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -14,17 +16,46 @@ import java.io.OutputStream
  */
 class DocumentSyncDir(private val context: Context, private val doc: DocumentFile) : SyncDir {
 
-    private var cache: List<DocumentFile>? = null
+    private class Child(val file: DocumentFile, val entry: SyncEntry)
 
-    private fun children(): List<DocumentFile> = cache ?: doc.listFiles().toList().also { cache = it }
-    private fun find(name: String): DocumentFile? = children().firstOrNull { it.name == name }
+    private var cache: Map<String, Child>? = null
+
+    private fun children(): Map<String, Child> = cache ?: list().also { cache = it }
+    private fun find(name: String): DocumentFile? = children()[name]?.file
     private fun changed() { cache = null }
 
-    override fun entries(): List<SyncEntry> =
-        children().mapNotNull { f -> f.name?.let { SyncEntry(it, f.isDirectory, if (f.isDirectory) 0 else f.length(), f.lastModified()) } }
+    /** Names, sizes and times come from one query: asking each DocumentFile is several queries a file. */
+    private fun list(): Map<String, Child> {
+        val details = runCatching { details() }.getOrDefault(emptyMap())
+        val out = LinkedHashMap<String, Child>()
+        for (f in doc.listFiles()) {
+            val entry = details[DocumentsContract.getDocumentId(f.uri)]
+                ?: f.name?.let { SyncEntry(it, f.isDirectory, if (f.isDirectory) 0 else f.length(), f.lastModified()) }
+                ?: continue
+            out.putIfAbsent(entry.name, Child(f, entry))
+        }
+        return out
+    }
 
-    override fun entry(name: String): SyncEntry? =
-        find(name)?.let { f -> SyncEntry(name, f.isDirectory, if (f.isDirectory) 0 else f.length(), f.lastModified()) }
+    /** Each child by document id. */
+    private fun details(): Map<String, SyncEntry> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(doc.uri, DocumentsContract.getDocumentId(doc.uri))
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
+        val out = HashMap<String, SyncEntry>()
+        context.contentResolver.query(children, columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                val isDir = c.getString(2) == Document.MIME_TYPE_DIR
+                out[c.getString(0)] = SyncEntry(name, isDir, if (isDir) 0 else c.getLong(3), c.getLong(4))
+            }
+        }
+        return out
+    }
+
+    override fun entries(): List<SyncEntry> = children().values.map { it.entry }
+
+    override fun entry(name: String): SyncEntry? = children()[name]?.entry
 
     override fun subdir(name: String, create: Boolean): SyncDir? {
         find(name)?.takeIf { it.isDirectory }?.let { return DocumentSyncDir(context, it) }
@@ -48,6 +79,7 @@ class DocumentSyncDir(private val context: Context, private val doc: DocumentFil
             changed()
             throw FileNotFoundException("provider renamed $name to ${f.name}")
         }
+        changed() // its size and time are about to change
         return context.contentResolver.openOutputStream(f.uri, "wt") ?: throw FileNotFoundException(name)
     }
 

@@ -74,6 +74,9 @@
     <string name="hotkey_prev_slot">Previous save slot</string>
     <string name="hotkey_exit">Exit game</string>
     <string name="slot_n">Slot %d</string>
+    <string name="slot_picture_empty">Empty</string>
+    <string name="slot_no_picture">No picture</string>
+    <string name="no_save_states">No save states yet</string>
     <string name="slot_empty">Slot %d — empty</string>
     <string name="ff_speed">Fast-forward: %dx</string>
     <string name="shader_label">Shader: %s</string>

@@ -95,7 +95,7 @@ All thirty companion profiles are version **1.0.0**. The [Builder website](https
 - Game-specific companion ZIP packs using a manifest, JSON layout, CSS, assets and optional Lua.
 - Companion pages, tabs, lists, buttons, live values and automatic page changes.
 - ROM-folder management, settings and an external `VIEW` launch activity introduced upstream in `v0.1.6`.
-- In-game saves, nine save-state slots, fast-forward and the original display filters.
+- In-game saves, 200 save-state slots with pictures, fast-forward and the original display filters.
 - Saved shader selection. This was **already present upstream**; Plus extends the available shader set.
 
 ### Added or extended in Plus

@@ -154,8 +154,11 @@ class GameStorageTest {
         storage.currentSlot = 3
         assertEquals(3, GameStorage.forGame(files, Platform.GBA, "POKEMON", "BPEE", 0x1234L).currentSlot)
 
-        storage.currentSlot = 12
-        assertEquals(9, storage.currentSlot)
+        storage.currentSlot = 150
+        assertEquals(150, storage.currentSlot)
+
+        storage.currentSlot = 500
+        assertEquals(GameStorage.SLOTS, storage.currentSlot)
 
         File(storage.dir, "settings.json").writeText("""{"slot":"x"}""")
         assertEquals(1, storage.currentSlot)

@@ -300,6 +300,18 @@ class InputMapperTest {
     }
 
     @Test
+    fun heldSlotHotkeyKeepsStepping() {
+        val scheme = (withHotkey().assignAction(HotkeyAction.NEXT_SLOT, Binding.WithHotkey(KEYCODE_DPAD_RIGHT)) as Change.Done).scheme
+        val mapper = InputMapper(scheme)
+        mapper.onKey(KEYCODE_BUTTON_SELECT, down = true)
+        val step = KeyResult.Action(HotkeyAction.NEXT_SLOT)
+        assertEquals(step, mapper.onKey(KEYCODE_DPAD_RIGHT, down = true))
+        assertEquals(step, mapper.onKey(KEYCODE_DPAD_RIGHT, down = true, repeatCount = 1))
+        mapper.onKey(KEYCODE_BUTTON_SELECT, down = false)
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_DPAD_RIGHT, down = true, repeatCount = 2))
+    }
+
+    @Test
     fun releaseAllClearsHotkeyState() {
         val mapper = InputMapper(withHotkey())
         mapper.onKey(KEYCODE_BUTTON_SELECT, down = true)

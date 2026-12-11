@@ -805,7 +805,10 @@ class EmuThread(
         val (path, save, finished) = request
         lastStateResult = if (save) NativeCore.saveState(path) else NativeCore.loadState(path)
         if (lastStateResult == true) {
-            if (save) RetroAchievements.saveProgress(path) else RetroAchievements.loadProgress(path)
+            if (save) {
+                StatePicture.save(path)
+                RetroAchievements.saveProgress(path)
+            } else RetroAchievements.loadProgress(path)
         }
         if (save && lastStateResult == true) onSaveDataChanged?.invoke()
         finished?.invoke(lastStateResult == true)

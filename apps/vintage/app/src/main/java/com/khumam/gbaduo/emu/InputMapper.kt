@@ -62,7 +62,14 @@ class InputMapper(
     @Volatile private var tapBit = 0
 
     fun onKey(keyCode: Int, down: Boolean, repeatCount: Int = 0): KeyResult {
-        if (repeatCount > 0) return if (handles(keyCode)) KeyResult.Consumed else KeyResult.Ignored
+        if (repeatCount > 0) {
+            // Held, the slot hotkeys keep stepping: there are too many slots to press through one by one.
+            if (down && hotkeyDown && keyCode in swallowed) {
+                val held = scheme.hotkeyActionFor(keyCode)
+                if (held == HotkeyAction.NEXT_SLOT || held == HotkeyAction.PREV_SLOT) return KeyResult.Action(held)
+            }
+            return if (handles(keyCode)) KeyResult.Consumed else KeyResult.Ignored
+        }
 
         if (keyCode == scheme.hotkeyButton) {
             if (down) {

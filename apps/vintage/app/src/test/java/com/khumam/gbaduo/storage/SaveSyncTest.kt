@@ -54,6 +54,20 @@ class SaveSyncTest {
     }
 
     @Test
+    fun slotPicturesTravelAndAnOverwrittenStateIsCopiedAgain() {
+        val local = tempDir("local")
+        val remote = tempDir("remote")
+        write(local, "states/slot200.ss", "state-1")
+        write(local, "states/slot200.ss.png", "picture-1")
+        assertTrue(sync(local, remote).ok)
+        assertEquals("picture-1", read(remote, "states/slot200.ss.png"))
+        assertEquals(emptyList<String>(), sync(local, remote).copiedOut)
+        write(local, "states/slot200.ss", "state-2", now + 60000)
+        assertEquals(listOf("states/slot200.ss"), sync(local, remote).copiedOut)
+        assertEquals("state-2", read(remote, "states/slot200.ss"))
+    }
+
+    @Test
     fun firstSyncCopiesEverythingOut() {
         val local = tempDir("local")
         val remote = tempDir("remote")

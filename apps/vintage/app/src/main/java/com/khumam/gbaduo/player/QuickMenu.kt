@@ -7,6 +7,7 @@ import com.khumam.gbaduo.emu.EmuThread
 import com.khumam.gbaduo.emu.ShaderChoice
 import com.khumam.gbaduo.emu.ShaderPreset
 import com.khumam.gbaduo.emu.TiltShift
+import com.khumam.gbaduo.storage.GameStorage
 import java.text.DateFormat
 import java.util.Date
 
@@ -209,12 +210,9 @@ class QuickMenu(
 
     private fun showSlotPicker(save: Boolean) {
         val df = DateFormat.getDateTimeInstance()
-        val labels = (1..9).map { slot ->
-            if (states.slotExists(slot)) context.getString(R.string.slot_n, slot) + " — ${df.format(Date(states.slotModified(slot)))}"
-            else context.getString(R.string.slot_empty, slot)
-        }.toMutableList()
-        val paths = (1..9).map { states.slotPath(it) }.toMutableList()
-        // After slot 9: the state Auto save writes when the game is left. Saving here overwrites it.
+        val labels = mutableListOf<String>()
+        val paths = mutableListOf<String>()
+        // Before the slots, so it isn't 200 rows down: the state Auto save writes when the game is left. Saving here overwrites it.
         states.auto?.let {
             labels += context.getString(R.string.state_auto, df.format(Date(it.lastModified())))
             paths += it.absolutePath
@@ -225,14 +223,25 @@ class QuickMenu(
             paths += it.absolutePath
         }
 
-        val rows = labels.mapIndexed { which, label ->
+        // Saving offers every slot; loading only the ones with something in them. The cursor starts on the current slot.
+        var focus = 0
+        for (slot in 1..GameStorage.SLOTS) {
+            val used = states.slotExists(slot)
+            if (!save && !used) continue
+            if (slot == states.currentSlot) focus = labels.size
+            labels += if (used) context.getString(R.string.slot_n, slot) + " — ${df.format(Date(states.slotModified(slot)))}"
+                else context.getString(R.string.slot_empty, slot)
+            paths += states.slotPath(slot)
+        }
+
+        val rows = labels.mapIndexed<String, Pair<String, () -> Unit>> { which, label ->
             label to {
                 emu.requestState(paths[which], save)
                 emu.paused = false
             }
-        }
+        }.ifEmpty { listOf(context.getString(R.string.no_save_states) to { emu.paused = false }) }
         val title = context.getString(if (save) R.string.save_state else R.string.load_state)
-        dialog = PixelMenuDialog(context, title, rows)
+        dialog = PixelMenuDialog(context, title, rows, focusIndex = focus)
             .apply { setOnCancelListener { emu.paused = false } }
             .also { it.show() }
     }

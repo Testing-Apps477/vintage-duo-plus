@@ -56,9 +56,16 @@ class SaveSync(
 
     private data class Base(val hash: String, val localSize: Long, val localModified: Long, val remoteSize: Long, val remoteModified: Long)
 
+    /** The save folder's subfolders, kept for one sync: each lists its files once instead of once per file. */
+    private val remoteDirs = mutableMapOf<String, SyncDir>()
+
+    private fun remoteSubdir(name: String, create: Boolean): SyncDir? =
+        remoteDirs[name] ?: remote.subdir(name, create)?.also { remoteDirs[name] = it }
+
     fun sync(direction: Direction): Result {
+        remoteDirs.clear()
         recoverInterrupted(remote)
-        remote.subdir(STATES, create = false)?.let(::recoverInterrupted)
+        remoteSubdir(STATES, create = false)?.let(::recoverInterrupted)
 
         val base = loadBase()
         val out = mutableListOf<String>()
@@ -87,7 +94,7 @@ class SaveSync(
     private fun syncFile(path: String, base: MutableMap<String, Base>, direction: Direction): Action {
         val (dirName, name) = split(path)
         val localDir = if (dirName == null) local else local.subdir(dirName, create = false)
-        val remoteDir = if (dirName == null) remote else remote.subdir(dirName, create = false)
+        val remoteDir = if (dirName == null) remote else remoteSubdir(dirName, create = false)
         val l = localDir?.entry(name)?.takeIf { !it.isDir }
         val r = remoteDir?.entry(name)?.takeIf { !it.isDir }
         val b = base[path]
@@ -97,7 +104,11 @@ class SaveSync(
             return Action.NONE
         }
 
-        val localHash = l?.let { hash(localDir!!, name) }
+        // A state that still has the size and time of its last sync is unchanged: no need to read hundreds of them each time.
+        val localHash = l?.let {
+            if (dirName == STATES && b != null && it.size == b.localSize && it.modified == b.localModified) b.hash
+            else hash(localDir!!, name)
+        }
         val localChanged = l != null && (b == null || localHash != b.hash)
         val remoteChanged = r != null && (b == null || r.size != b.remoteSize || r.modified != b.remoteModified)
 
@@ -118,7 +129,7 @@ class SaveSync(
         return when {
             // Also when it's gone from the save folder while unchanged here: it's put back.
             l != null && (r == null || (localChanged && !remoteChanged)) -> {
-                copyOut(dirName, name, localHash!!, base, path)
+                copyOut(dirName, name, l, localHash!!, base, path)
                 Action.OUT
             }
             r != null && (l == null || (remoteChanged && !localChanged)) -> {
@@ -150,7 +161,7 @@ class SaveSync(
             if (!remoteDir.rename(name, conflictName)) {
                 copyBetween(remoteDir, name, remoteDir, conflictName)
             }
-            copyOut(dirName, name, localHash, base, path)
+            copyOut(dirName, name, l, localHash, base, path)
         } else {
             // This device's version is kept in the save folder as the conflict copy.
             copyBetween(localDir, name, remoteDir, conflictName)
@@ -159,11 +170,11 @@ class SaveSync(
         return Action.CONFLICT
     }
 
-    private fun copyOut(dirName: String?, name: String, hash: String, base: MutableMap<String, Base>, path: String) {
+    /** [l] is the file as it was before [hash] was taken: one written again meanwhile then looks changed next time. */
+    private fun copyOut(dirName: String?, name: String, l: SyncEntry, hash: String, base: MutableMap<String, Base>, path: String) {
         val from = if (dirName == null) local else local.subdir(dirName, create = false) ?: throw IOException("no $dirName")
-        val to = if (dirName == null) remote else remote.subdir(dirName, create = true) ?: throw IOException("can't create $dirName")
+        val to = if (dirName == null) remote else remoteSubdir(dirName, create = true) ?: throw IOException("can't create $dirName")
         copyBetween(from, name, to, name)
-        val l = from.entry(name) ?: throw IOException("$path vanished")
         val r = to.entry(name) ?: throw IOException("$path not written")
         base[path] = Base(hash, l.size, l.modified, r.size, r.modified)
     }
@@ -249,7 +260,7 @@ class SaveSync(
         scan(local, null)
         scan(remote, null)
         scan(local.subdir(STATES, create = false), STATES)
-        scan(remote.subdir(STATES, create = false), STATES)
+        scan(remoteSubdir(STATES, create = false), STATES)
         // Files the record knows about but which are gone on both sides drop out by themselves.
         return paths
     }
@@ -313,7 +324,7 @@ class SaveSync(
         const val BASE_FILE = ".sync.json"
         private const val PARTIAL = ".partial"
         private const val OLD = ".old"
-        private val STATE_NAME = Regex("slot\\d+\\.ss(?:\\.ra)?")
+        private val STATE_NAME = Regex("slot\\d+\\.ss(?:\\.ra|\\.png)?")
 
         /** True when [a] and [b] hold the same tracked files with the same bytes. For checking a first-time move. */
         fun sameContents(a: SyncDir, b: SyncDir): Boolean {

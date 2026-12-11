@@ -56,10 +56,18 @@ class HotkeyActions(
         activity.runOnUiThread { notes.show(text) }
     }
 
+    /** A note with the slot's picture above it. */
+    private fun slotNote(textRes: Int, slot: Int) {
+        activity.runOnUiThread {
+            val noPicture = if (states.slotExists(slot)) R.string.slot_no_picture else R.string.slot_picture_empty
+            notes.showPicture(activity.getString(textRes, slot), states.slotPicture(slot), activity.getString(noPicture))
+        }
+    }
+
     private fun quickSave() {
         val slot = storage.currentSlot
         emu.requestState(states.slotPath(slot), save = true) { ok ->
-            note(if (ok) R.string.hotkey_saved else R.string.hotkey_save_failed, slot)
+            if (ok) slotNote(R.string.hotkey_saved, slot) else note(R.string.hotkey_save_failed, slot)
         }
     }
 
@@ -75,9 +83,9 @@ class HotkeyActions(
     }
 
     private fun moveSlot(step: Int) {
-        val slot = (storage.currentSlot - 1 + step + SLOTS) % SLOTS + 1
+        val slot = (storage.currentSlot - 1 + step + GameStorage.SLOTS) % GameStorage.SLOTS + 1
         storage.currentSlot = slot
-        note(if (states.slotExists(slot)) R.string.hotkey_slot else R.string.hotkey_slot_none, slot)
+        slotNote(if (states.slotExists(slot)) R.string.hotkey_slot else R.string.hotkey_slot_none, slot)
     }
 
     private fun confirmExit() {
@@ -90,9 +98,5 @@ class HotkeyActions(
             .setOnCancelListener { emu.paused = false }
             .setOnDismissListener { if (!activity.isFinishing) emu.paused = false }
             .show()
-    }
-
-    private companion object {
-        const val SLOTS = 9
     }
 }

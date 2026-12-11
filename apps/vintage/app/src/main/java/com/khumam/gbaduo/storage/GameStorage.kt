@@ -25,10 +25,13 @@ class GameStorage private constructor(val dir: File) {
     /** Every per-game setting, in `settings.json`. */
     val settings: GameSettings get() = GameSettings(File(dir, "settings.json"))
 
-    /** The save state slot (1..9) that quick save and quick load use. Invalid or missing is 1. */
+    /** The picture of the game when [state] was saved, beside it. */
+    fun statePicture(state: File): File = File("${state.path}.png")
+
+    /** The save state slot (1..[SLOTS]) that quick save and quick load use. Invalid or missing is 1. */
     var currentSlot: Int
-        get() = settings.getInt(GameSettingsKeys.SLOT)?.takeIf { it in 1..9 } ?: 1
-        set(value) = settings.put(GameSettingsKeys.SLOT, value.coerceIn(1, 9))
+        get() = settings.getInt(GameSettingsKeys.SLOT)?.takeIf { it in 1..SLOTS } ?: 1
+        set(value) = settings.put(GameSettingsKeys.SLOT, value.coerceIn(1, SLOTS))
 
     /** Written when the game is left (Auto save) and loaded when it opens (Auto load); shown in the quick menu as its own slot. */
     val autoState: File get() = File(statesDir, "auto.ss")
@@ -93,6 +96,9 @@ class GameStorage private constructor(val dir: File) {
         }
 
     companion object {
+        /** How many numbered save state slots a game has. */
+        const val SLOTS = 200
+
         private const val MAX_TITLE_LENGTH = 48
         private const val MEMORY_WRITE = "memory-write"
         private const val ALLOWED = "allowed"
