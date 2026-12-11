@@ -164,7 +164,7 @@ The **Get from the web…** list for each console is `plus/<console>/companions.
   "version": "1.0.0",
   "author": "your-github-name",
   "official": false,
-  "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/my-game-companion-1.0.0.zip",
+  "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/my-game-companion-1.0.0.zip",
   "sha256": "the zip's SHA-256, in lowercase hex",
   "games": [{ "title": "My Game", "region": "US", "crc32": ["0123ABCD"] }],
   "canModifyGame": false,

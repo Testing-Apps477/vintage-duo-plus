@@ -52,7 +52,7 @@ class CreditsActivity : PixelPage() {
         link("libretro-database", "https://github.com/libretro/libretro-database")
 
         section(R.string.credits_packs_title, R.string.credits_packs)
-        link(getString(R.string.credits_readme_link), "https://github.com/BlazeRunner2019/vintage-duo-plus#credits")
+        link(getString(R.string.credits_readme_link), "https://github.com/Testing-Apps477/vintage-duo-plus#credits")
 
         note(getString(R.string.credits_license), top = 24)
         focusFirst(first)

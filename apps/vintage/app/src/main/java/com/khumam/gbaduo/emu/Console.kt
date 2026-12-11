@@ -58,7 +58,7 @@ enum class Console(
     }
 }
 
-private fun catalog(id: String) = "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/$id/companions.json"
+private fun catalog(id: String) = "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/$id/companions.json"
 
 /**
  * Loads one console's native library. Every library exports the same JNI calls, so a process can hold only one:

@@ -133,7 +133,7 @@ class AboutActivity : PixelPage() {
             Thanks("The font makers", "Silkscreen by Jason Kottke and IBM Plex Mono by IBM, both under the SIL Open Font License.",
                 "Silkscreen", "https://kottke.org/plus/type/silkscreen/"),
             Thanks("The dual-screen handheld community", "Everyone who tested, reported problems and suggested companion packs.",
-                "Vintage Duo Plus on GitHub", "https://github.com/BlazeRunner2019/vintage-duo-plus"),
+                "Vintage Duo Plus on GitHub", "https://github.com/Testing-Apps477/vintage-duo-plus"),
         )
     }
 

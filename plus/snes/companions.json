@@ -8,7 +8,7 @@
       "version": "1.0.0",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.0.0.zip",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.0.0.zip",
       "sha256": "e04ab39cc9bbbdc9886c97a122b2b74aa55ddd6ce2cc669e3ce8b6eca5c5d907",
       "games": [
         {
@@ -30,7 +30,7 @@
       "version": "1.2.1",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.2.1.zip",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.2.1.zip",
       "sha256": "bde6f2cfc95333217199dc9989a5dccf80039ef0a88ac25014d4842fc6c62828",
       "games": [
         {
@@ -51,7 +51,7 @@
       "version": "1.1.0",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/BlazeRunner2019/vintage-duo-plus/refs/heads/main/plus/snes/super-metroid-companion-1.1.0.zip",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/super-metroid-companion-1.1.0.zip",
       "sha256": "6b598d6d116f8cb1dfc35cca945e87b7fed474d8d98318500e370025b9c939f6",
       "games": [
         {
