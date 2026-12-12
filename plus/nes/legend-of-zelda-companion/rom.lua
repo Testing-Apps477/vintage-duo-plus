@@ -236,6 +236,7 @@ function M.levelInfo(n, quest)
     if c ~= 0xFF then info.cellars[#info.cellars + 1] = c end
   end
   for i = 0, 3 do info.itemPos[i] = at(0x29 + i) end
+  info.raw = at
   return info
 end
 
@@ -279,6 +280,28 @@ function M.level(n, quest)
     end
   end
   table.sort(order)
+  -- A level whose cellar list misses a cellar (Level 3's raft, first quest): on the stairs the game searches
+  -- the list for a cellar whose A or B is this room, and runs past the list's end into the rest of the level
+  -- info, with the attribute tables laid out one after another. Do the same search from every room, and keep
+  -- an item cellar (A == B == the room) it lands on that isn't a room of the level.
+  local inLevel = {}
+  for _, r in ipairs(order) do inLevel[r] = true end
+  local listed = {}
+  for _, c in ipairs(info.cellars) do listed[c] = true end
+  for _, r in ipairs(order) do
+    if not cellarOf[r] and not links[r] then
+      for x = 0, 0xFB - 0x34 do
+        local y = info.raw(0x34 + x)
+        if blk:byte(y + 1) == r or blk:byte(128 + y + 1) == r then
+          if y < 128 and not listed[y] and not inLevel[y] and A(0, y) == r and A(1, y) == r then
+            local it = A(4, y) & 0x1F
+            if it ~= 3 then cellarOf[r] = y end
+          end
+          break
+        end
+      end
+    end
+  end
   local out = { info = info, rooms = {}, byId = {}, links = links, cellarOf = cellarOf, A = A }
   for _, r in ipairs(order) do
     local a, bb, d, e, f = A(0, r), A(1, r), A(3, r), A(4, r), A(5, r)

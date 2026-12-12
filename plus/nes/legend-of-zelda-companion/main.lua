@@ -260,7 +260,9 @@ local function roomLines(L, room, quest)
   end
   if room.cellar then
     local taken = roomFlags(L, room.cellar) & 0x10 ~= 0
-    lines[#lines + 1] = { t = "Stairs" .. (room.push and " under the push block" or "") .. " to a cellar with " .. (D.ITEM[room.cellarItem] or "an item") .. (taken and " (taken)" or ""), cls = taken and "dim" or "secret" }
+    local name = D.ITEM[room.cellarItem] or "An item"
+    lines[#lines + 1] = taken and { t = name .. " (taken), down the stairs", cls = "dim" }
+      or { t = "! " .. name .. ": take the stairs" .. (room.push and " (push the block to open them)" or "") .. " down to the room below", cls = "item" }
   end
   if room.links then
     for _, to in ipairs(room.links) do lines[#lines + 1] = { t = "Stairs" .. (room.push and " under the push block" or "") .. ": a passage to room " .. label(to), cls = "secret" } end
@@ -370,7 +372,11 @@ local function dungeonPage(ui, st, out)
   local here = st.uw and st.level == n and st.room or -1
   local rooms, doors = {}, {}
   local remaining = {}
-  for _, it in ipairs(levelItems(L)) do if not it.taken then remaining[it.room] = remaining[it.room] or it end end
+  for _, it in ipairs(levelItems(L)) do
+    -- a key item (one down the stairs included) wins the room's letter over a key or rupees
+    local cur = remaining[it.room]
+    if not it.taken and (not cur or (it.cellar and D.KEY_ITEM[it.item] and not D.KEY_ITEM[cur.item])) then remaining[it.room] = it end
+  end
   for _, room in ipairs(L.rooms) do
     local x0, y0 = ox + (room.x - minx) * cw, oy + (room.y - miny) * ch
     local fl = roomFlags(L, room.id)

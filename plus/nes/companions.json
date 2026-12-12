@@ -5,11 +5,11 @@
       "id": "legend-of-zelda-companion",
       "title": "The Legend of Zelda Companion",
       "description": "World map, dungeons, secrets and caves read from your own cartridge, for the first and second quests. USA Rev 1.",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/nes/legend-of-zelda-companion-0.6.1.zip",
-      "sha256": "4d0a1bac74e4e9d300854e030eb9f00554aede14ecb7146789a2f8887a59375b",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/nes/legend-of-zelda-companion-0.6.2.zip",
+      "sha256": "246eb57f3bdbd3795ba771e434992759e3b6f83a620d95302b8dac94d1e1d196",
       "games": [
         {
           "title": "The Legend of Zelda",
