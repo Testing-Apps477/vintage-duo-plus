@@ -101,9 +101,17 @@ jobs:
           echo "BUILD=$build" >> "$GITHUB_ENV"
           store="$RUNNER_TEMP/ss.p12"
           if [ -n "$SS_KEYSTORE_B64" ]; then
-            echo "$SS_KEYSTORE_B64" | base64 -d > "$store"
+            # Accept certutil output from Windows too: drop its BEGIN/END lines and any line breaks.
+            printf '%s' "$SS_KEYSTORE_B64" | grep -v -- '-----' | tr -d ' \r\n' | base64 -d > "$store" \
+              || { echo "::error::The keystore secret is not valid base64."; exit 1; }
             pass="${SS_KEYSTORE_PASSWORD:-android}"
-            alias=$(keytool -list -keystore "$store" -storetype PKCS12 -storepass "$pass" | awk -F, '/PrivateKeyEntry/{print $1; exit}')
+            listing=$(keytool -list -keystore "$store" -storetype PKCS12 -storepass "$pass" 2>&1 || true)
+            alias=$(printf '%s\n' "$listing" | awk -F, '/PrivateKeyEntry/{print $1; exit}')
+            if [ -z "$alias" ]; then
+              echo "::error::Could not open the keystore from the secrets (wrong password or damaged file). keytool said: $(printf '%s' "$listing" | grep -i error | head -n 1)"
+              exit 1
+            fi
+            keytool -list -v -keystore "$store" -storetype PKCS12 -storepass "$pass" -alias "$alias" | grep -E 'SHA256:' | head -n 1
           else
             echo "::warning::No keystore secret for ${{ inputs.app }}: signing with a one-off key."
             pass=$(openssl rand -hex 16)
