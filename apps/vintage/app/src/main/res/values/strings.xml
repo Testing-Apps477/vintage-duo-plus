@@ -200,7 +200,7 @@
     <string name="unlock_sound_reset">Use built-in chime</string>
     <string name="unlock_sound_reset_summary">Forget the chosen file</string>
     <string name="unlock_sound_volume">Unlock sound volume</string>
-    <string name="unlock_sound_test">Test sound</string>
+    <string name="unlock_sound_test">Test unlock sound</string>
     <string name="unlock_sound_test_summary">Play the unlock sound now</string>
     <string name="unlock_sound_note">Its volume is a share of the game\'s volume, so the device volume still applies. A file you choose plays for up to 6 seconds. If it\'s moved or deleted, the built-in chime plays instead.</string>
     <string name="popup_size_title">Popup size</string>
@@ -222,6 +222,14 @@
     <string name="set_sound_builtin">Built-in fanfare. Choose a sound file from your device</string>
     <string name="set_sound_reset">Use built-in fanfare</string>
     <string name="set_sound_volume">Set complete volume</string>
+    <string name="set_sound_test">Test set complete sound</string>
+    <string name="popup_preview_unlock">Preview unlock popup</string>
+    <string name="popup_preview_unlock_summary">Show a sample unlock popup at this size and opacity</string>
+    <string name="popup_preview_set">Preview set complete popup</string>
+    <string name="popup_preview_set_summary">Show a sample set complete popup at this size and opacity</string>
+    <string name="popup_preview_title">Test achievement</string>
+    <string name="popup_preview_description">This is how an unlock looks in game.</string>
+    <string name="popup_preview_game">Test game</string>
     <string name="set_sound_test_summary">Play the set complete sound now</string>
     <string name="set_sound_note">Plays with the big popup when you earn every achievement in a set or subset. A file you choose plays for up to 10 seconds. If it\'s moved or deleted, the built-in fanfare plays instead.</string>
     <plurals name="ra_set_complete_kicker">

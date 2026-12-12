@@ -109,6 +109,17 @@ class AchievementPopups(
         enqueue(Popup("", done.gameTitle, null, 0, done.imageUrl, SET_COMPLETE_MILLIS, done = done))
     }
 
+    /** Settings preview: a sample unlock popup, with the unlock sound if it is on. */
+    fun previewUnlock() {
+        enqueue(Popup(context.getString(R.string.ra_unlocked), context.getString(R.string.popup_preview_title),
+            context.getString(R.string.popup_preview_description), 10, "", 5000, sound = true))
+    }
+
+    /** Settings preview: a sample set complete popup, with the set complete sound if it is on. */
+    fun previewSetComplete() {
+        onSetCompleted(RetroAchievements.SetCompletion(false, context.getString(R.string.popup_preview_game), null, "", 48, 805, false))
+    }
+
     /** Any button: the set complete popup goes away early, and the next popup shows. */
     fun closeSetComplete() {
         closeBig?.invoke()

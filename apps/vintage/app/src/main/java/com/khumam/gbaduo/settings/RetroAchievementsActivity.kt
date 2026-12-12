@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.khumam.gbaduo.R
 import com.khumam.gbaduo.achievements.AchievementPopupStyle
+import com.khumam.gbaduo.achievements.AchievementPopups
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.PickedSound
 import com.khumam.gbaduo.achievements.SetCompleteSound
@@ -60,6 +61,11 @@ class RetroAchievementsActivity : PixelPage() {
 
     private val listener: (RetroAchievements.State) -> Unit = { render(it) }
 
+    /** Sample popups over this page, at the chosen size and opacity, with their sounds. */
+    private val previewPopups by lazy {
+        AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout, playtime = { PREVIEW_PLAYTIME })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RetroAchievements.init(this)
@@ -97,15 +103,21 @@ class RetroAchievementsActivity : PixelPage() {
         renderHardcore()
         note(getString(R.string.hardcore_rules), top = 6)
 
-        soundCards(unlockBlock, R.string.unlock_sound_title, R.string.unlock_sound_reset, R.string.unlock_sound_test_summary)
+        soundCards(unlockBlock, R.string.unlock_sound_title, R.string.unlock_sound_reset, R.string.unlock_sound_test, R.string.unlock_sound_test_summary)
         note(getString(R.string.unlock_sound_note), top = 6)
 
-        soundCards(setBlock, R.string.set_sound_title, R.string.set_sound_reset, R.string.set_sound_test_summary)
+        soundCards(setBlock, R.string.set_sound_title, R.string.set_sound_reset, R.string.set_sound_test, R.string.set_sound_test_summary)
         note(getString(R.string.set_sound_note), top = 6)
 
         popupSizeSummary = menuCard(R.drawable.ic_trophy, Pixel.MINT, getString(R.string.popup_size_title), "") { chooseSize() }.second
         popupOpacitySummary = menuCard(R.drawable.ic_trophy, Pixel.MINT, getString(R.string.popup_opacity_title), "") { chooseOpacity() }.second
         renderPopupStyle()
+        menuCard(R.drawable.ic_play, Pixel.MINT, getString(R.string.popup_preview_unlock), getString(R.string.popup_preview_unlock_summary)) {
+            previewPopups.previewUnlock()
+        }
+        menuCard(R.drawable.ic_play, Pixel.MINT, getString(R.string.popup_preview_set), getString(R.string.popup_preview_set_summary)) {
+            previewPopups.previewSetComplete()
+        }
         note(getString(R.string.popup_style_note), top = 6)
         note(getString(R.string.ra_softcore), top = 8)
         note(getString(R.string.ra_privacy), top = 8)
@@ -116,6 +128,11 @@ class RetroAchievementsActivity : PixelPage() {
     override fun onStart() {
         super.onStart()
         RetroAchievements.addStateListener(listener)
+    }
+
+    override fun onDestroy() {
+        previewPopups.detach()
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -133,7 +150,7 @@ class RetroAchievementsActivity : PixelPage() {
         renderHardcore()
     }
 
-    private fun soundCards(block: SoundBlock, title: Int, resetTitle: Int, testSummary: Int) {
+    private fun soundCards(block: SoundBlock, title: Int, resetTitle: Int, testTitle: Int, testSummary: Int) {
         block.summary = menuCard(R.drawable.ic_trophy, Pixel.YELLOW, getString(title), "") {
             block.sound.setEnabled(this, !block.sound.enabled(this))
             renderSound(block)
@@ -145,7 +162,7 @@ class RetroAchievementsActivity : PixelPage() {
             renderSound(block)
         }.first
         block.volume = menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(block.volumeTitle), "") { chooseVolume(block) }.second
-        menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(R.string.unlock_sound_test), getString(testSummary)) {
+        menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(testTitle), getString(testSummary)) {
             block.sound.play(this)
         }
         renderSound(block)
@@ -279,5 +296,7 @@ class RetroAchievementsActivity : PixelPage() {
     private companion object {
         const val REQUEST_PICK_SOUND = 41
         const val REQUEST_PICK_SET_SOUND = 42
+        /** 12h 34m, for the sample set complete popup. */
+        const val PREVIEW_PLAYTIME = (12 * 60 + 34) * 60_000L
     }
 }
