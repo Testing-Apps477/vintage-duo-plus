@@ -27,5 +27,5 @@ jobs:
       apk-name: Vintage-Duo-Plus.apk
       notes: "Vintage Duo Plus: GBA, GB, GBC, SNES, NES, DS and PS1 in one app, full-screen Single Screen build."
     secrets:
-      keystore: ${{ secrets.VDP_KEYSTORE_B64 }}
-      keystore-password: ${{ secrets.VDP_KEYSTORE_PASSWORD }}
+      keystore: ${{ secrets.VINTAGE_SS_KEYSTORE_B64 }}
+      keystore-password: ${{ secrets.VINTAGE_SS_KEYSTORE_PASSWORD }}
