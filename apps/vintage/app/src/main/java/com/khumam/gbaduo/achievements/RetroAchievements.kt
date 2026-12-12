@@ -60,7 +60,21 @@ object RetroAchievements {
          * hidden. [id] is the achievement's id (0 for a progress hide); [progress] is "3/8" or "45%".
          */
         fun onIndicator(type: Int, id: Int, title: String?, progress: String?, badgeUrl: String?) {}
+
+        /** Every achievement of the main set ([subset] false) or of one subset was earned. */
+        fun onSetCompleted(done: SetCompletion) {}
     }
+
+    /** A finished set, for the big popup: the game, the set's own name and picture, and its totals. */
+    data class SetCompletion(
+        val subset: Boolean,
+        val gameTitle: String,
+        val setTitle: String?,
+        val imageUrl: String?,
+        val achievements: Int,
+        val points: Int,
+        val hardcore: Boolean,
+    )
 
     @Volatile var state: State = State.LoggedOut
         private set
@@ -217,32 +231,10 @@ object RetroAchievements {
             return
         }
         nativeCommand {
-            val list = org.json.JSONArray(RaNative.achievementList().toString(Charsets.UTF_8))
+            val sets = runCatching { AchievementSets.parse(RaNative.achievementList().toString(Charsets.UTF_8)) }.getOrNull()
             main.post {
                 if (activity.isFinishing || activity.isDestroyed) { onDismiss(); return@post }
-                val column = android.widget.LinearLayout(activity).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL; setPadding(24, 12, 24, 12)
-                }
-                val images = AchievementImages(java.io.File(activity.cacheDir, "ra-badges"))
-                for (i in 0 until list.length()) {
-                    val item = list.getJSONObject(i)
-                    val row = android.widget.LinearLayout(activity).apply { setPadding(0, 12, 0, 12) }
-                    val badge = android.widget.ImageView(activity)
-                    val size = (56 * activity.resources.displayMetrics.density).toInt()
-                    row.addView(badge, android.widget.LinearLayout.LayoutParams(size, size))
-                    images.load(badge, item.optString("badge"))
-                    row.addView(android.widget.TextView(activity).apply {
-                        text = (if (item.optBoolean("unlocked")) "Unlocked: " else "Locked: ") +
-                            item.optString("title") + " (" + item.optInt("points") + ")\n" + item.optString("description")
-                        textSize = 16f
-                    }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-                    column.addView(row)
-                }
-                if (list.length() == 0) column.addView(android.widget.TextView(activity).apply { text = gameSummary })
-                android.app.AlertDialog.Builder(activity).setTitle("RetroAchievements")
-                    .setView(android.widget.ScrollView(activity).apply { addView(column) })
-                    .setPositiveButton("Close") { _, _ -> onDismiss() }
-                    .setOnCancelListener { onDismiss() }.show().setOnDismissListener { images.close() }
+                AchievementListDialog(activity, sets, gameSummary).apply { setOnDismissListener { onDismiss() } }.show()
             }
         }
     }
@@ -327,6 +319,12 @@ object RetroAchievements {
     @JvmStatic
     fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?) {
         main.post { gameListeners.forEach { it.onEvent(type, title, description, points, badgeUrl) } }
+    }
+
+    @JvmStatic
+    fun onSetCompleted(subset: Boolean, gameTitle: String?, setTitle: String?, imageUrl: String?, achievements: Int, points: Int, hardcore: Boolean) {
+        val done = SetCompletion(subset, gameTitle.orEmpty(), setTitle, imageUrl, achievements, points, hardcore)
+        main.post { gameListeners.forEach { it.onSetCompleted(done) } }
     }
 
     @JvmStatic

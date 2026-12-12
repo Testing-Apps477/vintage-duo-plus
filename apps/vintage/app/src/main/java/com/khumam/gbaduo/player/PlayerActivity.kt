@@ -323,7 +323,11 @@ class PlayerActivity : Activity() {
             view.setAspectRatio(AspectSettings.default(this))
         }
         RetroAchievements.init(this)
-        achievementPopups = AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
+        achievementPopups = AchievementPopups(
+            findViewById(android.R.id.content) as android.widget.FrameLayout,
+            gameArea = { singleScreen?.gameScreenBounds() },
+            playtime = ::currentGamePlaytime,
+        )
             .also { it.attach() }
         achievementIndicators = AchievementIndicators(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
             .also { it.attach() }
@@ -887,8 +891,11 @@ class PlayerActivity : Activity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
         handleKeyEvent(event) || super.onKeyUp(keyCode, event)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        (singleScreen != null && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Any button closes the set complete popup early; the press still reaches the game.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) achievementPopups?.closeSetComplete()
+        return (singleScreen != null && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
+    }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
@@ -992,10 +999,19 @@ class PlayerActivity : Activity() {
     /** When this screen last came to the front, for the playtime total; 0 while it is not in front. */
     private var resumedAtMs = 0L
 
+    /** This game's play time so far, the stretch since it came to the front included. */
+    private fun currentGamePlaytime(): Long {
+        val name = intent.getStringExtra(EXTRA_ROM_FILE_NAME) ?: return 0L
+        val current = if (resumedAtMs != 0L) SystemClock.elapsedRealtime() - resumedAtMs else 0L
+        return GameMarksStore.gamePlaytime(this, name) + current
+    }
+
     override fun onPause() {
         resumed = false
         if (resumedAtMs != 0L) {
-            GameMarksStore.addPlaytime(this, SystemClock.elapsedRealtime() - resumedAtMs)
+            val played = SystemClock.elapsedRealtime() - resumedAtMs
+            GameMarksStore.addPlaytime(this, played)
+            intent.getStringExtra(EXTRA_ROM_FILE_NAME)?.let { GameMarksStore.addGamePlaytime(this, it, played) }
             resumedAtMs = 0L
         }
         super.onPause()

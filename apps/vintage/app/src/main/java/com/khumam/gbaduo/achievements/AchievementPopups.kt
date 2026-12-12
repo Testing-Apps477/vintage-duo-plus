@@ -21,6 +21,8 @@ import com.khumam.gbaduo.library.ui.PixelBoxDrawable
  */
 class AchievementPopups(
     private val container: FrameLayout,
+    /** This game's play time so far in milliseconds, for the set complete popup's stats. */
+    private val playtime: () -> Long = { 0L },
     /**
      * Where the game screen sits inside [container], in its coordinates; null means the whole
      * container. SS passes its game area so popups stay on the game half, not the companion.
@@ -51,9 +53,14 @@ class AchievementPopups(
         val points: Int,
         val imageUrl: String?,
         val millis: Long,
-        /** Unlocks and mastery play the unlock sound as they appear, if it is on. */
+        /** Unlocks play the unlock sound as they appear, if it is on. */
         val sound: Boolean = false,
+        /** A finished set: shown as the big set complete popup instead. */
+        val done: RetroAchievements.SetCompletion? = null,
     )
+
+    /** Closes the set complete popup early, if it is showing. */
+    private var closeBig: (() -> Unit)? = null
 
     fun attach() {
         RetroAchievements.addStateListener(accountListener)
@@ -67,6 +74,7 @@ class AchievementPopups(
         showing?.animate()?.cancel()
         showing?.let(container::removeView)
         showing = null
+        closeBig = null
         images.close()
     }
 
@@ -85,6 +93,7 @@ class AchievementPopups(
         when (type) {
             RetroAchievements.EVENT_ACHIEVEMENT ->
                 enqueue(Popup(context.getString(R.string.ra_unlocked), title ?: "", description, points, badgeUrl, 5000, sound = true))
+            // Only when achievements.c has no onSetCompleted to call; otherwise that brings the big popup.
             RetroAchievements.EVENT_GAME_COMPLETED ->
                 enqueue(Popup(context.getString(R.string.ra_mastered), title ?: "", null, 0, null, 5000, sound = true))
             RetroAchievements.EVENT_DISCONNECTED ->
@@ -96,6 +105,15 @@ class AchievementPopups(
         }
     }
 
+    override fun onSetCompleted(done: RetroAchievements.SetCompletion) {
+        enqueue(Popup("", done.gameTitle, null, 0, done.imageUrl, SET_COMPLETE_MILLIS, done = done))
+    }
+
+    /** Any button: the set complete popup goes away early, and the next popup shows. */
+    fun closeSetComplete() {
+        closeBig?.invoke()
+    }
+
     private fun enqueue(popup: Popup) {
         queue.addLast(popup)
         if (showing == null) showNext()
@@ -104,6 +122,7 @@ class AchievementPopups(
     private fun showNext() {
         val popup = queue.removeFirstOrNull() ?: return
         scale = AchievementPopupStyle.size(context).scale
+        popup.done?.let { showSetComplete(popup, it); return }
         val view = build(popup)
         showing = view
         val area = popupArea()
@@ -133,6 +152,180 @@ class AchievementPopups(
                 showNext()
             }.start()
         }, popup.millis)
+    }
+
+    /**
+     * The set complete popup: the game area dims, gold rays (purple for a subset) turn behind a big
+     * card and pixel sparkles burst out. Tap or any button closes it early; otherwise it stays
+     * [SET_COMPLETE_MILLIS].
+     */
+    private fun showSetComplete(popup: Popup, done: RetroAchievements.SetCompletion) {
+        val area = popupArea()
+        val root = FrameLayout(context).apply {
+            isClickable = true
+            clipChildren = false
+        }
+        val accent = if (done.subset) Pixel.PURPLE_LIGHT else Pixel.YELLOW
+        val celebration = SetCompleteCelebration(context, accent, motion)
+        root.addView(celebration, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val width = minOf(dp(400f), area.width() - Pixel.dp(context, 24f).toInt()).coerceAtLeast(1)
+        val card = buildSetCompleteCard(done)
+        card.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        // On a short game screen (a DS screen, a small window) the whole card shrinks to fit.
+        val room = area.height() - Pixel.dp(context, 16f)
+        val fit = if (card.measuredHeight > room) (room / card.measuredHeight).coerceAtLeast(0.4f) else 1f
+        card.scaleX = fit
+        card.scaleY = fit
+        root.addView(card, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        showing = root
+        container.addView(root, FrameLayout.LayoutParams(area.width(), area.height(), Gravity.TOP or Gravity.START)
+            .apply { setMargins(area.left, area.top, 0, 0) })
+        SetCompleteSound.playForSetComplete(context)
+
+        val duration = if (motion) 260L else 0L
+        root.alpha = if (motion) 0f else 1f
+        if (motion) {
+            card.scaleX = fit * 0.85f
+            card.scaleY = fit * 0.85f
+            card.animate().scaleX(fit).scaleY(fit).setDuration(320L).setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+        }
+        root.animate().alpha(1f).setDuration(duration).setInterpolator(easeOut)
+            .setUpdateListener { container.requestTransparentRegion(root) }
+            .withEndAction { container.requestTransparentRegion(root) }
+            .start()
+        var closed = false
+        val close = {
+            if (!closed) {
+                closed = true
+                closeBig = null
+                root.animate().cancel()
+                root.animate().alpha(0f).setDuration(duration).withEndAction {
+                    celebration.stop()
+                    container.removeView(root)
+                    container.requestTransparentRegion(container)
+                    if (showing === root) showing = null
+                    showNext()
+                }.start()
+            }
+        }
+        closeBig = close
+        root.setOnClickListener { close() }
+        root.postDelayed({ close() }, popup.millis)
+    }
+
+    private fun buildSetCompleteCard(done: RetroAchievements.SetCompletion): View {
+        val rim = if (done.subset) Pixel.PURPLE_LIGHT else Pixel.YELLOW
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
+                PixelBoxDrawable(context, Pixel.INK, shadowDp = 0f, borderDp = 3f * scale, border = if (done.subset) Pixel.YELLOW else Pixel.PINK),
+                PixelBoxDrawable(context, Pixel.INK, shadowDp = 0f, borderDp = 4f * scale, border = rim),
+            )).apply { val inset = dp(6f); setLayerInset(1, inset, inset, inset, inset) }
+            setPadding(dp(22f), dp(18f), dp(22f), dp(18f))
+        }
+        val count = done.achievements
+        card.addView(text(
+            if (done.subset) context.getString(R.string.ra_set_complete_kicker_subset)
+            else context.resources.getQuantityString(R.plurals.ra_set_complete_kicker, count, count),
+            display = true, size = 10f, color = if (done.subset) Pixel.YELLOW else Pixel.PINK, spacing = 0.2f,
+        ))
+        card.addView(text(
+            context.getString(when {
+                done.subset -> R.string.ra_subset_completed
+                done.hardcore -> R.string.ra_set_mastered
+                else -> R.string.ra_set_completed
+            }),
+            display = true, size = 19f, color = if (done.subset) Pixel.ON_INK else Pixel.YELLOW, spacing = 0.15f,
+        ), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2f) })
+
+        val iconSize = if (done.subset) 96f else 112f
+        val icon = ImageView(context).apply {
+            background = android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(
+                PixelBoxDrawable(context, Pixel.INK, shadowDp = 0f, borderDp = 3f * scale, border = if (done.subset) Pixel.PURPLE else Pixel.YELLOW_SOFT),
+                PixelBoxDrawable(context, Pixel.PURPLE_DARK, shadowDp = 0f, borderDp = 4f * scale, border = rim),
+            )).apply { val inset = dp(5f); setLayerInset(1, inset, inset, inset, inset) }
+            val pad = dp(9f)
+            setPadding(pad, pad, pad, pad)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        card.addView(icon, LinearLayout.LayoutParams(dp(iconSize + 10f), dp(iconSize + 10f)).apply { topMargin = dp(12f); bottomMargin = dp(10f) })
+        done.imageUrl?.let { images.load(icon, it) } ?: icon.setImageResource(R.drawable.retroachievements_mark)
+
+        card.addView(text(done.gameTitle, size = 18f, color = Pixel.ON_INK, weight = 600, lines = 2))
+        card.addView(text(
+            if (done.subset) "[${done.setTitle.orEmpty()}]" else context.getString(R.string.ra_set_complete_main),
+            size = 12f, color = if (done.subset) Pixel.YELLOW else Pixel.ON_INK_SOFT, weight = if (done.subset) 600 else 400, lines = 2,
+        ))
+
+        val stats = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val played = playtime()
+        val cells = listOf(
+            "$count/$count" to context.getString(R.string.ra_set_complete_achievements),
+            done.points.toString() to context.getString(R.string.ra_set_complete_points),
+            formatPlaytime(played) to context.getString(R.string.ra_set_complete_played),
+        )
+        cells.forEachIndexed { i, (value, name) ->
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = PixelBoxDrawable(context, Pixel.PURPLE_DARK, shadowDp = 0f, borderDp = 2f * scale, border = Pixel.PURPLE)
+                setPadding(dp(4f), dp(7f), dp(4f), dp(7f))
+            }
+            cell.addView(text(value, display = true, size = 15f, color = Pixel.YELLOW, lines = 1))
+            cell.addView(text(name, size = 10.5f, color = Pixel.ON_INK_SOFT, lines = 1))
+            stats.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(8f) })
+        }
+        card.addView(stats, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14f) })
+
+        card.addView(View(context).apply {
+            background = PixelBoxDrawable(context, Pixel.MINT, shadowDp = 0f, borderDp = 2f * scale, border = Pixel.ON_INK_SOFT)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(12f)).apply { topMargin = dp(12f); marginStart = dp(4f); marginEnd = dp(4f) })
+
+        val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val who = (RetroAchievements.state as? RetroAchievements.State.LoggedIn)?.displayName
+        val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date())
+        foot.addView(text(listOfNotNull(who, date).joinToString(" · "), size = 11f, color = Pixel.ON_INK_SOFT, lines = 1).apply {
+            gravity = Gravity.START
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        foot.addView(text(
+            context.getString(if (done.hardcore) R.string.ra_mode_hardcore else R.string.ra_mode_softcore),
+            display = true, size = 9f, color = Pixel.INK, spacing = 0.1f, lines = 1,
+        ).apply {
+            background = PixelBoxDrawable(context, if (done.hardcore) Pixel.CORAL else Pixel.MINT, shadowDp = 0f, borderDp = 0f)
+            setPadding(dp(7f), dp(2f), dp(7f), dp(2f))
+        })
+        card.addView(foot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8f); marginStart = dp(4f); marginEnd = dp(4f)
+        })
+        return card
+    }
+
+    private fun text(
+        value: String, display: Boolean = false, size: Float, color: Int, weight: Int = 400,
+        spacing: Float = 0f, lines: Int = 1,
+    ) = TextView(context).apply {
+        text = value
+        typeface = if (display) Fonts.display(context, bold = true) else Fonts.body(context, weight)
+        textSize = size * scale
+        letterSpacing = spacing
+        setTextColor(color)
+        gravity = Gravity.CENTER_HORIZONTAL
+        maxLines = lines
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    /** "14h 32m", "45m", or "<1m". */
+    private fun formatPlaytime(millis: Long): String {
+        val minutes = millis / 60_000
+        return when {
+            minutes < 1 -> "<1m"
+            minutes < 60 -> "${minutes}m"
+            else -> "${minutes / 60}h ${minutes % 60}m"
+        }
     }
 
     /** The game screen's bounds in [container], below any display cutout at its top edge. */
@@ -219,4 +412,8 @@ class AchievementPopups(
     }
 
     private fun dp(v: Float) = Pixel.dp(context, v * scale).toInt()
+
+    private companion object {
+        const val SET_COMPLETE_MILLIS = 8000L
+    }
 }

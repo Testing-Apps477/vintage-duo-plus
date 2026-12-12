@@ -14,6 +14,8 @@ import android.widget.TextView
 import com.khumam.gbaduo.R
 import com.khumam.gbaduo.achievements.AchievementPopupStyle
 import com.khumam.gbaduo.achievements.HardcoreMode
+import com.khumam.gbaduo.achievements.PickedSound
+import com.khumam.gbaduo.achievements.SetCompleteSound
 import com.khumam.gbaduo.achievements.RetroAchievements
 import com.khumam.gbaduo.achievements.UnlockSound
 import com.khumam.gbaduo.library.ui.Fonts
@@ -37,10 +39,22 @@ class RetroAchievementsActivity : PixelPage() {
     private lateinit var logout: PixelButton
 
     private lateinit var hardcoreSummary: TextView
-    private lateinit var soundSummary: TextView
-    private lateinit var soundFileSummary: TextView
-    private lateinit var soundReset: View
-    private lateinit var volumeSummary: TextView
+    /** The unlock sound's and the set complete sound's cards: the same five controls each. */
+    private class SoundBlock(
+        val sound: PickedSound,
+        val request: Int,
+        val on: Int, val off: Int, val builtIn: Int, val custom: Int, val volumeTitle: Int,
+    ) {
+        lateinit var summary: TextView
+        lateinit var fileSummary: TextView
+        lateinit var reset: View
+        lateinit var volume: TextView
+    }
+
+    private val unlockBlock = SoundBlock(UnlockSound, REQUEST_PICK_SOUND,
+        R.string.unlock_sound_on, R.string.unlock_sound_off, R.string.unlock_sound_builtin, R.string.unlock_sound_custom, R.string.unlock_sound_volume)
+    private val setBlock = SoundBlock(SetCompleteSound, REQUEST_PICK_SET_SOUND,
+        R.string.set_sound_on, R.string.set_sound_off, R.string.set_sound_builtin, R.string.unlock_sound_custom, R.string.set_sound_volume)
     private lateinit var popupSizeSummary: TextView
     private lateinit var popupOpacitySummary: TextView
 
@@ -83,19 +97,11 @@ class RetroAchievementsActivity : PixelPage() {
         renderHardcore()
         note(getString(R.string.hardcore_rules), top = 6)
 
-        soundSummary = menuCard(R.drawable.ic_trophy, Pixel.YELLOW, getString(R.string.unlock_sound_title), "") { toggleSound() }.second
-        soundFileSummary = menuCard(R.drawable.ic_folder_open, Pixel.YELLOW, getString(R.string.unlock_sound_file), "") { pickSound() }.second
-        soundReset = menuCard(R.drawable.ic_reload, Pixel.CORAL, getString(R.string.unlock_sound_reset), getString(R.string.unlock_sound_reset_summary)) {
-            releaseCustomSound()
-            UnlockSound.setCustom(this, null, null)
-            renderSound()
-        }.first
-        volumeSummary = menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(R.string.unlock_sound_volume), "") { chooseVolume() }.second
-        menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(R.string.unlock_sound_test), getString(R.string.unlock_sound_test_summary)) {
-            UnlockSound.play(this)
-        }
-        renderSound()
+        soundCards(unlockBlock, R.string.unlock_sound_title, R.string.unlock_sound_reset, R.string.unlock_sound_test_summary)
         note(getString(R.string.unlock_sound_note), top = 6)
+
+        soundCards(setBlock, R.string.set_sound_title, R.string.set_sound_reset, R.string.set_sound_test_summary)
+        note(getString(R.string.set_sound_note), top = 6)
 
         popupSizeSummary = menuCard(R.drawable.ic_trophy, Pixel.MINT, getString(R.string.popup_size_title), "") { chooseSize() }.second
         popupOpacitySummary = menuCard(R.drawable.ic_trophy, Pixel.MINT, getString(R.string.popup_opacity_title), "") { chooseOpacity() }.second
@@ -127,13 +133,32 @@ class RetroAchievementsActivity : PixelPage() {
         renderHardcore()
     }
 
-    private fun renderSound() {
-        soundSummary.text = getString(if (UnlockSound.enabled(this)) R.string.unlock_sound_on else R.string.unlock_sound_off)
-        val custom = UnlockSound.customUri(this)
-        soundFileSummary.text = if (custom == null) getString(R.string.unlock_sound_builtin)
-            else getString(R.string.unlock_sound_custom, UnlockSound.customName(this) ?: custom.lastPathSegment.orEmpty())
-        soundReset.visibility = if (custom == null) View.GONE else View.VISIBLE
-        volumeSummary.text = getString(R.string.percent_value, UnlockSound.volume(this))
+    private fun soundCards(block: SoundBlock, title: Int, resetTitle: Int, testSummary: Int) {
+        block.summary = menuCard(R.drawable.ic_trophy, Pixel.YELLOW, getString(title), "") {
+            block.sound.setEnabled(this, !block.sound.enabled(this))
+            renderSound(block)
+        }.second
+        block.fileSummary = menuCard(R.drawable.ic_folder_open, Pixel.YELLOW, getString(R.string.unlock_sound_file), "") { pickSound(block) }.second
+        block.reset = menuCard(R.drawable.ic_reload, Pixel.CORAL, getString(resetTitle), getString(R.string.unlock_sound_reset_summary)) {
+            releaseCustomSound(block)
+            block.sound.setCustom(this, null, null)
+            renderSound(block)
+        }.first
+        block.volume = menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(block.volumeTitle), "") { chooseVolume(block) }.second
+        menuCard(R.drawable.ic_play, Pixel.YELLOW, getString(R.string.unlock_sound_test), getString(testSummary)) {
+            block.sound.play(this)
+        }
+        renderSound(block)
+    }
+
+    private fun renderSound(block: SoundBlock) {
+        val sound = block.sound
+        block.summary.text = getString(if (sound.enabled(this)) block.on else block.off)
+        val custom = sound.customUri(this)
+        block.fileSummary.text = if (custom == null) getString(block.builtIn)
+            else getString(block.custom, sound.customName(this) ?: custom.lastPathSegment.orEmpty())
+        block.reset.visibility = if (custom == null) View.GONE else View.VISIBLE
+        block.volume.text = getString(R.string.percent_value, sound.volume(this))
     }
 
     private fun renderPopupStyle() {
@@ -142,11 +167,11 @@ class RetroAchievementsActivity : PixelPage() {
     }
 
     /** Picking a volume plays the sound at it, so the choice can be heard straight away. */
-    private fun chooseVolume() = pick(R.string.unlock_sound_volume, UnlockSound.VOLUMES, UnlockSound.volume(this),
+    private fun chooseVolume(block: SoundBlock) = pick(block.volumeTitle, block.sound.VOLUMES, block.sound.volume(this),
         { getString(R.string.percent_value, it) }) {
-        UnlockSound.setVolume(this, it)
-        renderSound()
-        UnlockSound.play(this)
+        block.sound.setVolume(this, it)
+        renderSound(block)
+        block.sound.play(this)
     }
 
     private fun chooseSize() = pick(R.string.popup_size_title, AchievementPopupStyle.Size.entries, AchievementPopupStyle.size(this),
@@ -170,33 +195,32 @@ class RetroAchievementsActivity : PixelPage() {
         PixelMenuDialog(this, getString(title), rows, focusIndex = options.indexOf(current).coerceAtLeast(0)).show()
     }
 
-    private fun toggleSound() {
-        UnlockSound.setEnabled(this, !UnlockSound.enabled(this))
-        renderSound()
-    }
-
-    private fun pickSound() {
+    private fun pickSound(block: SoundBlock) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
         }
-        runCatching { startActivityForResult(intent, REQUEST_PICK_SOUND) }
+        runCatching { startActivityForResult(intent, block.request) }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_PICK_SOUND || resultCode != RESULT_OK) return
+        val block = listOf(unlockBlock, setBlock).firstOrNull { it.request == requestCode } ?: return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         // Keep read access across restarts; the old file's grant is no longer needed.
-        releaseCustomSound()
+        releaseCustomSound(block)
         runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        UnlockSound.setCustom(this, uri, displayName(uri))
-        renderSound()
-        UnlockSound.play(this)
+        block.sound.setCustom(this, uri, displayName(uri))
+        renderSound(block)
+        block.sound.play(this)
     }
 
-    private fun releaseCustomSound() {
-        val old = UnlockSound.customUri(this) ?: return
+    /** Lets go of the old file's read grant, unless the other sound still uses the same file. */
+    private fun releaseCustomSound(block: SoundBlock) {
+        val old = block.sound.customUri(this) ?: return
+        val other = if (block === unlockBlock) setBlock else unlockBlock
+        if (other.sound.customUri(this) == old) return
         runCatching { contentResolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
@@ -254,5 +278,6 @@ class RetroAchievementsActivity : PixelPage() {
 
     private companion object {
         const val REQUEST_PICK_SOUND = 41
+        const val REQUEST_PICK_SET_SOUND = 42
     }
 }

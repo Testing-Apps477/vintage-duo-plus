@@ -128,4 +128,23 @@ class AchievementPopupsTest {
         assertEquals(100, AchievementPopupStyle.opacity(activity))
         assertEquals(AchievementPopupStyle.Size.NORMAL, AchievementPopupStyle.size(activity))
     }
+
+    @Test fun finishedSetShowsTheBigPopupWithItsStatsInsideTheGameScreen() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val host = FrameLayout(activity)
+        activity.setContentView(host)
+        host.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY))
+        host.layout(0, 0, 720, 1280)
+        val popup = AchievementPopups(host, playtime = { 2 * 3_600_000L + 5 * 60_000L })
+        popup.onSetCompleted(RetroAchievements.SetCompletion(false, "Castle Quest", "Castle Quest", null, 48, 805, false))
+        val big = host.getChildAt(0)
+        val shown = texts(big).map { it.text.toString() }
+        assertTrue(shown.contains("Set completed"))
+        assertTrue(shown.contains("48/48"))
+        assertTrue(shown.contains("805"))
+        assertTrue(shown.contains("2h 5m"))
+        assertTrue((big.layoutParams as FrameLayout.LayoutParams).width <= 720)
+        popup.detach()
+    }
 }

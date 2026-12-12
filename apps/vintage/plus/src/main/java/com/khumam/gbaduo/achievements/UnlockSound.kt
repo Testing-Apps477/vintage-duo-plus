@@ -15,59 +15,58 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Settings > RetroAchievements > Unlock sound: a short sound as an achievement popup appears.
- * On by default with a built-in chime synthesized here (original, so nothing copyrighted ships
- * in the app), or a sound file the player picks from the device, at a volume of its own, played for at most
- * [MAX_CUSTOM_MILLIS] so a long track can't drown the game.
+ * A sound the player can turn off, swap for a file of their own and set a volume for: a built-in sound
+ * synthesized here (original, so nothing copyrighted ships in the app) or a picked file played for at
+ * most [maxCustomMillis] so a long track can't drown the game. [UnlockSound] and [SetCompleteSound].
  */
-object UnlockSound {
-    private const val PREFS = "retroachievements"
-    private const val KEY_ENABLED = "unlock_sound"
-    private const val KEY_URI = "unlock_sound_uri"
-    private const val KEY_NAME = "unlock_sound_name"
-    private const val KEY_VOLUME = "unlock_sound_volume"
-
+abstract class PickedSound(
+    private val keyEnabled: String,
+    private val keyUri: String,
+    private val keyName: String,
+    private val keyVolume: String,
+    val maxCustomMillis: Long,
+) {
     /** Volume choices in percent of the game's audio volume; the device volume still applies on top. */
     val VOLUMES = listOf(10, 25, 50, 75, 100)
-    const val DEFAULT_VOLUME = 75
-
-    const val SAMPLE_RATE = 44_100
-    const val MAX_CUSTOM_MILLIS = 6_000L
+    open val defaultVolume = 75
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
-    private var chime: ShortArray? = null
+    private var builtIn: ShortArray? = null
     private var player: MediaPlayer? = null
+
+    /** The built-in sound, mono 16-bit at [SAMPLE_RATE]. */
+    protected abstract fun builtInSamples(sampleRate: Int): ShortArray
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean(keyEnabled, true)
 
     fun setEnabled(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, on).apply()
+        prefs(context).edit().putBoolean(keyEnabled, on).apply()
     }
 
-    fun volume(context: Context): Int = prefs(context).getInt(KEY_VOLUME, DEFAULT_VOLUME).coerceIn(1, 100)
+    fun volume(context: Context): Int = prefs(context).getInt(keyVolume, defaultVolume).coerceIn(1, 100)
 
     fun setVolume(context: Context, percent: Int) {
-        prefs(context).edit().putInt(KEY_VOLUME, percent.coerceIn(1, 100)).apply()
+        prefs(context).edit().putInt(keyVolume, percent.coerceIn(1, 100)).apply()
     }
 
-    /** The picked sound file, or null for the built-in chime. */
-    fun customUri(context: Context): Uri? = prefs(context).getString(KEY_URI, null)?.let(Uri::parse)
+    /** The picked sound file, or null for the built-in sound. */
+    fun customUri(context: Context): Uri? = prefs(context).getString(keyUri, null)?.let(Uri::parse)
 
     /** The picked file's name as the picker gave it, for the settings summary. */
-    fun customName(context: Context): String? = prefs(context).getString(KEY_NAME, null)
+    fun customName(context: Context): String? = prefs(context).getString(keyName, null)
 
     fun setCustom(context: Context, uri: Uri?, name: String?) {
         prefs(context).edit().apply {
-            if (uri == null) remove(KEY_URI).remove(KEY_NAME)
-            else putString(KEY_URI, uri.toString()).putString(KEY_NAME, name)
+            if (uri == null) remove(keyUri).remove(keyName)
+            else putString(keyUri, uri.toString()).putString(keyName, name)
         }.apply()
     }
 
-    /** Plays the unlock sound if it is on. */
-    fun playForUnlock(context: Context) {
+    /** Plays the sound if it is on. */
+    fun playIfOn(context: Context) {
         if (enabled(context)) play(context)
     }
 
@@ -76,9 +75,8 @@ object UnlockSound {
         val app = context.applicationContext
         val uri = customUri(app)
         val gain = volume(app) / 100f
-        if (uri == null || !playFile(app, uri, gain)) playChime(gain)
+        if (uri == null || !playFile(app, uri, gain)) playBuiltIn(gain)
     }
-
     private fun attributes(): AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_GAME)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -94,12 +92,12 @@ object UnlockSound {
             mp.setVolume(gain, gain)
             mp.setOnPreparedListener {
                 it.start()
-                main.postDelayed({ if (player === it) stopFile() }, MAX_CUSTOM_MILLIS)
+                main.postDelayed({ if (player === it) stopFile() }, maxCustomMillis)
             }
             mp.setOnCompletionListener { if (player === it) stopFile() }
             mp.setOnErrorListener { failed, _, _ ->
                 if (player === failed) stopFile()
-                playChime(gain)
+                playBuiltIn(gain)
                 true
             }
             player = mp
@@ -119,8 +117,8 @@ object UnlockSound {
         runCatching { mp.release() }
     }
 
-    private fun playChime(gain: Float) {
-        val samples = chime ?: chimeSamples(SAMPLE_RATE).also { chime = it }
+    private fun playBuiltIn(gain: Float) {
+        val samples = builtIn ?: builtInSamples(SAMPLE_RATE).also { builtIn = it }
         runCatching {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(attributes())
@@ -139,6 +137,26 @@ object UnlockSound {
             main.postDelayed({ runCatching { track.stop() }; track.release() }, millis + 250)
         }
     }
+
+    companion object {
+        const val PREFS = "retroachievements"
+        const val SAMPLE_RATE = 44_100
+    }
+}
+
+/**
+ * Settings > RetroAchievements > Unlock sound: a short sound as an achievement popup appears.
+ * On by default with a built-in chime, at 75% of the game's volume.
+ */
+object UnlockSound : PickedSound("unlock_sound", "unlock_sound_uri", "unlock_sound_name", "unlock_sound_volume", 6_000L) {
+    const val SAMPLE_RATE = PickedSound.SAMPLE_RATE
+    const val MAX_CUSTOM_MILLIS = 6_000L
+    const val DEFAULT_VOLUME = 75
+
+    /** Plays the unlock sound if it is on. */
+    fun playForUnlock(context: Context) = playIfOn(context)
+
+    override fun builtInSamples(sampleRate: Int) = chimeSamples(sampleRate)
 
     /**
      * The built-in chime: a quick rising three-note arpeggio (A5, E6, A6) of soft bell tones,

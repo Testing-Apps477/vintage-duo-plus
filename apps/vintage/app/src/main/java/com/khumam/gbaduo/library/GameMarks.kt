@@ -73,6 +73,23 @@ object GameMarksStore {
         prefs.edit().putLong(KEY_PLAYTIME, prefs.getLong(KEY_PLAYTIME, 0L) + millis).apply()
     }
 
+    private const val KEY_GAME_PLAYTIME = "game_playtime_ms"
+
+    /** Adds a stretch of play to one game's own total, by library file name (the set complete popup shows it). */
+    fun addGamePlaytime(context: Context, fileName: String, millis: Long) {
+        if (millis <= 0) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val json = runCatching { JSONObject(prefs.getString(KEY_GAME_PLAYTIME, null) ?: "{}") }.getOrDefault(JSONObject())
+        json.put(fileName, json.optLong(fileName, 0L) + millis)
+        prefs.edit().putString(KEY_GAME_PLAYTIME, json.toString()).apply()
+    }
+
+    /** One game's total play time in milliseconds, counted since this was added. */
+    fun gamePlaytime(context: Context, fileName: String): Long {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return runCatching { JSONObject(prefs.getString(KEY_GAME_PLAYTIME, null) ?: "{}").optLong(fileName, 0L) }.getOrDefault(0L)
+    }
+
     fun setLastTitle(context: Context, title: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_LAST_TITLE, title).apply()
     }

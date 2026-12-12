@@ -35,6 +35,7 @@ static jmethodID g_onLogin;           // (ILjava/lang/String;Ljava/lang/String;L
 static jmethodID g_onGameLoad;        // (ILjava/lang/String;Ljava/lang/String;IIILjava/lang/String;)V
 static jmethodID g_onEvent;           // (ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V
 static jmethodID g_onIndicator;       // (IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+static jmethodID g_onSetCompleted;    // (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZ)V
 
 static rc_client_t* g_client;
 static uint32_t g_console;            // console id of the loaded game, for memory mapping
@@ -217,6 +218,36 @@ static void send_indicator(int type, const rc_client_achievement_t* achievement)
     if (b) (*env)->DeleteLocalRef(env, b);
 }
 
+/** The main set or a subset was finished: the big popup, with the set's totals. */
+static void send_set_completed(rc_client_t* client, const rc_client_subset_t* subset, int is_subset) {
+    const rc_client_game_t* game = rc_client_get_game_info(client);
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_onSetCompleted) {
+        if (!is_subset) send_event(EVENT_GAME_COMPLETED, game ? game->title : NULL, NULL, 0, NULL);
+        return;
+    }
+    rc_client_user_game_summary_t summary;
+    memset(&summary, 0, sizeof(summary));
+    if (subset) rc_client_get_user_subset_summary(client, subset->id, &summary);
+    else rc_client_get_user_game_summary(client, &summary);
+    char image[256] = {0};
+    if (is_subset && subset && subset->badge_url) {
+        snprintf(image, sizeof(image), "%s", subset->badge_url);
+    } else if (game) {
+        rc_client_game_get_image_url(game, image, sizeof(image));
+    }
+    jstring g = jstr(env, game ? game->title : NULL);
+    jstring t = jstr(env, subset ? subset->title : NULL);
+    jstring i = jstr(env, image[0] ? image : NULL);
+    (*env)->CallStaticVoidMethod(env, g_bridge, g_onSetCompleted, (jboolean) (is_subset ? JNI_TRUE : JNI_FALSE), g, t, i,
+                                 (jint) summary.num_core_achievements, (jint) summary.points_core,
+                                 (jboolean) (rc_client_get_hardcore_enabled(client) ? JNI_TRUE : JNI_FALSE));
+    clear_exception(env);
+    if (g) (*env)->DeleteLocalRef(env, g);
+    if (t) (*env)->DeleteLocalRef(env, t);
+    if (i) (*env)->DeleteLocalRef(env, i);
+}
+
 static void event_handler(const rc_client_event_t* event, rc_client_t* client) {
     switch (event->type) {
     case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
@@ -226,11 +257,12 @@ static void event_handler(const rc_client_event_t* event, rc_client_t* client) {
                    event->achievement->points, badge[0] ? badge : NULL);
         break;
     }
-    case RC_CLIENT_EVENT_GAME_COMPLETED: {
-        const rc_client_game_t* game = rc_client_get_game_info(client);
-        send_event(EVENT_GAME_COMPLETED, game ? game->title : NULL, NULL, 0, NULL);
+    case RC_CLIENT_EVENT_GAME_COMPLETED:
+        send_set_completed(client, event->subset, 0);
         break;
-    }
+    case RC_CLIENT_EVENT_SUBSET_COMPLETED:
+        send_set_completed(client, event->subset, 1);
+        break;
     case RC_CLIENT_EVENT_SERVER_ERROR:
         send_event(EVENT_SERVER_ERROR, event->server_error ? event->server_error->api : NULL,
                    event->server_error ? event->server_error->error_message : NULL, 0, NULL);
@@ -288,6 +320,12 @@ RA_NATIVE(init)(JNIEnv* env, jobject thiz) {
     g_onIndicator = (*env)->GetStaticMethodID(env, g_bridge, "onIndicator",
         "(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     if (!g_onIndicator) {
+        clear_exception(env);
+    }
+    // Optional too: without it a finished main set falls back to the plain popup.
+    g_onSetCompleted = (*env)->GetStaticMethodID(env, g_bridge, "onSetCompleted",
+        "(ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIZ)V");
+    if (!g_onSetCompleted) {
         clear_exception(env);
     }
     if (!g_serverCall || !g_onLogin || !g_onGameLoad || !g_onEvent) {
@@ -425,12 +463,36 @@ static jbyteArray bytes(JNIEnv* env, const void* data, size_t size) {
 static jbyteArray json_result(JNIEnv* env, Json* j) {
     jbyteArray result=bytes(env, j->text, j->length); free(j->text); return result;
 }
+/**
+ * The game, its sets (main set first, then subsets) with totals, and every achievement tagged with
+ * its set, for the quick menu's achievements page. See RetroAchievements.parseSets.
+ */
 JNIEXPORT jbyteArray JNICALL RA_NATIVE(achievementList)(JNIEnv* env,jobject self){
-    (void)self;Json j={0};append(&j,"[");int count=0;
-    rc_client_achievement_list_t* list=g_client?rc_client_create_achievement_list(g_client,RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE,RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE):NULL;
+    (void)self;Json j={0};
+    const rc_client_game_t* game=g_client?rc_client_get_game_info(g_client):NULL;
+    char image[256]={0};if(game)rc_client_game_get_image_url(game,image,sizeof(image));
+    append(&j,"{\"game\":");string(&j,game?game->title:NULL);append(&j,",\"image\":");string(&j,image);
+    append(&j,",\"hardcore\":%s,\"sets\":[",g_client&&rc_client_get_hardcore_enabled(g_client)?"true":"false");
+    uint32_t first=0;
+    rc_client_subset_list_t* subsets=game?rc_client_create_subset_list(g_client):NULL;
+    if(subsets){for(uint32_t s=0;s<subsets->num_subsets;s++){
+        const rc_client_subset_t* set=subsets->subsets[s];if(!first)first=set->id;
+        rc_client_user_game_summary_t sum;memset(&sum,0,sizeof(sum));rc_client_get_user_subset_summary(g_client,set->id,&sum);
+        if(s)append(&j,",");append(&j,"{\"id\":%u,\"title\":",set->id);string(&j,set->title);
+        append(&j,",\"badge\":");string(&j,set->badge_url);
+        append(&j,",\"total\":%u,\"unlocked\":%u,\"points\":%u,\"pointsUnlocked\":%u}",sum.num_core_achievements,sum.num_unlocked_achievements,sum.points_core,sum.points_unlocked);
+    }rc_client_destroy_subset_list(subsets);}
+    append(&j,"],\"achievements\":[");int count=0;
+    rc_client_achievement_list_t* list=game?rc_client_create_achievement_list(g_client,RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE,RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE):NULL;
     if(list){for(uint32_t b=0;b<list->num_buckets;b++)for(uint32_t n=0;n<list->buckets[b].num_achievements;n++){
-        const rc_client_achievement_t* a=list->buckets[b].achievements[n];if(count++)append(&j,",");append(&j,"{\"title\":");string(&j,a->title);append(&j,",\"description\":");string(&j,a->description);append(&j,",\"progress\":");string(&j,a->measured_progress);append(&j,",\"badge\":");string(&j,a->unlocked?a->badge_url:a->badge_locked_url);append(&j,",\"points\":%u,\"unlocked\":%s}",a->points,a->unlocked?"true":"false");
-    }rc_client_destroy_achievement_list(list);}append(&j,"]");return json_result(env,&j);
+        const rc_client_achievement_t* a=list->buckets[b].achievements[n];if(count++)append(&j,",");
+        uint32_t set=list->buckets[b].subset_id?list->buckets[b].subset_id:first;
+        int almost=!a->unlocked&&(a->bucket==RC_CLIENT_ACHIEVEMENT_BUCKET_ALMOST_THERE||a->bucket==RC_CLIENT_ACHIEVEMENT_BUCKET_ACTIVE_CHALLENGE||a->measured_progress[0]);
+        append(&j,"{\"set\":%u,\"title\":",set);string(&j,a->title);append(&j,",\"description\":");string(&j,a->description);
+        append(&j,",\"progress\":");string(&j,a->measured_progress);append(&j,",\"percent\":%.1f",(double)a->measured_percent);
+        append(&j,",\"badge\":");string(&j,a->unlocked?a->badge_url:a->badge_locked_url);
+        append(&j,",\"points\":%u,\"unlocked\":%s,\"almost\":%s,\"time\":%lld}",a->points,a->unlocked?"true":"false",almost?"true":"false",(long long)(a->unlocked?a->unlock_time:0));
+    }rc_client_destroy_achievement_list(list);}append(&j,"]}");return json_result(env,&j);
 }
 JNIEXPORT jbyteArray JNICALL RA_NATIVE(saveProgress)(JNIEnv* env,jobject self){
     (void)self;if(!g_client)return NULL;size_t n=rc_client_progress_size(g_client);uint8_t* data=malloc(n);if(!data)return NULL;
