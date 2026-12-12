@@ -37,6 +37,12 @@ object RetroAchievements {
     const val EVENT_DISCONNECTED = 4
     const val EVENT_RECONNECTED = 5
 
+    // Corner indicator types from achievements.c (rcheevos' challenge and progress indicators).
+    const val INDICATOR_CHALLENGE_SHOW = 1
+    const val INDICATOR_CHALLENGE_HIDE = 2
+    const val INDICATOR_PROGRESS_SHOW = 3
+    const val INDICATOR_PROGRESS_HIDE = 4
+
     sealed class State {
         object LoggedOut : State()
         object LoggingIn : State()
@@ -48,6 +54,12 @@ object RetroAchievements {
     interface GameListener {
         fun onGameLoaded(title: String?, total: Int, unlocked: Int, imageUrl: String?, error: String?)
         fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?)
+
+        /**
+         * A challenge became live or stopped being live, or measured progress went up or should be
+         * hidden. [id] is the achievement's id (0 for a progress hide); [progress] is "3/8" or "45%".
+         */
+        fun onIndicator(type: Int, id: Int, title: String?, progress: String?, badgeUrl: String?) {}
     }
 
     @Volatile var state: State = State.LoggedOut
@@ -315,6 +327,11 @@ object RetroAchievements {
     @JvmStatic
     fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?) {
         main.post { gameListeners.forEach { it.onEvent(type, title, description, points, badgeUrl) } }
+    }
+
+    @JvmStatic
+    fun onIndicator(type: Int, id: Int, title: String?, progress: String?, badgeUrl: String?) {
+        main.post { gameListeners.forEach { it.onIndicator(type, id, title, progress, badgeUrl) } }
     }
 
     private fun setState(newState: State) {

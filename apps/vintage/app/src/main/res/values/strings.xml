@@ -208,6 +208,8 @@
     <string name="popup_style_note">Popup size and opacity change the achievement popup in game, starting with the next one shown. Opacity sets how solid the dark panel behind the text is.</string>
     <string name="percent_value">%d%%</string>
     <string name="ra_mastered">Set completed</string>
+    <string name="ra_progress">Progress</string>
+    <string name="ra_challenge_on">Challenge on</string>
     <string name="ra_game_summary">%1$d of %2$d achievements unlocked</string>
     <string name="ra_no_achievements">No achievements for this game</string>
     <string name="ra_game_error">%s</string>

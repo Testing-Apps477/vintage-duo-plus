@@ -34,6 +34,7 @@ static jmethodID g_serverCall;        // (JLjava/lang/String;Ljava/lang/String;L
 static jmethodID g_onLogin;           // (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
 static jmethodID g_onGameLoad;        // (ILjava/lang/String;Ljava/lang/String;IIILjava/lang/String;)V
 static jmethodID g_onEvent;           // (ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V
+static jmethodID g_onIndicator;       // (IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 
 static rc_client_t* g_client;
 static uint32_t g_console;            // console id of the loaded game, for memory mapping
@@ -45,6 +46,11 @@ enum {
     EVENT_SERVER_ERROR = 3,
     EVENT_DISCONNECTED = 4,
     EVENT_RECONNECTED = 5,
+    // Corner indicators, passed to RetroAchievements.onIndicator.
+    INDICATOR_CHALLENGE_SHOW = 1,
+    INDICATOR_CHALLENGE_HIDE = 2,
+    INDICATOR_PROGRESS_SHOW = 3,
+    INDICATOR_PROGRESS_HIDE = 4,
 };
 
 // ---- JNI plumbing ---------------------------------------------------------------
@@ -190,6 +196,27 @@ static void send_event(int type, const char* title, const char* description, uin
     if (b) (*env)->DeleteLocalRef(env, b);
 }
 
+/** A challenge or progress indicator for the game screen's corner. [achievement] may be NULL on hide. */
+static void send_indicator(int type, const rc_client_achievement_t* achievement) {
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_onIndicator) {
+        return;
+    }
+    char badge[256] = {0};
+    if (achievement) {
+        rc_client_achievement_get_image_url(achievement, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, badge, sizeof(badge));
+    }
+    jstring t = jstr(env, achievement ? achievement->title : NULL);
+    jstring p = jstr(env, achievement && achievement->measured_progress[0] ? achievement->measured_progress : NULL);
+    jstring b = jstr(env, badge[0] ? badge : NULL);
+    (*env)->CallStaticVoidMethod(env, g_bridge, g_onIndicator, (jint) type,
+                                 (jint) (achievement ? achievement->id : 0), t, p, b);
+    clear_exception(env);
+    if (t) (*env)->DeleteLocalRef(env, t);
+    if (p) (*env)->DeleteLocalRef(env, p);
+    if (b) (*env)->DeleteLocalRef(env, b);
+}
+
 static void event_handler(const rc_client_event_t* event, rc_client_t* client) {
     switch (event->type) {
     case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
@@ -214,8 +241,21 @@ static void event_handler(const rc_client_event_t* event, rc_client_t* client) {
     case RC_CLIENT_EVENT_RECONNECTED:
         send_event(EVENT_RECONNECTED, NULL, NULL, 0, NULL);
         break;
+    case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW:
+        send_indicator(INDICATOR_CHALLENGE_SHOW, event->achievement);
+        break;
+    case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE:
+        send_indicator(INDICATOR_CHALLENGE_HIDE, event->achievement);
+        break;
+    case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
+    case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE:
+        send_indicator(INDICATOR_PROGRESS_SHOW, event->achievement);
+        break;
+    case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_HIDE:
+        send_indicator(INDICATOR_PROGRESS_HIDE, NULL);
+        break;
     default:
-        // Leaderboards, challenge indicators and progress trackers aren't shown yet.
+        // Leaderboards aren't shown yet.
         break;
     }
 }
@@ -244,6 +284,12 @@ RA_NATIVE(init)(JNIEnv* env, jobject thiz) {
         "(ILjava/lang/String;Ljava/lang/String;IIILjava/lang/String;)V");
     g_onEvent = (*env)->GetStaticMethodID(env, g_bridge, "onEvent",
         "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V");
+    // Optional: without it the corner indicators just stay off.
+    g_onIndicator = (*env)->GetStaticMethodID(env, g_bridge, "onIndicator",
+        "(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    if (!g_onIndicator) {
+        clear_exception(env);
+    }
     if (!g_serverCall || !g_onLogin || !g_onGameLoad || !g_onEvent) {
         clear_exception(env);
         LOGE("RetroAchievements callbacks missing");

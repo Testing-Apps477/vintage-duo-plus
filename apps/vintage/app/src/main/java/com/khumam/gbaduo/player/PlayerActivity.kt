@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.khumam.gbaduo.R
 import com.khumam.gbaduo.BuildConfig
 import com.khumam.gbaduo.companion.android.CompanionOverlay
+import com.khumam.gbaduo.achievements.AchievementIndicators
 import com.khumam.gbaduo.achievements.AchievementPopups
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.RetroAchievements
@@ -102,6 +103,7 @@ class PlayerActivity : Activity() {
     private var companionOverlay: CompanionOverlay? = null
     private var resumed = false
     private var achievementPopups: AchievementPopups? = null
+    private var achievementIndicators: AchievementIndicators? = null
     private var saveMirror: SaveMirror? = null
     private var singleScreen: SingleScreenPlayerHost? = null
     private var startupTasks: StartupTasks? = null
@@ -322,6 +324,8 @@ class PlayerActivity : Activity() {
         }
         RetroAchievements.init(this)
         achievementPopups = AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
+            .also { it.attach() }
+        achievementIndicators = AchievementIndicators(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
             .also { it.attach() }
         if (header.platform.console == Console.GBA) {
             singleScreen?.setGameSize(if (header.platform == Platform.GBA) 240 else 160,
@@ -1027,6 +1031,7 @@ class PlayerActivity : Activity() {
         singleScreen?.close()
         companionScreen?.close()
         achievementPopups?.detach()
+        achievementIndicators?.detach()
         playerNotes?.remove()
         perfOverlay?.detach()
         if (::emu.isInitialized) {
