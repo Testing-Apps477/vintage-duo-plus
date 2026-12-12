@@ -104,7 +104,9 @@ jobs:
             # Accept certutil output from Windows too: drop its BEGIN/END lines and any line breaks.
             printf '%s' "$SS_KEYSTORE_B64" | grep -v -- '-----' | tr -d ' \r\n' | base64 -d > "$store" \
               || { echo "::error::The keystore secret is not valid base64."; exit 1; }
-            pass="${SS_KEYSTORE_PASSWORD:-android}"
+            # Pasted secrets sometimes pick up a trailing space or line break.
+            pass=$(printf '%s' "${SS_KEYSTORE_PASSWORD:-android}" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+            echo "Keystore secret: $(wc -c < "$store") bytes. Password secret: ${#pass} characters."
             listing=$(keytool -list -keystore "$store" -storetype PKCS12 -storepass "$pass" 2>&1 || true)
             alias=$(printf '%s\n' "$listing" | awk -F, '/PrivateKeyEntry/{print $1; exit}')
             if [ -z "$alias" ]; then
