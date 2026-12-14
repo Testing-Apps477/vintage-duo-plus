@@ -70,7 +70,14 @@ internal class SingleScreenPlayerHost(
      * has a second screen to show: only when the player asks for it (quick menu > Layout).
      */
     private val gameOnlyLayout get() = screenMode == ScreenMode.GAME_ONLY ||
-        (secondSurface == null && fillsScreen && !companionPackActive)
+        (secondSurface == null && fillsScreen && !companionPackActive) ||
+        (landscapeGameOnly && landscape)
+
+    /** The player's choice: turned sideways, the game fills the screen alone; upright, the chosen layout comes back. */
+    internal var landscapeGameOnly = displayPreferences.getBoolean("landscape_game_only", false)
+        private set
+    /** Whether the window is wider than tall now. */
+    private var landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /** Whether the second frame shows the companion pack (true) or the other DS screen (false). */
     internal var companionShowing = false
@@ -219,7 +226,7 @@ internal class SingleScreenPlayerHost(
     }
 
     /** Whether the small corner view of the other DS screen is up now. */
-    internal val pipShowing get() = pipSurface != null && pictureInPicture && companionShowing
+    internal val pipShowing get() = pipSurface != null && pictureInPicture && companionShowing && !gameOnlyLayout
 
     private fun applyPip() {
         pipSurface?.visibility = if (pipShowing) VISIBLE else GONE
@@ -273,6 +280,20 @@ internal class SingleScreenPlayerHost(
         if (hidden == cornerButtonsHidden) return
         cornerButtonsHidden = hidden
         displayPreferences.edit().putBoolean("corner_buttons_hidden", hidden).apply()
+        applyControlVisibility()
+    }
+
+    fun setLandscapeGameOnly(on: Boolean) {
+        if (on == landscapeGameOnly) return
+        landscapeGameOnly = on
+        displayPreferences.edit().putBoolean("landscape_game_only", on).apply()
+        applyOrientationLayout()
+    }
+
+    /** Rotation or a new setting may change whether the game shows alone. */
+    private fun applyOrientationLayout() {
+        applyPip()
+        applyScreenMode()
         applyControlVisibility()
     }
 
@@ -390,6 +411,11 @@ internal class SingleScreenPlayerHost(
         skin = SingleScreenSkin(resources.displayMetrics.density)
         applyTheme()
         releaseControls()
+        val nowLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (nowLandscape != landscape) {
+            landscape = nowLandscape
+            applyOrientationLayout()
+        }
         requestLayout()
     }
 
