@@ -1,0 +1,627 @@
+{
+ "viewWorld": false,
+ "nav_compass": false,
+ "hb": {
+  "now": "SHLD",
+  "s2": 1,
+  "s1": 0,
+  "nextEmpty": false,
+  "nowEmpty": false,
+  "next": "> JUMP"
+ },
+ "waiting": false,
+ "hp": {
+  "row2": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": false,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": true,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "row1": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": true,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": false,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "open": false
+ },
+ "nav_missable": false,
+ "top": {
+  "atk": "1",
+  "hasNote": true,
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   },
+   {
+    "on": false
+   }
+  ],
+  "note": "STOP \u00b7 SEE MISSABLE",
+  "where": "ISLAND PALACE  \u00b7  ROOM 14",
+  "mag": "4",
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   }
+  ],
+  "noNote": false,
+  "noteBad": true,
+  "lif": "1"
+ },
+ "nav_hints": false,
+ "ready": true,
+ "nav_spells": false,
+ "d": {
+  "cardTitle": "Room 14  \u00b7  YOU ARE HERE",
+  "stripLabel": "ROOM 14  \u00b7  4 SCREENS",
+  "youT": "72.115%",
+  "title": "3 \u00b7 Island Palace",
+  "strip": [
+   {
+    "w": "25.000%",
+    "l": "0.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "25.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "50.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "75.000%"
+   }
+  ],
+  "links": [
+   {
+    "h": "4.898%",
+    "k_lift": true,
+    "kind": "lift",
+    "l": "6.714%",
+    "w": "0.857%",
+    "t": "27.143%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "13.143%",
+    "w": "2.286%",
+    "t": "38.163%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "27.429%",
+    "w": "2.286%",
+    "t": "38.163%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "41.714%",
+    "w": "2.286%",
+    "t": "38.163%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "56.000%",
+    "w": "2.286%",
+    "t": "38.163%"
+   },
+   {
+    "h": "4.898%",
+    "k_lift": true,
+    "kind": "lift",
+    "l": "63.857%",
+    "w": "0.857%",
+    "t": "47.551%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "70.286%",
+    "w": "2.286%",
+    "t": "38.163%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "70.286%",
+    "w": "2.286%",
+    "t": "58.571%"
+   },
+   {
+    "h": "4.898%",
+    "k_lift": true,
+    "kind": "lift",
+    "l": "49.571%",
+    "w": "0.857%",
+    "t": "67.959%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "56.000%",
+    "w": "2.286%",
+    "t": "58.571%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "84.571%",
+    "w": "2.286%",
+    "t": "58.571%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "41.714%",
+    "w": "2.286%",
+    "t": "58.571%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "56.000%",
+    "w": "2.286%",
+    "t": "78.980%"
+   },
+   {
+    "h": "3.265%",
+    "k_door": true,
+    "kind": "door",
+    "l": "70.286%",
+    "w": "2.286%",
+    "t": "78.980%"
+   }
+  ],
+  "youIn": true,
+  "youL": "21.919%",
+  "dots": {},
+  "picks": [
+   {
+    "here": false,
+    "done": true,
+    "sel": false,
+    "text": "1",
+    "n": 1
+   },
+   {
+    "here": false,
+    "done": true,
+    "sel": false,
+    "text": "2",
+    "n": 2
+   },
+   {
+    "here": true,
+    "done": false,
+    "sel": true,
+    "text": "3",
+    "n": 3
+   },
+   {
+    "here": false,
+    "done": false,
+    "sel": false,
+    "text": "4",
+    "n": 4
+   },
+   {
+    "here": false,
+    "done": false,
+    "sel": false,
+    "text": "5",
+    "n": 5
+   },
+   {
+    "here": false,
+    "done": false,
+    "sel": false,
+    "text": "6",
+    "n": 6
+   },
+   {
+    "here": false,
+    "done": false,
+    "sel": false,
+    "text": "7",
+    "n": 7
+   }
+  ],
+  "n": 3,
+  "rooms": [
+   {
+    "tag": "IN",
+    "h": "15.510%",
+    "id": 0,
+    "l": "1.143%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "11.633%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "P",
+    "h": "15.510%",
+    "id": 1,
+    "l": "1.143%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "KP",
+    "h": "15.510%",
+    "id": 2,
+    "l": "15.429%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "",
+    "h": "15.510%",
+    "id": 3,
+    "l": "29.714%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "KP",
+    "h": "15.510%",
+    "id": 4,
+    "l": "44.000%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "P",
+    "h": "15.510%",
+    "id": 5,
+    "l": "58.286%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "K",
+    "h": "15.510%",
+    "id": 6,
+    "l": "72.571%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "32.041%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "KP",
+    "h": "15.510%",
+    "id": 7,
+    "l": "29.714%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "52.449%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "K",
+    "h": "15.510%",
+    "id": 8,
+    "l": "44.000%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "52.449%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "",
+    "h": "15.510%",
+    "id": 9,
+    "l": "58.286%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "52.449%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "K",
+    "h": "15.510%",
+    "id": 10,
+    "l": "72.571%",
+    "need": false,
+    "key": true,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "52.449%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "!",
+    "h": "15.510%",
+    "id": 11,
+    "l": "86.857%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": true,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "52.449%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "P",
+    "h": "15.510%",
+    "id": 12,
+    "l": "44.000%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "72.857%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "P",
+    "h": "15.510%",
+    "id": 13,
+    "l": "58.286%",
+    "need": false,
+    "key": false,
+    "boss": false,
+    "item": false,
+    "up": false,
+    "bag": true,
+    "sel": false,
+    "t": "72.857%",
+    "w": "12.000%",
+    "here": false
+   },
+   {
+    "tag": "B",
+    "h": "15.510%",
+    "id": 14,
+    "l": "72.571%",
+    "need": false,
+    "key": false,
+    "boss": true,
+    "item": false,
+    "up": false,
+    "bag": false,
+    "sel": false,
+    "t": "72.857%",
+    "w": "12.000%",
+    "here": true
+   }
+  ],
+  "cardLines": [
+   {
+    "cls_boss": true,
+    "cls": "boss",
+    "t": "Boss: Rebonack \u00b7 the crystal statue is here"
+   },
+   {
+    "cls": "dim",
+    "t": "Left: room 13",
+    "cls_dim": true
+   },
+   {
+    "cls": "dim",
+    "t": "Down: room 0 (elevator or drop)",
+    "cls_dim": true
+   },
+   {
+    "cls": "dim",
+    "t": "Up: room 0 (elevator or drop)",
+    "cls_dim": true
+   }
+  ],
+  "count": "KEYS LEFT 6  \u00b7  P-BAGS 7  \u00b7  1-UPS 0  \u00b7  15 ROOMS"
+ },
+ "nav_map": true,
+ "viewPalace": true
+}

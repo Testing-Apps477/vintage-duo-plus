@@ -21,6 +21,27 @@
       ],
       "canModifyGame": true,
       "overview": "overview/legend-of-zelda-companion-overview.png"
+    },
+    {
+      "id": "zelda-ii-companion",
+      "title": "Zelda II: The Adventure of Link Companion",
+      "description": "Hyrule and every palace mapped from your own cartridge, a compass to what your gear reaches, spells from the companion screen, and the RetroAchievements missables tracked before you lose them. USA.",
+      "version": "0.1.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/nes/zelda-ii-companion-0.1.0.zip",
+      "sha256": "a76a4a47ca7dcdc8d4d32c2be6daa7c6ee78528480c013c141c662151aa4b597",
+      "games": [
+        {
+          "title": "Zelda II: The Adventure of Link",
+          "region": "US",
+          "crc32": [
+            "BA322865"
+          ]
+        }
+      ],
+      "canModifyGame": true,
+      "overview": "overview/zelda-ii-companion-overview.png"
     }
   ]
 }

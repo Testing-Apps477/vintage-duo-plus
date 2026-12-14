@@ -1,0 +1,274 @@
+{
+ "nav_compass": true,
+ "top": {
+  "noteBad": false,
+  "lif": "1",
+  "mag": "1",
+  "noNote": true,
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "atk": "1",
+  "hasNote": false
+ },
+ "nav_hints": false,
+ "viewWorld": true,
+ "ready": true,
+ "c": {
+  "tabPlaces": false,
+  "noneText": "Nothing new your gear reaches. Look at PALACES for what's missing.",
+  "levelUp": "50 more EXP: level up",
+  "none": false,
+  "title": "SPELLS AND SWORD MOVES",
+  "exp": "0/50",
+  "rows": [
+   {
+    "sortKey": 26,
+    "beaten": false,
+    "key": true,
+    "name": "Rauru",
+    "dir": "",
+    "note": "Shield: ready to learn",
+    "dist": "26 SQ \u00b7 2S 24E",
+    "pal": 0,
+    "pkey": "1:45"
+   },
+   {
+    "sortKey": 46,
+    "beaten": false,
+    "key": true,
+    "name": "Ruto",
+    "dir": "",
+    "note": "Jump: needs Trophy",
+    "dist": "36 SQ \u00b7 16N 20W",
+    "pal": 0,
+    "pkey": "1:47"
+   },
+   {
+    "sortKey": 71,
+    "beaten": false,
+    "key": false,
+    "name": "Saria",
+    "dir": "",
+    "note": "Life: needs Mirror  \u00b7  To get there: Jump",
+    "dist": "51 SQ \u00b7 37S 14W",
+    "pal": 0,
+    "pkey": "1:49"
+   },
+   {
+    "sortKey": 91,
+    "beaten": false,
+    "key": false,
+    "name": "Mido",
+    "dir": "",
+    "note": "Fairy: needs Water of Life  \u00b7  Down Thrust: needs Jump or Fairy  \u00b7  To get there: Jump, Bagu's note",
+    "dist": "61 SQ \u00b7 23S 38E",
+    "pal": 0,
+    "pkey": "1:51"
+   },
+   {
+    "sortKey": 105,
+    "beaten": false,
+    "key": false,
+    "name": "Bagu's cabin",
+    "dir": "",
+    "note": "Bagu's note for Saria's bridge  \u00b7  To get there: Jump",
+    "dist": "25 SQ \u00b7 24S 1W",
+    "pal": 0,
+    "pkey": "1:50"
+   },
+   {
+    "sortKey": 1039,
+    "beaten": false,
+    "key": false,
+    "name": "Nabooru",
+    "dir": "",
+    "note": "Fire: needs 5 magic containers (you have 4), Water  \u00b7  To get there: Jump, Bagu's note, Raft",
+    "dist": "ON EAST",
+    "pal": 0,
+    "pkey": "3:45"
+   },
+   {
+    "sortKey": 1049,
+    "beaten": false,
+    "key": false,
+    "name": "Darunia",
+    "dir": "",
+    "note": "Reflect: needs 6 magic containers (you have 4), Child  \u00b7  Up Thrust: needs Jump or Fairy  \u00b7  To get there: Jump, Bagu's note, Raft",
+    "dist": "ON EAST",
+    "pal": 0,
+    "pkey": "3:47"
+   },
+   {
+    "sortKey": 1059,
+    "beaten": false,
+    "key": false,
+    "name": "New Kasuto",
+    "dir": "",
+    "note": "Spell: needs 7 magic containers (you have 4)  \u00b7  To get there: Flute, Jump, Bagu's note, Raft, Hammer",
+    "dist": "ON EAST",
+    "pal": 0,
+    "pkey": "3:49"
+   },
+   {
+    "sortKey": 1069,
+    "beaten": false,
+    "key": false,
+    "name": "Old Kasuto",
+    "dir": "",
+    "note": "Thunder: needs 8 magic containers (you have 4)  \u00b7  To get there: Flute, Jump, Bagu's note, Raft",
+    "dist": "ON EAST",
+    "pal": 0,
+    "pkey": "3:51"
+   }
+  ],
+  "lastLife": false,
+  "lives": "3",
+  "cont": "NO CONTINUES USED",
+  "tabPalaces": false,
+  "tabTowns": true
+ },
+ "hp": {
+  "row1": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "row2": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "open": false
+ },
+ "hb": {
+  "s1": 1,
+  "s2": 3,
+  "nextEmpty": true,
+  "now": "EMPTY",
+  "next": "> EMPTY",
+  "nowEmpty": true
+ },
+ "waiting": false,
+ "nav_spells": false,
+ "viewPalace": false,
+ "nav_map": false,
+ "nav_missable": false
+}

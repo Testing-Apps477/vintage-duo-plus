@@ -1,0 +1,545 @@
+{
+ "nav_compass": false,
+ "top": {
+  "noteBad": false,
+  "lif": "1",
+  "mag": "1",
+  "noNote": true,
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "atk": "1",
+  "hasNote": false
+ },
+ "h": {
+  "rows": [
+   {
+    "title": "QUEST ITEMS",
+    "head": true,
+    "row": false,
+    "openMap": false,
+    "closed": false,
+    "open": false
+   },
+   {
+    "got": false,
+    "next": "",
+    "openPal": false,
+    "text": "At the back of a cave in the north. Bring it to the man in Ruto for the Jump spell.",
+    "openMap": true,
+    "room": 0,
+    "open": true,
+    "title": "",
+    "head": false,
+    "name": "Trophy",
+    "pk": "1:1",
+    "row": true,
+    "closed": false,
+    "pal": 0,
+    "id": "trophy"
+   },
+   {
+    "got": false,
+    "next": "trophy,mirror",
+    "openPal": false,
+    "text": "In Saria: it lies under the table in one of the houses. Bring it to the lady who asks for it and her wizard teaches Life.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Mirror",
+    "pk": "1:49",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "mirror"
+   },
+   {
+    "got": false,
+    "next": "trophy,medicine",
+    "openPal": false,
+    "text": "At the back of a cave on the west coast. Bring it to the lady in Mido for Fairy.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Water of Life",
+    "pk": "1:15",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "medicine"
+   },
+   {
+    "got": false,
+    "next": "trophy,note",
+    "openPal": false,
+    "text": "Bagu lives alone in the forest. His note gets Saria's bridge lowered.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Bagu's note",
+    "pk": "1:50",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "note"
+   },
+   {
+    "got": false,
+    "next": "trophy,hammer",
+    "openPal": false,
+    "text": "Deep in Death Mountain. Breaks boulders and cuts forest squares.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Hammer",
+    "pk": "2:28",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "hammer"
+   },
+   {
+    "got": false,
+    "next": "trophy,child",
+    "openPal": false,
+    "text": "On Maze Island, past the bridge from East Hyrule. Bring it back to Darunia for Reflect.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Child",
+    "pk": "2:55",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "child"
+   },
+   {
+    "got": false,
+    "next": "trophy,water",
+    "openPal": false,
+    "text": "Talk to the lady by the fountain in Nabooru, then fill her bucket at the fountain.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Water for Nabooru",
+    "pk": "3:45",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "water"
+   },
+   {
+    "got": false,
+    "next": "trophy,magickey",
+    "openPal": false,
+    "text": "In New Kasuto: cast Spell at the wall of the last house to reveal the man with the key. It opens every locked door.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Magic Key",
+    "pk": "3:49",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "magickey"
+   },
+   {
+    "title": "PALACE ITEMS",
+    "head": true,
+    "row": false,
+    "openMap": false,
+    "closed": false,
+    "open": false
+   },
+   {
+    "got": false,
+    "next": "trophy,p1",
+    "room": 8,
+    "openPal": false,
+    "openMap": false,
+    "text": "Parapa Palace. Lights the dark caves.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Candle",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 1,
+    "id": "p1"
+   },
+   {
+    "got": false,
+    "next": "trophy,p2",
+    "room": 20,
+    "openPal": false,
+    "openMap": false,
+    "text": "Midoro Palace. Breaks blocks.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Handy Glove",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 2,
+    "id": "p2"
+   },
+   {
+    "got": false,
+    "next": "trophy,p3",
+    "room": 11,
+    "openPal": false,
+    "openMap": false,
+    "text": "Island Palace. Sail from the dock east of Mido.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Raft",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 3,
+    "id": "p3"
+   },
+   {
+    "got": false,
+    "next": "trophy,p4",
+    "room": 31,
+    "openPal": false,
+    "openMap": false,
+    "text": "Maze Island Palace. Walk on water.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Boots",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 4,
+    "id": "p4"
+   },
+   {
+    "got": false,
+    "next": "trophy,p5",
+    "room": 61,
+    "openPal": false,
+    "openMap": false,
+    "text": "Palace on the Sea. Clears the river devil, raises the hidden palace.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Flute",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 5,
+    "id": "p5"
+   },
+   {
+    "got": false,
+    "next": "trophy,p6",
+    "room": 44,
+    "openPal": false,
+    "openMap": false,
+    "text": "Three-Eye Rock Palace. A Rebonack guards it.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Cross",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 6,
+    "id": "p6"
+   },
+   {
+    "title": "SECRETS",
+    "head": true,
+    "row": false,
+    "openMap": false,
+    "closed": false,
+    "open": false
+   },
+   {
+    "got": false,
+    "next": "trophy,hp6",
+    "openPal": false,
+    "text": "In the far south of East Hyrule, among the rocks: stand on the marked square and play the Flute. The palace rises two squares south.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Three-Eye Rock Palace",
+    "pk": "3:53",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "hp6"
+   },
+   {
+    "got": false,
+    "next": "trophy,hnk",
+    "openPal": false,
+    "text": "A forest square on the east coast, south of the Palace on the Sea: the Hammer cuts it down and the town appears.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "New Kasuto",
+    "pk": "3:49",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "hnk"
+   },
+   {
+    "got": false,
+    "next": "trophy,saria",
+    "openPal": false,
+    "text": "The guard won't lower it without Bagu's note. With Fairy you can fly through the keyhole instead.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Saria's bridge",
+    "pk": "1:49",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "saria"
+   },
+   {
+    "got": false,
+    "next": "trophy,downthrust",
+    "openPal": false,
+    "text": "Mido's church: the door is up on the right. Use Jump or Fairy to reach it.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Down Thrust",
+    "pk": "1:51",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "downthrust"
+   },
+   {
+    "got": false,
+    "next": "trophy,upthrust",
+    "openPal": false,
+    "text": "Darunia: jump the rooftops with Jump or Fairy to the knight's house.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Up Thrust",
+    "pk": "3:47",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "upthrust"
+   },
+   {
+    "got": false,
+    "next": "trophy,nkmagic",
+    "openPal": false,
+    "text": "With 7 magic containers the lady in the first house lets you into the basement: a magic container.",
+    "openMap": false,
+    "room": 0,
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "New Kasuto basement",
+    "pk": "3:49",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "nkmagic"
+   },
+   {
+    "got": false,
+    "next": "trophy,lifeups",
+    "room": 0,
+    "openPal": false,
+    "openMap": false,
+    "text": "EXP raises Attack, Magic or Life: you choose. Placing a crystal also gives a free level.",
+    "open": false,
+    "title": "",
+    "head": false,
+    "name": "Level ups",
+    "pk": "",
+    "row": true,
+    "closed": true,
+    "pal": 0,
+    "id": "lifeups"
+   }
+  ]
+ },
+ "viewWorld": true,
+ "ready": true,
+ "nav_hints": true,
+ "hp": {
+  "row1": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "row2": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "open": false
+ },
+ "hb": {
+  "s1": 1,
+  "s2": 3,
+  "nextEmpty": true,
+  "now": "EMPTY",
+  "next": "> EMPTY",
+  "nowEmpty": true
+ },
+ "waiting": false,
+ "nav_spells": false,
+ "viewPalace": false,
+ "nav_map": false,
+ "nav_missable": false
+}

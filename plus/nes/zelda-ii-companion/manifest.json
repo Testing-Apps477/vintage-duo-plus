@@ -1,0 +1,17 @@
+{
+  "id": "zelda-ii-companion",
+  "name": "Zelda II: The Adventure of Link Companion",
+  "version": "0.1.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 3,
+  "match": {
+    "crc32": ["BA322865"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua",
+  "values": {},
+  "permissions": ["memory-write"],
+  "writes": ["0749"]
+}

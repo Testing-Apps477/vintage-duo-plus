@@ -1,0 +1,771 @@
+{
+ "nav_compass": false,
+ "top": {
+  "noteBad": false,
+  "lif": "1",
+  "mag": "1",
+  "noNote": true,
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "atk": "1",
+  "hasNote": false
+ },
+ "d": {
+  "rooms": [
+   {
+    "l": "76.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "7.500%",
+    "key": false,
+    "id": 14,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "IN",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "26.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "25.357%",
+    "key": false,
+    "id": 15,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "38.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "25.357%",
+    "key": false,
+    "id": 16,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "51.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "25.357%",
+    "key": true,
+    "id": 17,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "K",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "63.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "25.357%",
+    "key": false,
+    "id": 18,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "76.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "25.357%",
+    "key": false,
+    "id": 19,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "1.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "43.214%",
+    "key": false,
+    "id": 20,
+    "up": false,
+    "item": true,
+    "here": false,
+    "tag": "!",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "13.500%",
+    "bag": true,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "43.214%",
+    "key": false,
+    "id": 21,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "P",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "26.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "43.214%",
+    "key": false,
+    "id": 22,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "63.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "43.214%",
+    "key": true,
+    "id": 23,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "K",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "76.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "43.214%",
+    "key": false,
+    "id": 24,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "26.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": false,
+    "id": 25,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "38.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": false,
+    "id": 26,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": true
+   },
+   {
+    "l": "51.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": false,
+    "id": 27,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "63.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": true,
+    "id": 28,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "K",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "76.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": false,
+    "id": 29,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "88.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "61.071%",
+    "key": true,
+    "id": 30,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "K",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "51.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "78.929%",
+    "key": false,
+    "id": 31,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "63.500%",
+    "bag": true,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": true,
+    "t": "78.929%",
+    "key": false,
+    "id": 32,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "P",
+    "boss": false,
+    "need": true
+   },
+   {
+    "l": "76.000%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "78.929%",
+    "key": false,
+    "id": 33,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "",
+    "boss": false,
+    "need": false
+   },
+   {
+    "l": "88.500%",
+    "bag": false,
+    "w": "10.500%",
+    "h": "13.571%",
+    "sel": false,
+    "t": "78.929%",
+    "key": false,
+    "id": 34,
+    "up": false,
+    "item": false,
+    "here": false,
+    "tag": "B",
+    "boss": true,
+    "need": false
+   }
+  ],
+  "links": [
+   {
+    "l": "80.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "21.071%",
+    "kind": "lift"
+   },
+   {
+    "l": "80.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "38.929%",
+    "kind": "lift"
+   },
+   {
+    "l": "74.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "30.714%",
+    "kind": "door"
+   },
+   {
+    "l": "80.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "56.786%",
+    "kind": "lift"
+   },
+   {
+    "l": "61.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "30.714%",
+    "kind": "door"
+   },
+   {
+    "l": "74.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "48.571%",
+    "kind": "door"
+   },
+   {
+    "l": "86.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "66.429%",
+    "kind": "door"
+   },
+   {
+    "l": "49.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "30.714%",
+    "kind": "door"
+   },
+   {
+    "l": "30.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "38.929%",
+    "kind": "lift"
+   },
+   {
+    "l": "36.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "30.714%",
+    "kind": "door"
+   },
+   {
+    "l": "30.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "56.786%",
+    "kind": "lift"
+   },
+   {
+    "l": "24.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "48.571%",
+    "kind": "door"
+   },
+   {
+    "l": "36.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "66.429%",
+    "kind": "door"
+   },
+   {
+    "l": "11.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "48.571%",
+    "kind": "door"
+   },
+   {
+    "l": "49.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "66.429%",
+    "kind": "door"
+   },
+   {
+    "l": "55.875%",
+    "k_lift": true,
+    "w": "0.750%",
+    "h": "4.286%",
+    "t": "74.643%",
+    "kind": "lift"
+   },
+   {
+    "l": "61.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "66.429%",
+    "kind": "door"
+   },
+   {
+    "l": "61.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "84.286%",
+    "kind": "door"
+   },
+   {
+    "l": "74.000%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "84.286%",
+    "kind": "door"
+   },
+   {
+    "l": "86.500%",
+    "k_door": true,
+    "w": "2.000%",
+    "h": "2.857%",
+    "t": "84.286%",
+    "kind": "door"
+   }
+  ],
+  "cardTitle": "Room 32",
+  "youIn": false,
+  "title": "2 \u00b7 Midoro Palace",
+  "strip": [
+   {
+    "w": "25.000%",
+    "l": "0.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "25.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "50.000%"
+   },
+   {
+    "w": "25.000%",
+    "l": "75.000%"
+   }
+  ],
+  "count": "KEYS LEFT 4  \u00b7  P-BAGS 2  \u00b7  1-UPS 0  \u00b7  21 ROOMS",
+  "dots": [
+   {
+    "l": "9.881%",
+    "t": "60.577%",
+    "text": "P"
+   }
+  ],
+  "cardLines": [
+   {
+    "cls_item": true,
+    "cls": "item",
+    "t": "P-bag 100 (screen 1 of 4)"
+   },
+   {
+    "cls": "secret",
+    "cls_secret": true,
+    "t": "! Needs Jump or Fairy"
+   },
+   {
+    "cls": "secret",
+    "cls_secret": true,
+    "t": "Crumbling lava bridge with a P-bag: Daring Grab"
+   },
+   {
+    "cls": "dim",
+    "t": "Left: room 31",
+    "cls_dim": true
+   },
+   {
+    "cls": "dim",
+    "t": "Right: room 33",
+    "cls_dim": true
+   }
+  ],
+  "stripLabel": "ROOM 32  \u00b7  4 SCREENS",
+  "picks": [
+   {
+    "done": false,
+    "here": false,
+    "text": "1",
+    "sel": false,
+    "n": 1
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "2",
+    "sel": true,
+    "n": 2
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "3",
+    "sel": false,
+    "n": 3
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "4",
+    "sel": false,
+    "n": 4
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "5",
+    "sel": false,
+    "n": 5
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "6",
+    "sel": false,
+    "n": 6
+   },
+   {
+    "done": false,
+    "here": false,
+    "text": "7",
+    "sel": false,
+    "n": 7
+   }
+  ],
+  "n": 2
+ },
+ "viewWorld": false,
+ "ready": true,
+ "nav_hints": false,
+ "hp": {
+  "row1": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "row2": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "open": false
+ },
+ "hb": {
+  "s1": 1,
+  "s2": 3,
+  "nextEmpty": true,
+  "now": "EMPTY",
+  "next": "> EMPTY",
+  "nowEmpty": true
+ },
+ "waiting": false,
+ "nav_spells": false,
+ "viewPalace": true,
+ "nav_map": true,
+ "nav_missable": false
+}
