@@ -94,6 +94,15 @@ object RetroAchievements {
 
     /** True while a game session owns rc_client: responses then wait for the emu thread. */
     @Volatile private var gameActive = false
+
+    /** rc_client has this session's game (its achievements) loaded: progress can be restored into it now. */
+    @Volatile private var gameReady = false
+
+    /**
+     * Progress from a state loaded before the game's achievements had come from the server (Auto load runs as the game
+     * starts): put back once they have, so a run carries on across sessions as if the game never closed.
+     */
+    @Volatile private var pendingProgress: ByteArray? = null
     private val pendingResponses = ConcurrentLinkedQueue<Triple<Long, ByteArray?, Int>>()
     private var lastIdleAt = 0L
 
@@ -151,6 +160,8 @@ object RetroAchievements {
         val s = state
         synchronized(nativeLock) {
             gameActive = true
+            gameReady = false
+            dropPendingProgress()
             loadRequested = s is State.LoggedIn || s is State.LoggingIn
             if (loadRequested) RaNative.loadGame()
         }
@@ -159,7 +170,7 @@ object RetroAchievements {
     /** After every emulated frame. */
     fun frame() {
         if (!gameActive) return
-        synchronized(nativeLock) { deliverPending(); RaNative.doFrame() }
+        synchronized(nativeLock) { deliverPending(); applyPendingProgress(); RaNative.doFrame() }
     }
 
     /** While the game is paused; idles about once a second. */
@@ -167,6 +178,7 @@ object RetroAchievements {
         if (!gameActive) return
         synchronized(nativeLock) {
             deliverPending()
+            applyPendingProgress()
             val now = System.currentTimeMillis()
             if (now - lastIdleAt >= 1000) {
                 lastIdleAt = now
@@ -181,6 +193,8 @@ object RetroAchievements {
         synchronized(nativeLock) {
             RaNative.unloadGame()
             gameActive = false
+            gameReady = false
+            dropPendingProgress()
             loadRequested = false
             deliverPending()
             commands.clear()
@@ -204,19 +218,42 @@ object RetroAchievements {
     }
     fun saveProgress(path: String) {
         if (!initialized) return
-        RaNative.saveProgress()?.let { data ->
-            try { runCatching { java.io.File("$path.ra").writeBytes(data) } } finally { data.fill(0) }
+        val file = java.io.File("$path.ra")
+        // Still waiting to be put back: that is this session's progress so far.
+        val data = pendingProgress?.copyOf() ?: RaNative.saveProgress()
+        if (data == null) {
+            file.delete() // an older one would be loaded with this state otherwise
+            return
         }
+        try { runCatching { file.writeBytes(data) } } finally { data.fill(0) }
     }
     /** After the game was restarted: achievement progress starts over too, as on a fresh boot. */
     fun gameReset() {
         if (!initialized) return
+        dropPendingProgress()
         RaNative.loadProgress(null)
     }
     fun loadProgress(path: String) {
         if (!initialized) return
         val data = runCatching { java.io.File("$path.ra").takeIf { it.length() in 1..4_194_304 }?.readBytes() }.getOrNull()
+        dropPendingProgress()
+        if (data != null && gameActive && !gameReady) {
+            pendingProgress = data // the achievements aren't loaded yet: put back once they are
+            return
+        }
         try { RaNative.loadProgress(data) } finally { data?.fill(0) }
+    }
+
+    private fun applyPendingProgress() {
+        if (!gameReady) return
+        val data = pendingProgress ?: return
+        pendingProgress = null
+        try { RaNative.loadProgress(data) } finally { data.fill(0) }
+    }
+
+    private fun dropPendingProgress() {
+        pendingProgress?.fill(0)
+        pendingProgress = null
     }
 
     fun show(activity: android.app.Activity, onDismiss: () -> Unit) {
@@ -306,6 +343,8 @@ object RetroAchievements {
 
     @JvmStatic
     fun onGameLoad(result: Int, error: String?, title: String?, gameId: Int, total: Int, unlocked: Int, imageUrl: String?) {
+        if (result == 0) gameReady = true // pending progress is put back before the next frame is checked
+        else dropPendingProgress()
         main.post {
             gameSummary = if (total > 0) "$title: $unlocked / $total unlocked" else "No achievements found for this ROM."
             gameListeners.forEach { it.onGameLoaded(title, total, unlocked, imageUrl, when (result) {

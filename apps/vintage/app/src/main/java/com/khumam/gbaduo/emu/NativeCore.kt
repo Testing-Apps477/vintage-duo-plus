@@ -43,6 +43,9 @@ object NativeCore {
     /** PS1 only: whether the last [runFrame] drew a new picture (false for a repeated one). */
     external fun framePresented(): Boolean
 
+    /** DS only, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
+    external fun skipNextReadback()
+
     /** DS, any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191) while [down]. */
     external fun setTouch(x: Int, y: Int, down: Boolean)
 
