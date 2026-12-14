@@ -164,6 +164,13 @@ struct Gl {
 
 static Gl gl;
 
+// How long a frame waits for the GPU to finish the oldest read before giving up on it (see gl_read_frame).
+static constexpr GLuint64 READBACK_WAIT_NS = 100ull * 1000 * 1000;
+
+// Set by skipNextReadback: the next frame isn't shown (fast-forward shows only the last frame of each batch), so
+// its picture isn't read back from the GPU. One frame only; every other frame reads back.
+static std::atomic<bool> g_skipReadback{false};
+
 static void gl_drop_reads(void) {
     for (int i = 0; i < Gl::PBOS; i++) {
         if (gl.fence[i]) glDeleteSync(gl.fence[i]);
@@ -323,6 +330,21 @@ static void gl_size_readback(int scale) {
     gl.fboH = h;
 }
 
+/* Copies a finished read out of [slot] into the screens' pictures. */
+static void gl_copy_out(int slot) {
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[slot]);
+    size_t bytes = (size_t) gl.fboW * gl.fboH * 4;
+    const void* data = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) bytes, GL_MAP_READ_BIT);
+    if (data) {
+        size_t half = bytes / 2;
+        memcpy(g.screens[0], data, half);
+        memcpy(g.screens[1], (const uint8_t*) data + half, half);
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        g.frameW = SCREEN_W * gl.pboFilled[slot];
+        g.frameH = SCREEN_H * gl.pboFilled[slot];
+    }
+}
+
 /* After a frame with the OpenGL renderer: reads this frame back and hands over the last one's. */
 static void gl_read_frame(void) {
     Renderer3D& renderer = g.nds->GPU.GetRenderer3D();
@@ -345,7 +367,17 @@ static void gl_read_frame(void) {
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
     int slot = gl.pboNext;
-    if (gl.fence[slot]) glDeleteSync(gl.fence[slot]); // never copied out: a newer read was shown instead
+    if (gl.fence[slot]) {
+        // The oldest read, still not finished: the GPU is a whole ring of frames behind (fast-forward runs frames
+        // back to back). Dropping it here, as this used to, threw away every read before the GPU got to it, so the
+        // picture froze while the game ran on. Wait for it instead and show it: the GPU sets the pace.
+        GLenum st = glClientWaitSync(gl.fence[slot], GL_SYNC_FLUSH_COMMANDS_BIT, READBACK_WAIT_NS);
+        if ((st == GL_ALREADY_SIGNALED || st == GL_CONDITION_SATISFIED) && gl.pboFilled[slot] == scale) gl_copy_out(slot);
+        glDeleteSync(gl.fence[slot]);
+        gl.fence[slot] = nullptr;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, gl.fbo);
+    }
     glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[slot]);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glReadPixels(0, 0, gl.fboW, gl.fboH, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -360,17 +392,7 @@ static void gl_read_frame(void) {
         if (!gl.fence[ready] || gl.pboFilled[ready] != scale) continue;
         GLenum st = glClientWaitSync(gl.fence[ready], 0, 0);
         if (st != GL_ALREADY_SIGNALED && st != GL_CONDITION_SATISFIED) continue;
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, gl.pbo[ready]);
-        size_t bytes = (size_t) gl.fboW * gl.fboH * 4;
-        const void* data = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) bytes, GL_MAP_READ_BIT);
-        if (data) {
-            size_t half = bytes / 2;
-            memcpy(g.screens[0], data, half);
-            memcpy(g.screens[1], (const uint8_t*) data + half, half);
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
-            g.frameW = SCREEN_W * scale;
-            g.frameH = SCREEN_H * scale;
-        }
+        gl_copy_out(ready);
         for (int older = back; older < Gl::PBOS; older++) {
             int o = (slot + Gl::PBOS - older) % Gl::PBOS;
             if (gl.fence[o]) glDeleteSync(gl.fence[o]);
@@ -1080,7 +1102,9 @@ static void run_frame_with(uint32_t keys, int touchX, int touchY, bool touchDown
     bool lid = g_lidClosed;
     if (lid != g.nds->IsLidClosed()) g.nds->SetLidClosed(lid);
     g.nds->RunFrame();
-    if (g.glActive) gl_read_frame(); else soft_read_frame();
+    if (!g_skipReadback.exchange(false)) {
+        if (g.glActive) gl_read_frame(); else soft_read_frame();
+    }
     g.frameCounter++;
     bool dirty;
     {
@@ -1154,6 +1178,12 @@ void dsduo_audio_discard(void) {
 JNIEXPORT void JNICALL
 NATIVE(runFrame)(JNIEnv*, jobject, jint keys) {
     dsduo_run_frame((uint32_t) keys);
+}
+
+/* Emu thread: the next frame won't be shown, so its picture isn't read back (fast-forward's skipped frames). */
+JNIEXPORT void JNICALL
+NATIVE(skipNextReadback)(JNIEnv*, jobject) {
+    g_skipReadback = true;
 }
 
 /* Any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191), or lifted. */

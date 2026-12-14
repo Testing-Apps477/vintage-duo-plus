@@ -342,7 +342,10 @@ class EmuThread(
 
             applyWide()
             applyLighting()
-            repeat(speed) {
+            // DS fast-forward: only the last frame of the pass is shown, so the others skip the GPU read of their
+            // picture (rewind keeps every frame's picture, so not while it records them).
+            val skipPictures = dsScreens && speed > 1 && rewinder?.pictures != true
+            repeat(speed) { frameInPass ->
                 if (rewindNow && rewinder?.pictures == true) {
                     // DS: the picture one frame back; the game itself waits at the newest frame until let go.
                     rewinder?.stepBack()
@@ -370,6 +373,7 @@ class EmuThread(
                 if (BuildConfig.DEBUG && effective != effectiveInputKeys) android.util.Log.d("GbaDuoInput", "frame=" + NativeCore.frameCounter() + " physical=" + physical + " effective=" + effective + " target=" + (cursorNavigator?.activeTarget ?: 0) + " ff=" + input.fastForward())
                 effectiveInputKeys = effective; navigatorTarget = cursorNavigator?.activeTarget ?: 0
                 val coreStart = System.nanoTime()
+                if (skipPictures && frameInPass < speed - 1) NativeCore.skipNextReadback()
                 NativeCore.runFrame(effective)
                 FrameStats.core(System.nanoTime() - coreStart)
                 framesRun++
@@ -737,7 +741,9 @@ class EmuThread(
 
     private fun loadAutoState() {
         val path = autoLoadPath?.takeIf { !hardcore && File(it).isFile } ?: return
-        if (!NativeCore.loadState(path)) Log.w(TAG, "could not load the auto state")
+        // Achievement progress goes with it, so a run that needs the game to stay on (no reset) carries on.
+        if (NativeCore.loadState(path)) RetroAchievements.loadProgress(path)
+        else Log.w(TAG, "could not load the auto state")
     }
 
     /** Written beside the target and renamed over it, so a failed or interrupted write never leaves a half state. */
@@ -747,7 +753,10 @@ class EmuThread(
         val target = File(path)
         val temp = File("$path.tmp")
         target.parentFile?.mkdirs()
-        if (NativeCore.saveState(temp.absolutePath) && temp.renameTo(target)) return
+        if (NativeCore.saveState(temp.absolutePath) && temp.renameTo(target)) {
+            RetroAchievements.saveProgress(path)
+            return
+        }
         temp.delete()
         Log.w(TAG, "could not save the auto state")
     }
