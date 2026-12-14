@@ -498,6 +498,8 @@ class PlayerActivity : Activity() {
                                     { host.setCornerButtonsHidden(!host.cornerButtonsHidden) }),
                                 Pair({ if (host.borderlessScreen) "Borderless screen: On" else "Borderless screen: Off" },
                                     { host.setBorderlessScreen(!host.borderlessScreen) }),
+                                Pair({ if (host.landscapeGameOnly) "Game only in landscape: On" else "Game only in landscape: Off" },
+                                    { host.setLandscapeGameOnly(!host.landscapeGameOnly) }),
                             ) + if (dsScreens == null) emptyList<Pair<() -> String, () -> Unit>>() else listOf<Pair<() -> String, () -> Unit>>(
                                 Pair({ if (host.joinedScreens) "Screens together (no gap): On" else "Screens together (no gap): Off" },
                                     { host.setJoinedScreens(!host.joinedScreens) }),
