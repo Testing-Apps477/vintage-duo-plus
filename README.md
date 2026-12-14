@@ -19,6 +19,7 @@ lives in [`apps/`](apps/).
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
 | [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.0.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
+| [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
 
 The PS1 edition has no packs yet; its pack list is ready in [`plus/ps1/`](plus/ps1/).
@@ -133,6 +134,10 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
 - **The Legend of Zelda:** RAM and ROM layouts from
   [aldonunez's Zelda 1 disassembly](https://github.com/aldonunez/zelda1-disassembly). Fonts: Jersey 10 and
   Silkscreen (SIL OFL 1.1).
+- **Zelda II: The Adventure of Link:** RAM addresses from the RetroAchievements set's memory checks; ROM layouts
+  (maps, location tables, palaces, side views) and vanilla palace room needs from the
+  [Zelda II randomizer](https://github.com/Ellendar/Z2Randomizer), checked against the cartridge. Fonts: Jersey 10
+  and Silkscreen (SIL OFL 1.1).
 - **New Super Mario Bros.:** Star Coin and secret locations written from the
   [StrategyWiki walkthrough](https://strategywiki.org/wiki/New_Super_Mario_Bros.) (CC BY-SA 3.0) and checked
   against the [Super Mario Wiki](https://www.mariowiki.com/); USA addresses from the

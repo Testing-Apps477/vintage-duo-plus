@@ -1,0 +1,556 @@
+{
+ "c2": false,
+ "nav_hints": false,
+ "nav_compass": false,
+ "top": {
+  "noteBad": false,
+  "lif": "1",
+  "mag": "1",
+  "noNote": true,
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "atk": "1",
+  "hasNote": false
+ },
+ "w": {
+  "picked": false,
+  "hasPic": true,
+  "cardTitle": "Road",
+  "target": false,
+  "cardLines": [
+   {
+    "cls": "dim",
+    "t": "Nothing special on this square. Tap a marker to see what's there.",
+    "cls_dim": true
+   }
+  ],
+  "link": true,
+  "marks": [
+   {
+    "l": "34.509%",
+    "done": false,
+    "key": "1:0",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "28.125%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "70.446%",
+    "done": false,
+    "key": "1:45",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "30.792%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "1.696%",
+    "done": false,
+    "key": "1:47",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "6.792%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "11.071%",
+    "done": false,
+    "key": "1:48",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "80.125%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "11.071%",
+    "done": false,
+    "key": "1:49",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "77.458%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "31.384%",
+    "done": false,
+    "key": "1:50",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "60.125%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "92.321%",
+    "done": false,
+    "key": "1:51",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "58.792%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "76.696%",
+    "done": false,
+    "key": "1:44",
+    "sel": false,
+    "text": "T",
+    "k_town": true,
+    "t": "76.125%",
+    "small": false,
+    "hid": false,
+    "kind": "town"
+   },
+   {
+    "l": "95.446%",
+    "done": false,
+    "key": "1:52",
+    "sel": false,
+    "text": "1",
+    "t": "1.458%",
+    "small": false,
+    "k_palace": true,
+    "hid": false,
+    "kind": "palace"
+   },
+   {
+    "l": "15.759%",
+    "done": false,
+    "key": "1:53",
+    "sel": false,
+    "text": "2",
+    "t": "44.125%",
+    "small": false,
+    "k_palace": true,
+    "hid": false,
+    "kind": "palace"
+   },
+   {
+    "l": "87.634%",
+    "done": false,
+    "key": "1:54",
+    "sel": false,
+    "text": "3",
+    "t": "89.458%",
+    "small": false,
+    "k_palace": true,
+    "hid": false,
+    "kind": "palace"
+   },
+   {
+    "k_quest": true,
+    "l": "43.884%",
+    "done": false,
+    "key": "1:1",
+    "sel": false,
+    "text": "!",
+    "t": "1.458%",
+    "small": false,
+    "hid": false,
+    "kind": "quest"
+   },
+   {
+    "k_quest": true,
+    "l": "12.634%",
+    "done": false,
+    "key": "1:15",
+    "sel": false,
+    "text": "!",
+    "t": "50.792%",
+    "small": false,
+    "hid": false,
+    "kind": "quest"
+   },
+   {
+    "l": "56.384%",
+    "done": false,
+    "key": "1:2",
+    "sel": false,
+    "text": "P",
+    "k_bag": true,
+    "t": "14.792%",
+    "small": false,
+    "hid": false,
+    "kind": "bag"
+   },
+   {
+    "l": "29.821%",
+    "done": false,
+    "key": "1:4",
+    "sel": false,
+    "text": "P",
+    "k_bag": true,
+    "t": "73.458%",
+    "small": false,
+    "hid": false,
+    "kind": "bag"
+   },
+   {
+    "l": "57.946%",
+    "done": false,
+    "key": "1:14",
+    "sel": false,
+    "text": "P",
+    "k_bag": true,
+    "t": "41.458%",
+    "small": false,
+    "hid": false,
+    "kind": "bag"
+   },
+   {
+    "l": "23.571%",
+    "done": false,
+    "key": "1:3",
+    "sel": false,
+    "text": "M",
+    "t": "38.792%",
+    "small": false,
+    "k_magic": true,
+    "hid": false,
+    "kind": "magic"
+   },
+   {
+    "l": "95.446%",
+    "done": false,
+    "key": "1:5",
+    "sel": false,
+    "text": "+",
+    "t": "44.125%",
+    "small": false,
+    "k_heart": true,
+    "hid": false,
+    "kind": "heart"
+   },
+   {
+    "l": "82.946%",
+    "done": false,
+    "key": "1:16",
+    "sel": false,
+    "text": "+",
+    "t": "41.458%",
+    "small": false,
+    "k_heart": true,
+    "hid": false,
+    "kind": "heart"
+   },
+   {
+    "k_oneup": true,
+    "l": "11.071%",
+    "done": false,
+    "key": "1:8",
+    "sel": false,
+    "text": "1",
+    "t": "53.458%",
+    "small": false,
+    "hid": false,
+    "kind": "oneup"
+   },
+   {
+    "k_oneup": true,
+    "l": "57.946%",
+    "done": false,
+    "key": "1:32",
+    "sel": false,
+    "text": "1",
+    "t": "94.792%",
+    "small": false,
+    "hid": false,
+    "kind": "oneup"
+   },
+   {
+    "l": "74.311%",
+    "done": false,
+    "key": "1:10",
+    "sel": false,
+    "text": "C",
+    "t": "14.083%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "85.249%",
+    "done": false,
+    "key": "1:11",
+    "sel": false,
+    "text": "C",
+    "t": "20.750%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "0.874%",
+    "done": false,
+    "key": "1:12",
+    "sel": false,
+    "text": "C",
+    "t": "36.750%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "3.999%",
+    "done": false,
+    "key": "1:13",
+    "sel": false,
+    "text": "C",
+    "t": "42.083%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "77.436%",
+    "done": false,
+    "key": "1:17",
+    "sel": false,
+    "text": "C",
+    "t": "87.417%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "91.499%",
+    "done": false,
+    "key": "1:18",
+    "sel": false,
+    "text": "C",
+    "t": "95.417%",
+    "small": true,
+    "hid": false,
+    "k_cave": true,
+    "kind": "cave"
+   },
+   {
+    "l": "14.936%",
+    "done": false,
+    "key": "1:42",
+    "sel": false,
+    "text": ">",
+    "t": "86.083%",
+    "small": true,
+    "k_portal": true,
+    "hid": false,
+    "kind": "portal"
+   },
+   {
+    "l": "32.124%",
+    "done": false,
+    "key": "1:43",
+    "sel": false,
+    "text": ">",
+    "t": "87.417%",
+    "small": true,
+    "k_portal": true,
+    "hid": false,
+    "kind": "portal"
+   },
+   {
+    "l": "94.624%",
+    "done": false,
+    "key": "1:41",
+    "sel": false,
+    "text": ">",
+    "t": "62.083%",
+    "small": true,
+    "k_portal": true,
+    "hid": false,
+    "kind": "portal"
+   }
+  ],
+  "youT": "44.400%",
+  "ringT": "35.600%",
+  "area": "gfx:2135_3",
+  "hasArea": true,
+  "ring": false,
+  "youOn": true,
+  "pic": "gfx:2135_1",
+  "loadText": "Drawing the map from your cartridge...",
+  "youL": "52.750%",
+  "ringL": "47.250%",
+  "cardSub": "YOU ARE HERE",
+  "picLabel": "YOU ARE HERE",
+  "blink": true,
+  "linkT": "29.060%",
+  "loading": false,
+  "ci": 1,
+  "linkL": "34.056%"
+ },
+ "c3": false,
+ "viewWorld": true,
+ "ready": true,
+ "c1": true,
+ "hp": {
+  "row1": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "row2": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "open": false
+ },
+ "hb": {
+  "s1": 1,
+  "s2": 3,
+  "nextEmpty": true,
+  "now": "EMPTY",
+  "next": "> EMPTY",
+  "nowEmpty": true
+ },
+ "waiting": false,
+ "nav_spells": false,
+ "viewPalace": false,
+ "nav_map": true,
+ "nav_missable": false
+}

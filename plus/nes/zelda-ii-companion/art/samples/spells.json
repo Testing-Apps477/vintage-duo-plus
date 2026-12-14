@@ -1,0 +1,341 @@
+{
+ "viewWorld": true,
+ "nav_compass": false,
+ "hb": {
+  "now": "SHLD",
+  "s2": 1,
+  "s1": 0,
+  "nextEmpty": false,
+  "nowEmpty": false,
+  "next": "> JUMP"
+ },
+ "waiting": false,
+ "hp": {
+  "row2": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": false,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": true,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "row1": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": true,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": false,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "open": false
+ },
+ "nav_missable": false,
+ "top": {
+  "atk": "1",
+  "hasNote": true,
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   },
+   {
+    "on": false
+   }
+  ],
+  "note": "FAIRY PICKED \u00b7 START, THEN A",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "mag": "4",
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   }
+  ],
+  "noNote": false,
+  "noteBad": false,
+  "lif": "1"
+ },
+ "nav_hints": false,
+ "ready": true,
+ "nav_spells": true,
+ "s": {
+  "chips": [
+   {
+    "has": true,
+    "name": "Candle"
+   },
+   {
+    "has": true,
+    "name": "Handy Glove"
+   },
+   {
+    "has": true,
+    "name": "Raft"
+   },
+   {
+    "has": false,
+    "name": "Boots"
+   },
+   {
+    "has": false,
+    "name": "Flute"
+   },
+   {
+    "has": false,
+    "name": "Cross"
+   },
+   {
+    "has": false,
+    "name": "Hammer"
+   },
+   {
+    "has": false,
+    "name": "Magic Key"
+   },
+   {
+    "has": true,
+    "name": "Trophy"
+   },
+   {
+    "has": true,
+    "name": "Mirror"
+   },
+   {
+    "has": true,
+    "name": "Water of Life"
+   },
+   {
+    "has": false,
+    "name": "Water"
+   },
+   {
+    "has": false,
+    "name": "Child"
+   },
+   {
+    "has": false,
+    "name": "Bagu's note"
+   },
+   {
+    "has": true,
+    "name": "Down thrust"
+   },
+   {
+    "has": false,
+    "name": "Up thrust"
+   }
+  ],
+  "magics": "5 / 8",
+  "crystals": [
+   {
+    "on": true,
+    "n": "1"
+   },
+   {
+    "on": true,
+    "n": "2"
+   },
+   {
+    "on": false,
+    "n": "3"
+   },
+   {
+    "on": false,
+    "n": "4"
+   },
+   {
+    "on": false,
+    "n": "5"
+   },
+   {
+    "on": false,
+    "n": "6"
+   }
+  ],
+  "hearts": "6 / 8",
+  "levels": "ATTACK 1   MAGIC 4   LIFE 1",
+  "keysLives": "0 \u00b7 3",
+  "cards": [
+   {
+    "on": false,
+    "name": "Shield",
+    "s": 0,
+    "sub": "Halves damage.",
+    "cost": "MAGIC 16",
+    "none": false,
+    "got": true
+   },
+   {
+    "on": false,
+    "name": "Jump",
+    "s": 1,
+    "sub": "Jumps twice as high.",
+    "cost": "MAGIC 32",
+    "none": false,
+    "got": true
+   },
+   {
+    "on": false,
+    "name": "Life",
+    "s": 2,
+    "sub": "Refills 3 life bars.",
+    "cost": "MAGIC 60",
+    "none": false,
+    "got": true
+   },
+   {
+    "on": true,
+    "name": "Fairy",
+    "s": 3,
+    "sub": "Fly. Fits through keyholes.",
+    "cost": "MAGIC 60",
+    "none": false,
+    "got": true
+   },
+   {
+    "on": false,
+    "name": "Fire",
+    "s": 4,
+    "sub": "Nabooru \u00b7 5 jars \u00b7 Water",
+    "cost": "",
+    "none": true,
+    "got": false
+   },
+   {
+    "on": false,
+    "name": "Reflect",
+    "s": 5,
+    "sub": "Darunia \u00b7 6 jars \u00b7 Child",
+    "cost": "",
+    "none": true,
+    "got": false
+   },
+   {
+    "on": false,
+    "name": "Spell",
+    "s": 6,
+    "sub": "New Kasuto \u00b7 7 jars",
+    "cost": "",
+    "none": true,
+    "got": false
+   },
+   {
+    "on": false,
+    "name": "Thunder",
+    "s": 7,
+    "sub": "Old Kasuto \u00b7 8 jars",
+    "cost": "",
+    "none": true,
+    "got": false
+   }
+  ]
+ },
+ "nav_map": false,
+ "viewPalace": false
+}

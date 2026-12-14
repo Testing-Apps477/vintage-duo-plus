@@ -1,0 +1,235 @@
+{
+ "nav_compass": true,
+ "top": {
+  "noteBad": false,
+  "lif": "1",
+  "mag": "1",
+  "noNote": true,
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   }
+  ],
+  "atk": "1",
+  "hasNote": false
+ },
+ "nav_hints": false,
+ "viewWorld": true,
+ "ready": true,
+ "c": {
+  "tabPlaces": true,
+  "noneText": "Nothing new your gear reaches. Look at PALACES for what's missing.",
+  "levelUp": "50 more EXP: level up",
+  "none": false,
+  "title": "WITH WHAT YOU HAVE",
+  "exp": "0/50",
+  "rows": [
+   {
+    "sortKey": -474,
+    "key": true,
+    "name": "Rauru \u00b7 Shield spell",
+    "dir": "",
+    "note": "You have enough magic containers (1)",
+    "pkey": "1:45",
+    "pal": 0,
+    "dist": "26 SQ \u00b7 2S 24E"
+   },
+   {
+    "sortKey": -240,
+    "key": true,
+    "name": "1 \u00b7 Parapa Palace",
+    "dir": "",
+    "note": "Ready: Candle inside \u00b7 boss Horsehead",
+    "pkey": "1:52",
+    "pal": 0,
+    "dist": "60 SQ \u00b7 20N 40E"
+   },
+   {
+    "sortKey": 14,
+    "key": true,
+    "name": "Magic container",
+    "dir": "",
+    "note": "One more magic bar",
+    "pkey": "1:3",
+    "pal": 0,
+    "dist": "14 SQ \u00b7 8S 6W"
+   },
+   {
+    "sortKey": 25,
+    "key": false,
+    "name": "P-bag 50",
+    "dir": "",
+    "note": "50 EXP.",
+    "pkey": "1:2",
+    "pal": 0,
+    "dist": "25 SQ \u00b7 10N 15E"
+   },
+   {
+    "sortKey": 27,
+    "key": true,
+    "name": "Trophy",
+    "dir": "",
+    "note": "A goblin stole Ruto's trophy: it's at the back of this cave.",
+    "pkey": "1:1",
+    "pal": 0,
+    "dist": "27 SQ \u00b7 20N 7E"
+   },
+   {
+    "sortKey": 52,
+    "key": true,
+    "name": "Heart container",
+    "dir": "",
+    "note": "Out in the open: walk onto the square.",
+    "pkey": "1:5",
+    "pal": 0,
+    "dist": "52 SQ \u00b7 12S 40E"
+   }
+  ],
+  "lastLife": false,
+  "lives": "3",
+  "cont": "NO CONTINUES USED",
+  "tabPalaces": false,
+  "tabTowns": false
+ },
+ "hp": {
+  "row1": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "row2": [
+   {
+    "short": "SHLD",
+    "slot": 0,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "JUMP",
+    "slot": 1,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "LIFE",
+    "slot": 2,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "FAIRY",
+    "slot": 3,
+    "sel": true,
+    "none": true
+   },
+   {
+    "short": "FIRE",
+    "slot": 4,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "RFLCT",
+    "slot": 5,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "SPELL",
+    "slot": 6,
+    "sel": false,
+    "none": true
+   },
+   {
+    "short": "THNDR",
+    "slot": 7,
+    "sel": false,
+    "none": true
+   }
+  ],
+  "open": false
+ },
+ "hb": {
+  "s1": 1,
+  "s2": 3,
+  "nextEmpty": true,
+  "now": "EMPTY",
+  "next": "> EMPTY",
+  "nowEmpty": true
+ },
+ "waiting": false,
+ "nav_spells": false,
+ "viewPalace": false,
+ "nav_map": false,
+ "nav_missable": false
+}

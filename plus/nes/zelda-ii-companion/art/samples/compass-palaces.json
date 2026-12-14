@@ -1,0 +1,268 @@
+{
+ "viewWorld": true,
+ "nav_compass": true,
+ "hb": {
+  "now": "SHLD",
+  "s2": 1,
+  "s1": 0,
+  "nextEmpty": false,
+  "nowEmpty": false,
+  "next": "> JUMP"
+ },
+ "waiting": false,
+ "hp": {
+  "row2": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": false,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": true,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "row1": [
+   {
+    "none": false,
+    "slot": 0,
+    "sel": true,
+    "short": "SHLD"
+   },
+   {
+    "none": false,
+    "slot": 1,
+    "sel": false,
+    "short": "JUMP"
+   },
+   {
+    "none": false,
+    "slot": 2,
+    "sel": false,
+    "short": "LIFE"
+   },
+   {
+    "none": false,
+    "slot": 3,
+    "sel": false,
+    "short": "FAIRY"
+   },
+   {
+    "none": true,
+    "slot": 4,
+    "sel": false,
+    "short": "FIRE"
+   },
+   {
+    "none": true,
+    "slot": 5,
+    "sel": false,
+    "short": "RFLCT"
+   },
+   {
+    "none": true,
+    "slot": 6,
+    "sel": false,
+    "short": "SPELL"
+   },
+   {
+    "none": true,
+    "slot": 7,
+    "sel": false,
+    "short": "THNDR"
+   }
+  ],
+  "open": false
+ },
+ "nav_missable": false,
+ "top": {
+  "atk": "1",
+  "hasNote": false,
+  "lbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   },
+   {
+    "on": false
+   }
+  ],
+  "note": "",
+  "where": "WEST HYRULE  \u00b7  ROAD",
+  "mag": "4",
+  "mbar": [
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": true
+   },
+   {
+    "on": false
+   }
+  ],
+  "noNote": true,
+  "noteBad": false,
+  "lif": "1"
+ },
+ "nav_hints": false,
+ "ready": true,
+ "nav_spells": false,
+ "c": {
+  "rows": [
+   {
+    "name": "1 \u00b7 Parapa Palace",
+    "note": "Beaten \u00b7 crystal placed",
+    "key": false,
+    "pkey": "1:52",
+    "sortKey": 1060,
+    "pal": 1,
+    "dir": "",
+    "beaten": true,
+    "dist": "60 SQ \u00b7 20N 40E",
+    "ready": false
+   },
+   {
+    "name": "2 \u00b7 Midoro Palace",
+    "note": "Beaten \u00b7 crystal placed",
+    "key": false,
+    "pkey": "1:53",
+    "sortKey": 2023,
+    "pal": 2,
+    "dir": "",
+    "beaten": true,
+    "dist": "23 SQ \u00b7 12S 11W",
+    "ready": false
+   },
+   {
+    "name": "3 \u00b7 Island Palace",
+    "note": "Ready \u00b7 Raft \u00b7 boss Rebonack",
+    "key": true,
+    "pkey": "1:54",
+    "sortKey": 3081,
+    "pal": 3,
+    "dir": "",
+    "beaten": false,
+    "dist": "81 SQ \u00b7 46S 35E",
+    "ready": true
+   },
+   {
+    "name": "4 \u00b7 Maze Island Palace",
+    "note": "Carock needs Reflect",
+    "key": false,
+    "pkey": "2:52",
+    "sortKey": 4999,
+    "pal": 4,
+    "dir": "",
+    "beaten": false,
+    "dist": "ON MAZE IS.",
+    "ready": false
+   },
+   {
+    "name": "5 \u00b7 Palace on the Sea",
+    "note": "To get in: Boots",
+    "key": false,
+    "pkey": "3:52",
+    "sortKey": 5999,
+    "pal": 5,
+    "dir": "",
+    "beaten": false,
+    "dist": "ON EAST",
+    "ready": false
+   },
+   {
+    "name": "6 \u00b7 Three-Eye Rock Palace",
+    "note": "To get in: Flute",
+    "key": false,
+    "pkey": "3:53",
+    "sortKey": 6999,
+    "pal": 6,
+    "dir": "",
+    "beaten": false,
+    "dist": "ON EAST",
+    "ready": false
+   },
+   {
+    "name": "7 \u00b7 Great Palace",
+    "note": "To get in: Flute, all 6 crystals placed  \u00b7  Inside: Up Thrust  \u00b7  Thunderbird needs Thunder",
+    "key": false,
+    "pkey": "3:54",
+    "sortKey": 7999,
+    "pal": 7,
+    "dir": "",
+    "beaten": false,
+    "dist": "ON EAST",
+    "ready": false
+   }
+  ],
+  "tabPalaces": true,
+  "noneText": "Nothing new your gear reaches. Look at PALACES for what's missing.",
+  "tabTowns": false,
+  "none": false,
+  "tabPlaces": false,
+  "title": "CRYSTALS PLACED 2/6",
+  "lives": "3",
+  "levelUp": "50 more EXP: level up",
+  "exp": "0/50",
+  "cont": "CONTINUES USED: 1",
+  "lastLife": false
+ },
+ "nav_map": false,
+ "viewPalace": false
+}
