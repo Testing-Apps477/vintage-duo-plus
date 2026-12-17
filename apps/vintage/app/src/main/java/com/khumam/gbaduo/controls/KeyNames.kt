@@ -74,6 +74,7 @@ object KeyNames {
     }
 
     private fun fallback(keyCode: Int): String {
+        if (keyCode >= PadInput.UNKNOWN_BASE) return "Button ${keyCode - PadInput.UNKNOWN_BASE}"
         val raw = runCatching { KeyEvent.keyCodeToString(keyCode) }.getOrNull() ?: return "Key $keyCode"
         return raw.removePrefix("KEYCODE_").lowercase().split('_')
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }

@@ -87,6 +87,8 @@ import java.io.File
 class PlayerActivity : Activity() {
 
     private lateinit var input: InputMapper
+    /** Controller axes as keys: an Xbox pad's d-pad hat and triggers, and the left stick as a d-pad. */
+    private val padInput = com.khumam.gbaduo.controls.PadInput()
 
     /** Read once as the game starts; see [HardcoreMode]. */
     private val hardcore by lazy { HardcoreMode.enabled(this) }
@@ -828,7 +830,11 @@ class PlayerActivity : Activity() {
         }
     }
 
-    private fun handleKeyEvent(event: KeyEvent): Boolean {
+    private fun handleKeyEvent(event: KeyEvent): Boolean = handleKey(event, fromAxes = false)
+
+    /** [fromAxes]: made by [padInput] from a controller's axes, not a key the controller sent itself. */
+    private fun handleKey(event: KeyEvent, fromAxes: Boolean): Boolean {
+        if (!fromAxes) padInput.onKey(event)
         val down = when (event.action) {
             KeyEvent.ACTION_DOWN -> true
             KeyEvent.ACTION_UP -> false
@@ -840,7 +846,7 @@ class PlayerActivity : Activity() {
             return true
         }
         if (!::input.isInitialized) return false
-        return when (val result = input.onKey(event.keyCode, down, event.repeatCount)) {
+        return when (val result = input.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.repeatCount)) {
             com.khumam.gbaduo.emu.KeyResult.Ignored -> false
             com.khumam.gbaduo.emu.KeyResult.Consumed -> { requestCompanionDraw(); true }
             is com.khumam.gbaduo.emu.KeyResult.Action -> {
@@ -854,7 +860,7 @@ class PlayerActivity : Activity() {
                 }
                 else {
                     if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT || result.action == com.khumam.gbaduo.controls.HotkeyAction.CHEATS) {
-                        input.releaseAll(); singleScreen?.releaseControls()
+                        input.releaseAll(); padInput.releaseAll(); singleScreen?.releaseControls()
                     }
                     hotkeys?.perform(result.action)
                 }
@@ -914,6 +920,7 @@ class PlayerActivity : Activity() {
         val overlay = companionOverlay ?: return
         if (overlay.isShowing) return
         if (::input.isInitialized) input.releaseAll()
+        padInput.releaseAll()
         // The companion sits under the touch controller in the view stack, so the controller steps aside.
         touchController?.visibility = View.GONE
         emu.paused = true
@@ -927,6 +934,7 @@ class PlayerActivity : Activity() {
         overlay.hide()
         touchController?.visibility = View.VISIBLE
         if (::input.isInitialized) input.releaseAll()
+        padInput.releaseAll()
         emu.paused = !resumed
     }
 
@@ -946,7 +954,7 @@ class PlayerActivity : Activity() {
             return true
         }
         if (!::input.isInitialized) return true
-        val result = input.onKey(event.keyCode, down, event.repeatCount)
+        val result = input.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.repeatCount)
         if (result is KeyResult.Action && result.action == HotkeyAction.COMPANION) hideCompanion()
         return true
     }
@@ -963,9 +971,20 @@ class PlayerActivity : Activity() {
         return (singleScreen != null && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
     }
 
-    /** An N64 game's stick, from a controller's sticks. */
-    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
-        com.khumam.gbaduo.n64.N64Analog.onMotion(event) || super.dispatchGenericMotionEvent(event)
+    /**
+     * A controller's sticks, hat and triggers. An N64 game takes the sticks as analog; every game gets the hat (an Xbox
+     * pad's d-pad) and the triggers as keys, and the left stick as a d-pad when the console has no analog stick.
+     */
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        val analog = com.khumam.gbaduo.n64.N64Analog.onMotion(event)
+        val changes = padInput.onMotion(event, useStick = !analog) ?: return analog || super.dispatchGenericMotionEvent(event)
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((code, down) in changes) {
+            val action = if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+            handleKey(KeyEvent(now, now, action, code, 0, 0, event.deviceId, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD), fromAxes = true)
+        }
+        return true
+    }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
@@ -980,6 +999,7 @@ class PlayerActivity : Activity() {
         }
         if (quickMenu?.isShowing == true) return
         if (::input.isInitialized) input.releaseAll()
+        padInput.releaseAll()
         com.khumam.gbaduo.n64.N64Analog.releaseAll()
         singleScreen?.releaseControls()
         quickMenu?.show()
@@ -996,6 +1016,7 @@ class PlayerActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         // A key released after focus moved elsewhere would never reach us and stay held.
         if (!hasFocus && ::input.isInitialized) input.releaseAll()
+        if (!hasFocus) padInput.releaseAll()
         if (!hasFocus) com.khumam.gbaduo.n64.N64Analog.releaseAll()
         if (!hasFocus) singleScreen?.releaseControls()
     }
@@ -1094,6 +1115,7 @@ class PlayerActivity : Activity() {
         singleScreen?.releaseControls()
         if (singleScreen != null) {
             if (::input.isInitialized) input.releaseAll()
+            padInput.releaseAll()
             findViewById<GameView>(R.id.game_view).onPause()
             dsScreens?.liftStylus()
             dsScreens?.onPause()
