@@ -22,7 +22,7 @@ class AudioStretchTest {
                 val v = (sin(2 * PI * 440 * t++ / 32768.0) * 12000).toInt().toShort()
                 chunk[i * 2] = v; chunk[i * 2 + 1] = v
             }
-            val n = stretch.process(chunk, perChunk, speed, scratch)
+            val n = stretch.process(chunk, perChunk, speed.toDouble(), scratch)
             for (i in 0 until n * 2) out.add(scratch[i])
         }
         return out.toShort()
