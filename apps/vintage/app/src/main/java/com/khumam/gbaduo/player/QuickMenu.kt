@@ -11,7 +11,7 @@ import com.khumam.gbaduo.storage.GameStorage
 import java.text.DateFormat
 import java.util.Date
 
-/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, swap disc (PS1), DS or PS1 performance, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
+/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, swap disc (PS1), DS, PS1 or N64 performance, frame smoothing, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
 class QuickMenu(
     private val context: Context,
     private val emu: EmuThread,
@@ -34,6 +34,8 @@ class QuickMenu(
     private val onPerformance: (((() -> Unit)) -> Unit)? = null,
     /** DS single-screen: the screen layout's current name, and the list to pick another from (calls back when closed). */
     private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
+    /** Frame smoothing's row: its label now, and the switch (on or off at once, the game resumes). */
+    private val smoothing: Pair<() -> String, () -> Unit>? = null,
 ) {
     private var ffSpeed = FastForwardSpeed.get(context)
     private var shader = initialShader
@@ -70,13 +72,17 @@ class QuickMenu(
                 add(context.getString(R.string.swap_disc, current + 1, discs) to { showDiscPicker(discs, current) })
             }
             if (on(QuickMenuItem.PERFORMANCE)) onPerformance?.let { open ->
-                val label = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX) R.string.psx_performance_menu
-                    else R.string.ds_performance_menu
-                add(context.getString(label) to {
+                val label = when (com.khumam.gbaduo.emu.Console.current) {
+                    com.khumam.gbaduo.emu.Console.PSX -> context.getString(R.string.psx_performance_menu)
+                    com.khumam.gbaduo.emu.Console.N64 -> "N64 picture and performance"
+                    else -> context.getString(R.string.ds_performance_menu)
+                }
+                add(label to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
+            if (on(QuickMenuItem.SMOOTHING)) smoothing?.let { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
             if (on(QuickMenuItem.SHADER)) add(context.getString(R.string.shader_label, shader.displayName) to ::showShaderPicker)
             if (on(QuickMenuItem.TILT)) add(context.getString(R.string.tilt_label, tilt.displayName) to ::showTiltPicker)
             if (on(QuickMenuItem.SCALING)) add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)

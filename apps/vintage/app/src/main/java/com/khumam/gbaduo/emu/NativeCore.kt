@@ -40,10 +40,10 @@ object NativeCore {
     /** Runs one frame with the given key bitmask (see [GbaKeys]: X and Y are the SNES's and the DS's, or NES turbo A and B). */
     external fun runFrame(keys: Int)
 
-    /** PS1 only: whether the last [runFrame] drew a new picture (false for a repeated one). */
+    /** PS1 and N64: whether the last [runFrame] drew a new picture (false for a repeated one). */
     external fun framePresented(): Boolean
 
-    /** DS only, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
+    /** DS and N64, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
     external fun skipNextReadback()
 
     /** DS, any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191) while [down]. */
@@ -59,6 +59,9 @@ object NativeCore {
      * it up at its next frame.
      */
     external fun setOption(key: String, value: String?)
+
+    /** N64, any thread: stick [stick] (0 the control stick, 1 the C buttons) at [x], [y] in -1..1, y down. */
+    external fun setAnalog(stick: Int, x: Float, y: Float)
 
     /** DS: what renders now: 0 the software renderer, else the OpenGL renderer's scale (1-8). */
     external fun activeScale(): Int

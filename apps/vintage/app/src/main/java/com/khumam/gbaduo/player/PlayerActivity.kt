@@ -165,7 +165,8 @@ class PlayerActivity : Activity() {
             }, onMenu = ::showQuickMenu,
                 onQuickSave = { singleScreen?.releaseControls(); singleScreenActions?.save() },
                 onQuickLoad = { singleScreen?.releaseControls(); singleScreenActions?.load() },
-                onFastForward = { enabled -> if (::input.isInitialized) input.setTouchFastForward(enabled) }
+                onFastForward = { enabled -> if (::input.isInitialized) input.setTouchFastForward(enabled) },
+                onSmoothing = { toggleSmoothing() },
             ).also { setContentView(it) }
             startupTasks = StartupTasks(post = { action -> companionHandler.post { action() } })
         } else setContentView(R.layout.activity_player)
@@ -199,6 +200,7 @@ class PlayerActivity : Activity() {
     private fun readGameSource(uri: String, fileName: String): GameSource = when (plannedConsole) {
         Console.NDS -> readDsGame(uri, fileName)
         Console.PSX -> readPsxGame(uri, fileName)
+        Console.N64 -> readN64Game(uri, fileName)
         else -> readRomGame(uri, fileName)
     }
 
@@ -243,6 +245,28 @@ class PlayerActivity : Activity() {
     }
 
     /**
+     * N64: the cartridge, laid out where the core can read it (see RomMount, as for the DS), and who the game is: its
+     * header's internal name and game id ("CZLE"), and the ROM's CRC32. The core keeps its own files (its game
+     * database, GLideN64's shader cache) in one folder for every game.
+     */
+    private fun readN64Game(uri: String, fileName: String): GameSource {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val mount = RomMount.open(this, Uri.parse(uri), fileName)
+        romMount = mount
+        GameMarksStore.recordPlayed(this, fileName)   // feeds the home screen's Recent filter
+        val header = RomHeader.parse(mount.romName, mount.head(RomHeader.SIZE))
+        val crc32 = mount.crc32()
+        android.util.Log.i("N64Startup", "rom ${mount.path}: code '${header.gameCode}', ${android.os.SystemClock.elapsedRealtime() - started} ms")
+        GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
+        val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        storage.ensureDirs()
+        val system = com.khumam.gbaduo.n64.N64Textures.systemDir(this).apply { mkdirs() }
+        com.khumam.gbaduo.n64.N64Textures.setLastGame(this, com.khumam.gbaduo.n64.N64Textures.internalName(mount.head(0x40)))
+        val disc = GameDisc(mount.path, system.absolutePath, header.gameCode, crc32)
+        return GameSource(null, disc, header, crc32, storage)
+    }
+
+    /**
      * PS1: lays the game's files out for the core (see DiscMount) and works out who the game is: its disc's serial
      * ("SLUS-00892"), or its title without a serial, which keeps its memory card and states together.
      */
@@ -271,7 +295,7 @@ class PlayerActivity : Activity() {
         // was read: when that guess was wrong (an archive), start again knowing the console.
         val console = source.header.platform.console
         val isDs = console == Console.NDS
-        val opensFile = isDs || console == Console.PSX
+        val opensFile = isDs || console == Console.PSX || console == Console.N64
         val setUpWrong = opensFile != (source.disc != null) || (BuildConfig.SINGLE_SCREEN && isDs != (dsScreens != null))
         if (!NativeLibs.canRun(console) || setUpWrong) {
             romMount?.close()
@@ -316,6 +340,8 @@ class PlayerActivity : Activity() {
         gameView.setIntegerScaling(ScaleSettings.integer(this))
         gameView.setAspectRatio(AspectSettings.default(this))
         gameView.setTiltShift(TiltShiftSettings.default(this))
+        com.khumam.gbaduo.emu.SmoothingSettings.apply(this, smoothingViews(gameView))
+        singleScreen?.setSmoothingShown(com.khumam.gbaduo.emu.SmoothingSettings.enabled(this, Console.current))
         dsScreens?.extras?.forEach { view ->
             view.setShader(savedShader)
             view.setColorCorrection(ColorSettings.forGame(this, storage.settings))
@@ -346,6 +372,8 @@ class PlayerActivity : Activity() {
             Console.NDS -> { NativeLibs.load(Console.NDS); DsSettings.apply(this) }
             // PS1: the performance settings and BIOS choice, before the core first reads its options.
             Console.PSX -> { NativeLibs.load(Console.PSX); PsxSettings.apply(this) }
+            // N64: the picture and performance settings, before the core first reads its options.
+            Console.N64 -> { NativeLibs.load(Console.N64); com.khumam.gbaduo.n64.N64Settings.apply(this) }
             else -> Unit
         }
         emu = EmuThread(rom?.bytes, disc, storage.saveFile.absolutePath, gameView, audioOut, input, dsScreens?.second)
@@ -510,6 +538,7 @@ class PlayerActivity : Activity() {
                         onPerformance = when (Console.current) {
                             Console.NDS -> fun(done: () -> Unit) { DsSettings.showMenu(this@PlayerActivity, done) }
                             Console.PSX -> fun(done: () -> Unit) { PsxSettings.showMenu(this@PlayerActivity, done) }
+                            Console.N64 -> fun(done: () -> Unit) { com.khumam.gbaduo.n64.N64Settings.showMenu(this@PlayerActivity, done) }
                             else -> null
                         },
                         screenLayout = singleScreen?.let { host ->
@@ -518,6 +547,7 @@ class PlayerActivity : Activity() {
                                     { done: () -> Unit -> DsLayout.showMenu(this@PlayerActivity, host, screens, done) })
                             }
                         },
+                        smoothing = Pair({ smoothingLabel() }, { toggleSmoothing(notice = false) }),
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -813,6 +843,7 @@ class PlayerActivity : Activity() {
             com.khumam.gbaduo.emu.KeyResult.Consumed -> { requestCompanionDraw(); true }
             is com.khumam.gbaduo.emu.KeyResult.Action -> {
                 if (result.action == com.khumam.gbaduo.controls.HotkeyAction.QUICK_MENU) showQuickMenu()
+                else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.SMOOTHING) toggleSmoothing()
                 else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.COMPANION) {
                     // SS: the second frame trades the companion for the DS screen; with no pack, the DS screens swap.
                     val host = singleScreen
@@ -828,6 +859,29 @@ class PlayerActivity : Activity() {
                 true
             }
         }
+    }
+
+    /** The views frame smoothing runs on: the game's, and the DS's other screens. */
+    private fun smoothingViews(gameView: GameView): List<GameView> = listOf(gameView) + (dsScreens?.extras ?: emptyList())
+
+    private fun smoothingLabel(): String {
+        val settings = com.khumam.gbaduo.emu.SmoothingSettings
+        return if (settings.enabled(this, Console.current)) "Frame smoothing: On (up to ${settings.rate(this)} fps)"
+        else "Frame smoothing: Off"
+    }
+
+    /**
+     * Frame smoothing on or off for this console, at once and mid-game: the hotkey, the quick menu and the
+     * single-screen Smooth button. Only the finished picture changes, so hardcore achievements are unaffected.
+     */
+    private fun toggleSmoothing(notice: Boolean = true) {
+        val gameView = findViewById<GameView>(R.id.game_view) ?: return
+        val settings = com.khumam.gbaduo.emu.SmoothingSettings
+        val on = !settings.enabled(this, Console.current)
+        settings.setEnabled(this, Console.current, on)
+        settings.apply(this, smoothingViews(gameView))
+        singleScreen?.setSmoothingShown(on)
+        if (notice && settings.notice(this)) playerNotes?.show(if (on) "Frame smoothing on" else "Frame smoothing off")
     }
 
     /** Puts the companion over the game, hidden until the hotkey or the quick menu calls it up. */
@@ -899,6 +953,10 @@ class PlayerActivity : Activity() {
         return (singleScreen != null && handleKeyEvent(event)) || super.dispatchKeyEvent(event)
     }
 
+    /** An N64 game's stick, from a controller's sticks. */
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
+        com.khumam.gbaduo.n64.N64Analog.onMotion(event) || super.dispatchGenericMotionEvent(event)
+
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         topResumed = isTopResumedActivity
@@ -912,6 +970,7 @@ class PlayerActivity : Activity() {
         }
         if (quickMenu?.isShowing == true) return
         if (::input.isInitialized) input.releaseAll()
+        com.khumam.gbaduo.n64.N64Analog.releaseAll()
         singleScreen?.releaseControls()
         quickMenu?.show()
     }
@@ -927,6 +986,7 @@ class PlayerActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         // A key released after focus moved elsewhere would never reach us and stay held.
         if (!hasFocus && ::input.isInitialized) input.releaseAll()
+        if (!hasFocus) com.khumam.gbaduo.n64.N64Analog.releaseAll()
         if (!hasFocus) singleScreen?.releaseControls()
     }
 

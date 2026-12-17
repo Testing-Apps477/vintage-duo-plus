@@ -26,6 +26,11 @@ enum class Console(
     NDS("nds", "DS", 256, 192, 4f / 3f, GbaKeys.ALL, "Nintendo - Nintendo DS", catalog("nds")),
     /** A TV picture: 256 to 640 wide and 224 to 480 tall, every mode shown at 4:3. L2/R2/L3/R3 too. */
     PSX("psx", "PS1", 320, 240, 4f / 3f, 0xffff, "Sony - PlayStation", catalog("ps1")),
+    /**
+     * A 4:3 TV picture, drawn by GLideN64 at N64 settings' resolution. Its buttons on the [GbaKeys] bits: A, B, L, R,
+     * Start, the D-pad, L2 = Z, X = C-up, Y = C-left, L3 = C-down, R3 = C-right; the stick is NativeCore.setAnalog.
+     */
+    N64("n64", "N64", 320, 240, 4f / 3f, 0xffff and GbaKeys.SELECT.inv() and GbaKeys.R2.inv(), "Nintendo - Nintendo 64", catalog("n64")),
     ;
 
     val library: String get() = "vdp_$id"

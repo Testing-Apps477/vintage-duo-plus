@@ -42,6 +42,7 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
             val referenceHeight = referenceWidth * 1.1f / 1.2f
             val x = (width - referenceWidth) / 2
             val y = (height - referenceHeight) / 2
+            if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.N64) return n64Face(x, y, referenceWidth, referenceHeight)
             val diamond = com.khumam.gbaduo.emu.Console.current.let { it == com.khumam.gbaduo.emu.Console.SNES || it == com.khumam.gbaduo.emu.Console.NDS || it == com.khumam.gbaduo.emu.Console.PSX }
             val size = if (diamond) min(referenceWidth * .32f, referenceHeight * .34f) else min(referenceWidth * .43f, referenceHeight * .53f)
             fun at(cx: Float, cy: Float) = SingleScreenLayout.Rect(cx - size / 2, cy - size / 2, size, size)
@@ -51,6 +52,24 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
                 GbaKeys.B to at(x + referenceWidth * .5f, y + referenceHeight * .82f),
                 GbaKeys.X to at(x + referenceWidth * .5f, y + referenceHeight * .18f),
                 GbaKeys.Y to at(x + referenceWidth * .18f, y + referenceHeight * .5f))
+        }
+
+        /**
+         * The N64's right hand: the four yellow C buttons in a diamond up and to the right, the big blue A below them
+         * and the green B to its left, as on the pad. C-up is X, C-left Y, C-down L3 and C-right R3 (Console.N64).
+         */
+        private fun n64Face(x: Float, y: Float, w: Float, h: Float): List<Pair<Int, SingleScreenLayout.Rect>> {
+            fun at(fx: Float, fy: Float, size: Float) =
+                SingleScreenLayout.Rect(x + w * fx - w * size / 2, y + h * fy - w * size / 2, w * size, w * size)
+            val c = .17f
+            return listOf(
+                GbaKeys.X to at(.74f, .14f, c),
+                GbaKeys.Y to at(.56f, .32f, c),
+                GbaKeys.R3 to at(.91f, .32f, c),
+                GbaKeys.L3 to at(.74f, .50f, c),
+                GbaKeys.A to at(.46f, .74f, .28f),
+                GbaKeys.B to at(.16f, .52f, .24f),
+            )
         }
 
         fun direction(x: Float, y: Float): Int {

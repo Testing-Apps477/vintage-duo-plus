@@ -122,6 +122,8 @@ android {
 dependencies {
     // The PlayStation core (libretro.so), which cpp/psx/core.c opens with dlopen.
     implementation(project(":psxcore"))
+    // The N64 core (libmupen64plus_next.so), which cpp/n64/core.c opens with dlopen.
+    implementation(project(":n64core"))
     implementation("androidx.documentfile:documentfile:1.0.1")
     // .7z ROM archives (RomArchive); xz is its LZMA/LZMA2 codec.
     implementation("org.apache.commons:commons-compress:1.27.1")

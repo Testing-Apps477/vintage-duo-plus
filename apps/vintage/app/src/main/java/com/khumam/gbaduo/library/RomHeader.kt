@@ -8,6 +8,7 @@ enum class Platform(val id: String, val label: String) {
     NES("nes", "NES"),
     NDS("nds", "DS"),
     PSX("psx", "PS1"),
+    N64("n64", "N64"),
     ;
 
     /** The system whose core runs this platform's games. */
@@ -17,6 +18,7 @@ enum class Platform(val id: String, val label: String) {
         NES -> com.khumam.gbaduo.emu.Console.NES
         NDS -> com.khumam.gbaduo.emu.Console.NDS
         PSX -> com.khumam.gbaduo.emu.Console.PSX
+        N64 -> com.khumam.gbaduo.emu.Console.N64
     }
 
     companion object {
@@ -42,7 +44,9 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
         private val NES_EXTENSIONS = setOf("nes", "unf", "unif")
         /** DS ROMs. */
         private val NDS_EXTENSIONS = setOf("nds")
-        private val ALL_EXTENSIONS = EXTENSIONS + SNES_EXTENSIONS + NES_EXTENSIONS + NDS_EXTENSIONS
+        /** N64 ROMs in any byte order: big-endian (.z64), byte-swapped (.v64), little-endian words (.n64). */
+        private val N64_EXTENSIONS = setOf("z64", "v64", "n64")
+        private val ALL_EXTENSIONS = EXTENSIONS + SNES_EXTENSIONS + NES_EXTENSIONS + NDS_EXTENSIONS + N64_EXTENSIONS
 
         /** First 4 bytes of the Nintendo logo every GB/GBC cartridge carries at 0x104. */
         private val GB_LOGO_START = byteArrayOf(0xCE.toByte(), 0xED.toByte(), 0x66, 0x66)
@@ -59,6 +63,7 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
             in SNES_EXTENSIONS -> Platform.SNES
             in NES_EXTENSIONS -> Platform.NES
             in NDS_EXTENSIONS -> Platform.NDS
+            in N64_EXTENSIONS -> Platform.N64
             in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS -> Platform.PSX
             else -> null
         }
@@ -74,12 +79,34 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
                     val title = ascii(header, 0x00, 12)
                     return RomHeader(Platform.NDS, title.ifBlank { fileName.substringBeforeLast('.') }, ascii(header, 0x0C, 4))
                 }
+                // An N64 cartridge: the internal name at 0x20 (20 characters) and the game id at 0x3B ("CZLE"), in
+                // the file's own byte order, put back in the N64's first.
+                in N64_EXTENSIONS -> {
+                    val big = n64BigEndian(header)
+                    val title = ascii(big, 0x20, 20)
+                    return RomHeader(Platform.N64, title.ifBlank { fileName.substringBeforeLast('.') }, ascii(big, 0x3B, 4))
+                }
                 // A PS1 disc has no cartridge header: the file name gives the title (the serial comes from the disc).
                 in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS ->
                     return RomHeader(Platform.PSX, com.khumam.gbaduo.disc.DiscFiles.title(fileName).ifBlank { fileName }, "")
             }
             val platform = detectPlatform(fileName, header)
             return if (platform == Platform.GBA) parseGba(fileName, header) else parseGb(fileName, header, platform)
+        }
+
+        /** [header] in the N64's big-endian byte order, from a .z64, .v64 (byte-swapped) or .n64 (little-endian words). */
+        fun n64BigEndian(header: ByteArray): ByteArray {
+            if (header.size < 4) return header
+            val magic = ((header[0].toInt() and 0xFF) shl 24) or ((header[1].toInt() and 0xFF) shl 16) or
+                ((header[2].toInt() and 0xFF) shl 8) or (header[3].toInt() and 0xFF)
+            val flip = when (magic) {
+                0x37804012 -> 1
+                0x40123780 -> 3
+                else -> 0
+            }
+            if (flip == 0) return header
+            val length = header.size and (if (flip == 1) 1 else 3).inv()
+            return ByteArray(length) { header[it xor flip] }
         }
 
         private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()

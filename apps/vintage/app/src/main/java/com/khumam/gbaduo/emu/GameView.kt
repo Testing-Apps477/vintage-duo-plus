@@ -6,6 +6,8 @@ import android.opengl.GLES20
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
+import android.view.Surface
+import android.view.SurfaceHolder
 import android.util.Log
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +36,9 @@ private const val ZOOM_NANOS = 340_000_000L
 private const val TILT_REFERENCE_HEIGHT = 960f
 
 private const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
+
+/** Pixels compared to tell a new picture from a repeat of the last one (a game drawing at 20 or 30 fps repeats frames). */
+private const val FINGERPRINT_SAMPLES = 16384
 
 /** Parses and translates library shaders off the GL thread: one daemon thread shared by every [GameView], so none outlives its view. */
 private val PREPARE_THREAD = Executors.newSingleThreadExecutor { Thread(it, "slang-prepare").apply { isDaemon = true } }
@@ -97,6 +102,78 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private var readyTextureWidth = 0
     private var readyTextureHeight = 0
     private var readySeq = 0L       // bumped for every frame the core finishes, so the GL thread uploads (and filters) each once
+    private var readyDistinctSeq = 0L   // the last of those that wasn't a repeat of the one before, and when it came
+    private var readyDistinctNanos = 0L
+
+    // Frame smoothing (see [FrameSmoother]). The fingerprint is a sample of the last frame's pixels (emu thread only).
+    @Volatile private var smoothing = false
+    @Volatile private var smoothRate = 120f
+    private var continuous = false      // under modeLock
+    private val modeLock = Any()
+    private val fingerprint = IntArray(FINGERPRINT_SAMPLES)
+    private var fingerprintInts = 0
+
+    /**
+     * Frame smoothing on or off, at once and mid-game. While on, in-between pictures are drawn at up to [rate]
+     * refreshes a second (60 or 120, as the screen allows) and [strength] (0 careful, 1 normal, 2 bold) is how readily
+     * a found motion is trusted. Thread-safe.
+     */
+    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1) {
+        renderer.smoothStrength = strength
+        smoothRate = rate.toFloat()
+        smoothing = on
+        renderer.smoothRequested = on
+        applyFrameRate()
+        setContinuous(on)
+        requestRender()
+    }
+
+    val smoothingOn: Boolean get() = smoothing
+
+    /** Draw at every screen refresh (smoothing has in-between pictures to show) or only when a frame comes. */
+    private fun setContinuous(on: Boolean) {
+        synchronized(modeLock) {
+            if (continuous == on) return
+            continuous = on
+        }
+        renderMode = if (on) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY
+    }
+
+    /** Asks the screen for [smoothRate] refreshes a second while smoothing is on (the Tab S9's 120 Hz), its own pick when off. */
+    private fun applyFrameRate() {
+        val surface = holder.surface ?: return
+        if (!surface.isValid) return
+        try {
+            surface.setFrameRate(if (smoothing) smoothRate else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Couldn't ask for a screen rate", error)
+        }
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        super.surfaceCreated(holder)
+        applyFrameRate()
+    }
+
+    /** True when [frame] ([bytes] long) differs from the frame this was last called with, by a spread-out sample of its pixels. */
+    private fun differs(frame: ByteBuffer, bytes: Int): Boolean {
+        val ints = bytes / 4
+        var changed = ints != fingerprintInts
+        fingerprintInts = ints
+        val stride = maxOf(1, ints / FINGERPRINT_SAMPLES)
+        var i = 0
+        var k = 0
+        while (k < FINGERPRINT_SAMPLES && i < ints) {
+            val value = frame.getInt(i * 4)
+            if (value != fingerprint[k]) {
+                fingerprint[k] = value
+                changed = true
+            }
+            i += stride
+            k++
+        }
+        return changed
+    }
 
     /**
      * Call from the emu thread after each frame, with the size the core drew it at ([NativeCore.frameWidth] x
@@ -116,6 +193,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             copy.put(source)
             copy.clear()
             source.clear()
+            val smooth = smoothing
+            val distinct = !smooth || differs(copy, bytes)
+            val now = System.nanoTime()
             synchronized(frameLock) {
                 back = ready
                 ready = copy
@@ -124,7 +204,12 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 readyTextureWidth = textureWidth
                 readyTextureHeight = textureHeight
                 readySeq++
+                if (distinct) {
+                    readyDistinctSeq = readySeq
+                    readyDistinctNanos = now
+                }
             }
+            if (smooth && distinct) setContinuous(true)
         }
         requestRender()
     }
@@ -244,6 +329,15 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         @Volatile var videoSize: Pair<Int, Int> = Console.current.frameWidth to Console.current.frameHeight
         @Volatile var zoomTracking = false
         @Volatile var zoomRequested = false
+        @Volatile var smoothRequested = false
+        @Volatile var smoothStrength = 1
+
+        private val smoother = FrameSmoother()
+        private var smoothedSeq = -1L    // the different frame the smoother has last been given
+        private var smoothActive = false
+        private var smoothKey = -2L     // counts down per smoothed picture, so the library chain filters each one
+        private var glDistinctSeq = 0L
+        private var glDistinctNanos = 0L
 
         // Size of the frame onDrawFrame last uploaded (GL thread only).
         private var frameWidth = 0
@@ -346,6 +440,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             chain = 0L
             chainSeq = -1L
             uploadedSeq = -1L
+            smoother.contextLost()
+            smoothedSeq = -1L
+            smoothActive = false
             uploadedWidth = 0
             uploadedHeight = 0
             chainTexture = 0
@@ -429,6 +526,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     glTextureWidth = readyTextureWidth
                     glTextureHeight = readyTextureHeight
                     glSeq = readySeq
+                    glDistinctSeq = readyDistinctSeq
+                    glDistinctNanos = readyDistinctNanos
                 }
             }
             val buffer = glFrame ?: return
@@ -455,8 +554,39 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             frameWidth = videoWidth
             frameHeight = videoHeight
 
+            // Frame smoothing: each different frame goes to the smoother, and what it draws for now stands in for
+            // the game's texture for the rest of this picture (shaders, sharp scaling, ambient all see it).
+            val raw = texture
+            var pictureSeq = uploadedSeq
+            if (smoothRequested && es3) {
+                if (glDistinctSeq != smoothedSeq) {
+                    smoothedSeq = glDistinctSeq
+                    smoother.strength = smoothStrength
+                    smoothActive = smoother.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                }
+                val now = System.nanoTime()
+                val smoothed = if (smoothActive) smoother.render(now) else 0
+                if (smoothed != 0) {
+                    texture = smoothed
+                    pictureSeq = smoothKey--
+                }
+                if (!smoothActive || smoother.idle(now)) setContinuous(false)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+            } else if (smoothedSeq != -1L) {
+                smoother.reset()
+                smoothedSeq = -1L
+                smoothActive = false
+            }
+            try {
+                drawPictureFrame(videoWidth, videoHeight, textureWidth, textureHeight, pictureSeq)
+            } finally {
+                texture = raw
+            }
+        }
+
+        private fun drawPictureFrame(videoWidth: Int, videoHeight: Int, textureWidth: Int, textureHeight: Int, pictureSeq: Long) {
             val size = fit(videoWidth, videoHeight)
-            runChain(textureWidth, textureHeight, size)
+            runChain(textureWidth, textureHeight, size, pictureSeq)
             val x = (surfaceWidth - size.width) / 2
             val y = (surfaceHeight - size.height) / 2
             val frameRect = frameRect(x, y, size, videoWidth, videoHeight)
@@ -995,11 +1125,11 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
          * frame or size: a redraw of the same one shows the last result, so history, feedback and FrameCount move once per
          * emulated frame (and a paused game costs no chain passes).
          */
-        private fun runChain(videoWidth: Int, videoHeight: Int, size: ViewportSize) {
+        private fun runChain(videoWidth: Int, videoHeight: Int, size: ViewportSize, pictureSeq: Long) {
             chainActive = false
             if (chain == 0L || size.width <= 0 || size.height <= 0) return
             val resized = chainTexture == 0 || chainWidth != size.width || chainHeight != size.height
-            if (!resized && chainSeq == uploadedSeq) {
+            if (!resized && chainSeq == pictureSeq) {
                 chainActive = true
                 return
             }
@@ -1027,7 +1157,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 chainHeight = size.height
             }
             SlangChain.render(chain, texture, videoWidth, videoHeight, chainTexture, size.width, size.height, chainFrame++)
-            chainSeq = uploadedSeq
+            chainSeq = pictureSeq
             chainActive = true
         }
 

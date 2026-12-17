@@ -20,6 +20,7 @@ import com.khumam.gbaduo.emu.PerfOverlaySettings
 import com.khumam.gbaduo.emu.RewindSettings
 import com.khumam.gbaduo.emu.TiltShift
 import com.khumam.gbaduo.emu.TiltShiftSettings
+import com.khumam.gbaduo.emu.SmoothingSettings
 import com.khumam.gbaduo.emu.ScaleSettings
 import com.khumam.gbaduo.emu.ShaderChoice
 import com.khumam.gbaduo.emu.ShaderPreset
@@ -48,6 +49,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var colorSummary: TextView
     private lateinit var aspectSummary: TextView
     private lateinit var tiltSummary: TextView
+    private lateinit var smoothingSummary: TextView
     private lateinit var scaleSummary: TextView
     private lateinit var perfSummary: TextView
     private lateinit var studioSummary: TextView
@@ -140,6 +142,12 @@ class SettingsActivity : PixelPage() {
             getString(R.string.aspect_title), getString(R.string.aspect_summary)) { chooseAspect() }.second
         tiltSummary = menuCard(R.drawable.ic_settings, Pixel.YELLOW,
             getString(R.string.tilt_title), getString(R.string.tilt_summary)) { chooseTilt() }.second
+        smoothingSummary = menuCard(R.drawable.ic_settings, Pixel.MINT,
+            "Frame smoothing", "") { chooseSmoothing() }.second
+        menuCard(R.drawable.ic_settings, Pixel.CORAL, "N64 texture packs",
+            "Custom textures for N64 games (PNG folders, .hts, .htc or .zip)") {
+            startActivity(Intent(this, N64TexturesActivity::class.java))
+        }
         scaleSummary = menuCard(R.drawable.ic_settings, Pixel.PURPLE_LIGHT,
             getString(R.string.scale_title), getString(R.string.scale_off)) { chooseScale() }.second
         perfSummary = menuCard(R.drawable.ic_settings, Pixel.MINT,
@@ -178,6 +186,7 @@ class SettingsActivity : PixelPage() {
         colorSummary.text = getString(R.string.shader_summary_current, ColorSettings.default(this).displayName)
         aspectSummary.text = getString(R.string.shader_summary_current, AspectSettings.default(this).displayName)
         tiltSummary.text = getString(R.string.shader_summary_current, TiltShiftSettings.default(this).displayName)
+        renderSmoothing()
         perfSummary.text = getString(R.string.shader_summary_current, PerfOverlaySettings.default(this).displayName)
         renderScale()
         renderStudioConnection()
@@ -209,6 +218,46 @@ class SettingsActivity : PixelPage() {
             (if (option == current) getString(R.string.companion_selected, label) else label) to { onPick(option) }
         }
         PixelMenuDialog(this, getString(title), rows, focusIndex = options.indexOf(current).coerceAtLeast(0)).show()
+    }
+
+    private fun renderSmoothing() {
+        val on = SmoothingSettings.consoles.filter { (console, _) -> SmoothingSettings.enabled(this, console) }.map { it.first.label }
+        smoothingSummary.text = if (on.isEmpty()) "Off for every console"
+        else "On for " + on.joinToString(", ") + ", up to " + SmoothingSettings.rate(this) + " Hz"
+    }
+
+    /**
+     * Frame smoothing: in-between pictures made from the game's finished frames, so 20 or 30 fps games move at the
+     * screen's rate. On or off per console, the screen rate to ask for, how bold, and the on/off note.
+     */
+    private fun chooseSmoothing(focus: Int = 0) {
+        val settings = SmoothingSettings
+        val rows = mutableListOf<Pair<String, () -> Unit>>()
+        settings.consoles.forEach { (console, _) ->
+            val on = settings.enabled(this, console)
+            rows += "${console.label}: ${if (on) "On" else "Off"}" to {
+                settings.setEnabled(this, console, !on)
+                chooseSmoothing(settings.consoles.indexOfFirst { it.first == console })
+            }
+        }
+        val rate = settings.rate(this)
+        rows += "Screen rate: up to $rate Hz" to {
+            settings.setRate(this, if (rate == 120) 60 else 120)
+            chooseSmoothing(settings.consoles.size)
+        }
+        val strength = settings.strength(this)
+        rows += "Strength: ${settings.strengths[strength]}" to {
+            settings.setStrength(this, (strength + 1) % settings.strengths.size)
+            chooseSmoothing(settings.consoles.size + 1)
+        }
+        val notice = settings.notice(this)
+        rows += "Note when toggled: ${if (notice) "Shown" else "Hidden"}" to {
+            settings.setNotice(this, !notice)
+            chooseSmoothing(settings.consoles.size + 2)
+        }
+        rows += "Done" to { }
+        renderSmoothing()
+        PixelMenuDialog(this, "Frame smoothing", rows, focusIndex = focus.coerceIn(0, rows.size - 1)).show()
     }
 
     private fun renderStudioConnection() {

@@ -35,10 +35,19 @@ internal class TouchControlView(
         }
     private val utility get() = when (control) {
         Control.MENU, Control.QUICK_SAVE, Control.QUICK_LOAD, Control.FAST_FORWARD, Control.THEME, Control.SWAP -> true
+        // The N64 pad has no Select: its place turns frame smoothing on and off (lit while on).
+        Control.SELECT -> n64
         else -> false
     }
 
     private val psx get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX
+    private val n64 get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.N64
+
+    /** N64: the D-pad's place holds the analog stick; where the thumb is, -1..1 on each axis (y down). */
+    private val stick get() = n64 && control == Control.DPAD
+    private var stickPointer = -1
+    private var stickX = 0f
+    private var stickY = 0f
 
     /** The PS1 pad's shoulder buttons' names. */
     private fun shoulderName(bit: Int): String = when (bit) {
@@ -52,9 +61,9 @@ internal class TouchControlView(
         isClickable = true
         isFocusable = false
         contentDescription = when (control) {
-            Control.DPAD -> "D-pad"
-            Control.FACE -> if (psx) "Triangle, Circle, Cross and Square" else "A and B"
-            Control.L -> if (psx) "L2 and L1" else "L"
+            Control.DPAD -> if (n64) "Analog stick" else "D-pad"
+            Control.FACE -> if (psx) "Triangle, Circle, Cross and Square" else if (n64) "A, B and the C buttons" else "A and B"
+            Control.L -> if (psx) "L2 and L1" else if (n64) "L and Z" else "L"
             Control.R -> if (psx) "R1 and R2" else "R"
             Control.QUICK_SAVE -> "Quick save"
             Control.QUICK_LOAD -> "Quick load"
@@ -68,11 +77,43 @@ internal class TouchControlView(
         menuArmed = false
         activeGesture = false
         pointers.clear()
+        if (stick) moveStick(-1, 0f, 0f)
         invalidate()
+    }
+
+    /** The stick follows its finger from the middle of its circle, up to the rim; let go, it springs back. */
+    private fun moveStick(pointer: Int, x: Float, y: Float) {
+        stickPointer = pointer
+        if (pointer < 0) {
+            stickX = 0f; stickY = 0f
+        } else {
+            val reach = min(width, height) * .36f
+            var dx = (x - width / 2f) / reach
+            var dy = (y - height / 2f) / reach
+            val length = kotlin.math.hypot(dx, dy)
+            if (length > 1f) { dx /= length; dy /= length }
+            stickX = dx; stickY = dy
+        }
+        com.khumam.gbaduo.n64.N64Analog.setTouch(com.khumam.gbaduo.n64.N64Analog.CONTROL, stickX, stickY)
+        invalidate()
+    }
+
+    private fun onStickTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> moveStick(event.getPointerId(0), event.x, event.y)
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(stickPointer)
+                if (index >= 0) moveStick(stickPointer, event.getX(index), event.getY(index))
+            }
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == stickPointer) moveStick(-1, 0f, 0f)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { moveStick(-1, 0f, 0f); if (event.actionMasked == MotionEvent.ACTION_UP) performClick() }
+        }
+        return true
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
+        if (stick) return onStickTouch(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (control == Control.FACE && hit(event.x, event.y) == 0) return false
             activeGesture = true
@@ -123,9 +164,9 @@ internal class TouchControlView(
             Control.FACE -> faceButtons().filter { (_, rect) -> rect.contains(x, y) }
                 .fold(0) { mask, (bit, _) -> mask or bit }
             // The PS1 has two shoulders per side, the second ones outside: L2 | L1 on the left, R1 | R2 on the right.
-            Control.L -> if (psx && x < width / 2f) GbaKeys.L2 else GbaKeys.L
+            Control.L -> if (psx && x < width / 2f) GbaKeys.L2 else if (n64 && x >= width / 2f) GbaKeys.L2 else GbaKeys.L
             Control.R -> if (psx && x >= width / 2f) GbaKeys.R2 else GbaKeys.R
-            Control.SELECT -> GbaKeys.SELECT
+            Control.SELECT -> if (n64) 0 else GbaKeys.SELECT
             Control.START -> GbaKeys.START
             Control.MENU, Control.QUICK_SAVE, Control.QUICK_LOAD, Control.FAST_FORWARD, Control.THEME, Control.SWAP -> 0
         }
@@ -141,13 +182,18 @@ internal class TouchControlView(
         super.onDraw(canvas)
         val unit = min(width.toFloat(), height.toFloat())
         when (control) {
-            Control.DPAD -> {
-                dpad(canvas, unit)
-            }
+            Control.DPAD -> if (n64) analogStick(canvas, unit) else dpad(canvas, unit)
             Control.FACE -> for ((bit, rect) in faceButtons()) {
                 val nes = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.NES
                 // The PlayStation's shapes in their colours: Circle red, Cross blue, Triangle green, Square pink.
-                val (label, color) = if (psx) when (bit) {
+                val (label, color) = if (n64) when (bit) {
+                    GbaKeys.A -> "A" to SingleScreenSkin.BLUE
+                    GbaKeys.B -> "B" to SingleScreenSkin.GREEN
+                    GbaKeys.X -> "▲" to SingleScreenSkin.YELLOW
+                    GbaKeys.Y -> "◀" to SingleScreenSkin.YELLOW
+                    GbaKeys.R3 -> "▶" to SingleScreenSkin.YELLOW
+                    else -> "▼" to SingleScreenSkin.YELLOW
+                } else if (psx) when (bit) {
                     GbaKeys.A -> "○" to SingleScreenSkin.RED
                     GbaKeys.B -> "✕" to SingleScreenSkin.BLUE
                     GbaKeys.X -> "△" to SingleScreenSkin.GREEN
@@ -164,6 +210,14 @@ internal class TouchControlView(
             Control.L, Control.R -> if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.NES) {
                 button(canvas, RectF(2f, height * .15f, width - 2f, height * .85f),
                     if (control == Control.L) "TURBO B" else "TURBO A", pointers.keys != 0, false, unit * .3f)
+            } else if (n64 && control == Control.L) {
+                // The N64's L, with Z (the trigger under the pad) beside it, nearer the middle.
+                val gap = width * .03f
+                val left = RectF(2f, height * .15f, width / 2f - gap, height * .85f)
+                val right = RectF(width / 2f + gap, height * .15f, width - 2f, height * .85f)
+                val font = min(unit * .43f, left.width() * .42f)
+                button(canvas, left, "L", pointers.keys and GbaKeys.L != 0, false, font)
+                button(canvas, right, "Z", pointers.keys and GbaKeys.L2 != 0, false, font)
             } else if (psx) {
                 val gap = width * .03f
                 val left = RectF(2f, height * .15f, width / 2f - gap, height * .85f)
@@ -206,12 +260,45 @@ internal class TouchControlView(
                     Control.QUICK_LOAD -> "Load"
                     Control.FAST_FORWARD -> ">>"
                     Control.THEME -> if (darkTheme) "Light" else "Dark"
+                    Control.SELECT -> if (n64) "Smooth" else "Select"
                     else -> control.name.lowercase().replaceFirstChar { it.uppercase() }
                 }
                 button(canvas, RectF(width * .02f, height * .22f, width * .98f, height * .78f), label,
                     pointers.keys != 0 || menuArmed || isActivated, false, unit * .25f)
             }
         }
+    }
+
+    /** The N64's analog stick: a round well with the stick's cap where the thumb holds it. */
+    private fun analogStick(canvas: Canvas, unit: Float) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val well = unit * .46f
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = if (darkTheme) Color.rgb(13, 15, 17) else Color.rgb(166, 170, 171)
+        canvas.drawCircle(cx, cy + unit * .02f, well, paint)
+        paint.shader = android.graphics.RadialGradient(cx, cy, well,
+            if (darkTheme) Color.rgb(52, 56, 60) else Color.rgb(226, 229, 227),
+            if (darkTheme) Color.rgb(33, 36, 39) else Color.rgb(196, 200, 198), Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, well, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = maxOf(1f, unit * .013f)
+        paint.color = if (darkTheme) Color.rgb(100, 105, 110) else Color.rgb(146, 151, 152)
+        canvas.drawCircle(cx, cy, well, paint)
+        val cap = unit * .2f
+        val reach = unit * .36f
+        val kx = cx + stickX * reach
+        val ky = cy + stickY * reach
+        paint.style = Paint.Style.FILL
+        paint.color = if (darkTheme) Color.rgb(13, 15, 17) else Color.rgb(140, 145, 146)
+        canvas.drawCircle(kx, ky + unit * .02f, cap, paint)
+        paint.shader = LinearGradient(0f, ky - cap, 0f, ky + cap,
+            if (stickPointer >= 0) SingleScreenSkin.BLUE else if (darkTheme) Color.rgb(78, 83, 88) else Color.WHITE,
+            if (darkTheme) Color.rgb(45, 48, 52) else Color.rgb(207, 210, 208), Shader.TileMode.CLAMP)
+        canvas.drawCircle(kx, ky, cap, paint)
+        paint.shader = null
     }
 
     private fun dpad(canvas: Canvas, unit: Float) {

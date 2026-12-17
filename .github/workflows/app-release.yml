@@ -58,7 +58,9 @@ jobs:
           ENGINES: ${{ inputs.engine }}
         run: |
           for e in $ENGINES; do
-            git submodule update --init --recursive --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init --recursive "apps/${{ inputs.app }}/$e"
+            # mupen64plus carries a stray gitlink with no URL (paraLLEl's gnulib, not built here): don't recurse into it.
+            if [ "$e" = engine/mupen64plus ]; then recurse=; else recurse=--recursive; fi
+            git submodule update --init $recurse --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init $recurse "apps/${{ inputs.app }}/$e"
           done
       - uses: actions/setup-java@v4
         with:
@@ -126,6 +128,14 @@ jobs:
             ./gradlew -PsingleScreen=true -PupdateRepo="${{ github.repository }}" -PupdateBuild="$build" \
               -PupdateTagPrefix="${{ inputs.app }}-ss-full-" :app:assembleRelease
           rm -f "$store"
+      - name: Check the N64 dynarec's offsets kept for Windows builds
+        # n64core/jni/asm_defines holds what this Linux build generates from the compiled core; Windows builds use it.
+        if: hashFiles(format('apps/{0}/n64core/jni/asm_defines/asm_defines_gas.h', inputs.app)) != ''
+        run: |
+          built=$(find n64core/build n64core/.cxx -name asm_defines_gas.h -path '*arm64-v8a*' 2>/dev/null | head -n 1)
+          test -n "$built" || { echo "::error::The N64 build made no asm_defines_gas.h"; exit 1; }
+          diff -u n64core/jni/asm_defines/asm_defines_gas.h "$built" || {
+            echo "::error::n64core/jni/asm_defines/asm_defines_gas.h is out of date: copy the one above into it."; exit 1; }
       - name: Keep the APK of a pull request build
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4

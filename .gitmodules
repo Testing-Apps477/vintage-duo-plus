@@ -13,3 +13,6 @@
 [submodule "apps/vintage/engine/pcsx_rearmed"]
 	path = apps/vintage/engine/pcsx_rearmed
 	url = https://github.com/libretro/pcsx_rearmed.git
+[submodule "apps/vintage/engine/mupen64plus"]
+	path = apps/vintage/engine/mupen64plus
+	url = https://github.com/libretro/mupen64plus-libretro-nx.git

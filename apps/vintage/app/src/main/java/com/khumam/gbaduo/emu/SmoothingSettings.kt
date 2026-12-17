@@ -1,0 +1,64 @@
+package com.khumam.gbaduo.emu
+
+import android.content.Context
+
+/**
+ * Frame smoothing (see [FrameSmoother]): on or off for each console, and how it runs. On by default for the N64 and
+ * the PS1, whose games often draw at 20 or 30 fps; off for the rest, whose games mostly run at a full 60.
+ */
+object SmoothingSettings {
+    private const val PREFS = "frame_smoothing"
+    private const val KEY_RATE = "rate"
+    private const val KEY_STRENGTH = "strength"
+    private const val KEY_NOTICE = "notice"
+
+    /** The consoles offered (in Settings' order) and their on/off default. */
+    val consoles: List<Pair<Console, Boolean>> = listOf(
+        Console.N64 to true, Console.PSX to true, Console.NDS to false,
+        Console.SNES to false, Console.NES to false, Console.GBA to false,
+    )
+
+    val strengths = listOf("Careful", "Normal", "Bold")
+    val rates = listOf(120, 60)
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun default(console: Console): Boolean = consoles.firstOrNull { it.first == console }?.second ?: false
+
+    private fun key(console: Console): String = console.id
+
+    fun enabled(context: Context, console: Console): Boolean = prefs(context).getBoolean(key(console), default(console))
+
+    fun setEnabled(context: Context, console: Console, on: Boolean) {
+        prefs(context).edit().putBoolean(key(console), on).apply()
+    }
+
+    /** The most screen refreshes a second to ask for while smoothing: 120 or 60. */
+    fun rate(context: Context): Int = prefs(context).getInt(KEY_RATE, 120).takeIf { it in rates } ?: 120
+
+    fun setRate(context: Context, rate: Int) {
+        prefs(context).edit().putInt(KEY_RATE, rate).apply()
+    }
+
+    /** 0 careful, 1 normal, 2 bold: how readily a found motion is trusted. */
+    fun strength(context: Context): Int = prefs(context).getInt(KEY_STRENGTH, 1).coerceIn(0, 2)
+
+    fun setStrength(context: Context, strength: Int) {
+        prefs(context).edit().putInt(KEY_STRENGTH, strength.coerceIn(0, 2)).apply()
+    }
+
+    /** Show a short note when the hotkey, button or menu turns it on or off. */
+    fun notice(context: Context): Boolean = prefs(context).getBoolean(KEY_NOTICE, true)
+
+    fun setNotice(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_NOTICE, on).apply()
+    }
+
+    /** Applies the current console's choice to [views] (the game's view, and the DS's other screens). */
+    fun apply(context: Context, views: List<GameView>) {
+        val on = enabled(context, Console.current)
+        val rate = rate(context)
+        val strength = strength(context)
+        views.forEach { it.setSmoothing(on, rate, strength) }
+    }
+}

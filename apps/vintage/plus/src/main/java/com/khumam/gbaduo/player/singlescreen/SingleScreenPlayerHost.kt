@@ -40,6 +40,8 @@ internal class SingleScreenPlayerHost(
     private val pipSurface: View? = null,
     /** Swap with no companion pack: the main DS screen changes (top to bottom and back). */
     private val onSwapMainScreen: () -> Unit = {},
+    /** N64: the footer's Smooth button (Select's place) turns frame smoothing on and off. */
+    onSmoothing: () -> Unit = {},
 ) : ViewGroup(context) {
     private val gameFrame = FrameLayout(context)
     private val companionFrame = FrameLayout(context)
@@ -108,6 +110,7 @@ internal class SingleScreenPlayerHost(
             Control.FAST_FORWARD -> ::toggleFastForward
             Control.THEME -> ::toggleTheme
             Control.SWAP -> ::swapButton
+            Control.SELECT -> onSmoothing
             else -> onMenu
         })
     }
@@ -317,6 +320,15 @@ internal class SingleScreenPlayerHost(
         }
         requestLayout()
         invalidate()
+    }
+
+    /** Lights the N64's Smooth button while frame smoothing is on. */
+    fun setSmoothingShown(on: Boolean) {
+        val button = controls.getValue(Control.SELECT)
+        if (com.khumam.gbaduo.emu.Console.current != com.khumam.gbaduo.emu.Console.N64) return
+        button.isActivated = on
+        button.contentDescription = if (on) "Frame smoothing on: tap to turn off" else "Frame smoothing off: tap to turn on"
+        button.invalidate()
     }
 
     fun releaseControls() {
