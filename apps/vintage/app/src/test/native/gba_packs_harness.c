@@ -109,6 +109,14 @@ static void unit(int id, uint32_t chr, uint32_t cls, int x, int y, uint32_t stat
     if (x < MAPW && y < MAPH) poke8(GRID + (uint32_t) (y * MAPW + x), (uint8_t) id);
 }
 
+// Fog hides an enemy as the game does: state 0x200, and off the unit map.
+static void fog(int id, int on) {
+    uint32_t a = unit_addr(id);
+    int x = peek8(a + 0x10), y = peek8(a + 0x11);
+    poke32(a + 0xC, on ? 0x200 : 0);
+    poke8(GRID + (uint32_t) (y * MAPW + x), on ? 0 : (uint8_t) id);
+}
+
 /* A 15 x 10 plain with a wall down column 8; Eliwood and the brigand west of it, Lyn and the archer east. */
 static void chapter(void) {
     fake_reset(GBADUO_BUS_GBA);
@@ -267,7 +275,7 @@ static void reads(void) {
         "local a = actions.focus(2, 2); eq(a.navigate, nil, 'first tap'); local b = actions.focus(2, 2); eq(b.navigate, 'items', 'double tap')\n"
         "eq(b.set.unit, 2, 'lyn'); actions.focus(1, 1); local c = actions.focus(2, 2); eq(c.navigate, nil, 'other row first')");
     // Fog: a hidden enemy is left out until the Fog toggle is on, then listed with its tag.
-    poke32(unit_addr(131) + 0xC, 0x200);
+    fog(131, 1);
     CHECK("{ page = 'map' }", 1,
         "local m = r.mp; eq(m.hasFog, true, 'fog map'); eq(m.hidden, 1, 'one hidden'); eq(#m.foes, 2, 'not listed'); eq(m.enemy, '2', 'count')");
     CHECK("{ page = 'map', fogShow = '1' }", 1,
@@ -276,13 +284,13 @@ static void reads(void) {
         "eq(m.dangerHidToggle, '1', 'hidden next')");
     // Danger HIDDEN: only drawn; the counts stay those of the enemies the Fog toggle shows. The archer (the one that
     // reaches Lyn) hides too here: Lyn stays at 0 with Fog ON and goes to 1 only when Fog OFF reveals it.
-    poke32(unit_addr(130) + 0xC, 0x200);
+    fog(130, 1);
     CHECK("{ page = 'map', fogShow = '1', dangerHid = '1' }", 1, "eq(r.mp.roster[2].danger, '1', 'revealed archer counts')");
     CHECK("{ page = 'map', dangerHid = '1' }", 1,
         "local m = r.mp; eq(m.dangerLabel, 'HIDDEN', 'hidden'); eq(m.dangerHidOn, true, 'mode'); eq(m.roster[2].danger, '0', 'lyn unchanged')\n"
         "eq(m.dangerToggle, '1', 'next: off'); eq(m.dangerHidToggle, '', 'off clears hidden'); eq(m.fogLabel, 'ON', 'fog on')");
-    poke32(unit_addr(130) + 0xC, 0);
-    poke32(unit_addr(131) + 0xC, 0);
+    fog(130, 0);
+    fog(131, 0);
     CHECK("{ page = 'weapons', unit = 1, followOff = '1' }", 1,
         "local s = r.wp.sups; eq(#s, 2, 'supports'); eq(s[1].name, 'Lyn', 'partner'); eq(s[1].pts, '80/80', 'pts'); eq(s[1].ready, true, 'ready')\n"
         "eq(s[1].level, '-', 'no level yet'); eq(s[2].name, 'Kent', 'kent'); eq(s[2].level, 'C', 'C'); eq(s[2].pts, '100/160', 'kent pts')\n"

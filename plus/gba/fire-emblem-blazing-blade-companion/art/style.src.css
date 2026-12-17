@@ -50,6 +50,7 @@ text { white-space: nowrap; color: var(--white); text-shadow: 1ap 1ap 0 var(--sh
 /* left column: portrait frame, name plate, class / LV / HP */
 .pframe { position: absolute; left: 3ap; top: 2ap; width: 102ap; height: 99ap; background-color: var(--cream); border: 1ap solid var(--edge); border-radius: 2ap; }
 .pbg-fill { position: absolute; left: 2ap; top: 2ap; width: 96ap; height: 80ap; background-color: #a8a8c8; }
+.pcard { position: absolute; left: 10ap; top: 6ap; width: 80ap; height: 72ap; }
 .pbg { position: absolute; left: 2ap; top: 2ap; width: 96ap; height: 80ap; overflow: hidden; }
 .clip { position: absolute; overflow: hidden; }
 .sheet { position: absolute; width: 256ap; height: 32ap; }
@@ -208,6 +209,7 @@ text { white-space: nowrap; color: var(--white); text-shadow: 1ap 1ap 0 var(--sh
 /* the face cut from the 256 x 32 sheet at 19/32 scale: face x 32-64, y 8-32 from block a, y 32-40 from block b */
 .mclip { position: absolute; left: 0ap; width: 19ap; overflow: hidden; }
 .mclip-a { top: 0ap; height: 14.25ap; } .mclip-b { top: 14.25ap; height: 4.75ap; }
+.mcard { position: absolute; left: -7.5ap; top: -2ap; width: 34ap; height: 30.6ap; }
 .msheet { position: absolute; width: 152ap; height: 19ap; }
 .msheet-a { left: -9.5ap; top: -4.75ap; } .msheet-b { left: -47.5ap; top: 0ap; }
 .m-name { position: absolute; left: 25ap; top: 0; }

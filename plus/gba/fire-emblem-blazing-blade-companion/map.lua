@@ -351,6 +351,7 @@ function M.picture(b, opts)
       red[#red + 1] = u16le(c >= 2 and (19 | (1 << 12)) or c == 1 and (DANGER1 | (1 << 12)) or 0)
       local id = urow:byte(x + 1)
       local u = id ~= 0 and opts.byId[id] or nil
+      if not u and opts.fogAt and opts.fogAt[i] then u = opts.fogAt[i]; id = u.id end
       local isCursor = opts.cursor and opts.cursor.x == x and opts.cursor.y == y
       local isPicked = u ~= nil and opts.picked == id
       local entry = 0

@@ -82,7 +82,7 @@ def left_column():
     face = box("pbg", [box(f"clip clip-{n}", [img(f"sheet sheet-{n}", "$u.sheet")]) for n, *_ in BLOCKS],
                visibleIf="$u.hasSheet")
     return [
-        box("pframe", [box("pbg-fill", []), face, box("pplate", [text("pname", "{u.name}")])]),
+        box("pframe", [box("pbg-fill", []), face, img("pcard", "$u.card", visibleIf="$u.cardOnly"), box("pplate", [text("pname", "{u.name}")])]),
         box("lvbox", [
             text("lv-cls", "{u.cls}"),
             text("lv-l lv-l1", "LV"), text("lv-v lv-v1", "{u.lv}"), text("lv-l lv-l2", "E"), text("lv-v lv-v2", "{u.exp}"),
@@ -210,7 +210,8 @@ def mrow():
         box("mmug", [img("mmug-i", "$mini", visibleIf="$hasMini"),
                      # no mini portrait (some enemies): the middle of the face, cut from the big portrait sheet
                      box("mclip mclip-a", [img("msheet msheet-a", "$sheet")], visibleIf="$faceOnly"),
-                     box("mclip mclip-b", [img("msheet msheet-b", "$sheet")], visibleIf="$faceOnly")]),
+                     box("mclip mclip-b", [img("msheet msheet-b", "$sheet")], visibleIf="$faceOnly"),
+                     img("mcard", "$card", visibleIf="$cardOnly")]),
         text("m-name", "{name}"),
         text("m-hpl", "HP"), text("m-hp", "{hp}"),
         box("m-hpbar", [box("m-hpfill", [], bindStyle={"width": "{hpPct}"})], classIf={"low": "$low"}),
