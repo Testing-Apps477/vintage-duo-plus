@@ -218,7 +218,7 @@ class QuickMenu(
         val df = DateFormat.getDateTimeInstance()
         val labels = mutableListOf<String>()
         val paths = mutableListOf<String>()
-        // Before the slots, so it isn't 200 rows down: the state Auto save writes when the game is left. Saving here overwrites it.
+        // Before the slots, so it isn't 999 rows down: the state Auto save writes when the game is left. Saving here overwrites it.
         states.auto?.let {
             labels += context.getString(R.string.state_auto, df.format(Date(it.lastModified())))
             paths += it.absolutePath
@@ -231,13 +231,16 @@ class QuickMenu(
 
         // Saving offers every slot; loading only the ones with something in them. The cursor starts on the current slot.
         var focus = 0
+        val used = states.usedSlots()
+        val current = states.currentSlot
+        states.slotPath(current)   // makes the states folder once, not once per slot
         for (slot in 1..GameStorage.SLOTS) {
-            val used = states.slotExists(slot)
-            if (!save && !used) continue
-            if (slot == states.currentSlot) focus = labels.size
-            labels += if (used) context.getString(R.string.slot_n, slot) + " — ${df.format(Date(states.slotModified(slot)))}"
+            val saved = used[slot]
+            if (!save && saved == null) continue
+            if (slot == current) focus = labels.size
+            labels += if (saved != null) context.getString(R.string.slot_n, slot) + " — ${df.format(Date(saved))}"
                 else context.getString(R.string.slot_empty, slot)
-            paths += states.slotPath(slot)
+            paths += states.slotFile(slot)
         }
 
         val rows = labels.mapIndexed<String, Pair<String, () -> Unit>> { which, label ->
