@@ -25,6 +25,7 @@ open class GbaDuoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReport.install(this)
         com.khumam.gbaduo.library.GameNames.load(this)
         com.khumam.gbaduo.library.ui.Appearance.load(this)
         registerActivityLifecycleCallbacks(themeFollower)

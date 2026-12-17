@@ -123,6 +123,36 @@ object N64Settings {
     fun apply(context: Context) {
         if (com.khumam.gbaduo.emu.NativeLibs.loaded != com.khumam.gbaduo.emu.Console.N64) return
         for (setting in ALL) current(context, setting).options.forEach { (key, value) -> NativeCore.setOption(key, value) }
+        if (safeStart) SAFE.forEach { (key, value) -> NativeCore.setOption(key, value) }
+    }
+
+    /**
+     * The settings an N64 game starts with after the last start closed the app: the long-tried GLideN64 at 2x, no
+     * texture pack. Only for that start; the chosen settings stay as they are.
+     */
+    private val SAFE = mapOf(P + "rdp-plugin" to "gliden64", P + "rsp-plugin" to "hle",
+        P + "43screensize" to "640x480", P + "txHiresEnable" to "False")
+
+    /** True while this game was started with [SAFE] settings. */
+    var safeStart = false
+        private set
+
+    private fun guard(context: Context) = context.getSharedPreferences("n64_start", Context.MODE_PRIVATE)
+
+    /**
+     * Called as an N64 game starts. Returns true (and starts it with safe settings) when the last start never got
+     * going: the app closed before [started]. Written at once, as the start may take the app down.
+     */
+    fun beginStart(context: Context): Boolean {
+        val prefs = guard(context)
+        safeStart = prefs.getBoolean("starting", false)
+        prefs.edit().putBoolean("starting", !safeStart).commit()
+        return safeStart
+    }
+
+    /** The game has been running a while, or was closed normally: the next start uses the chosen settings. */
+    fun started(context: Context) {
+        guard(context).edit().putBoolean("starting", false).apply()
     }
 
     fun summary(context: Context): String =

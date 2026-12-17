@@ -165,6 +165,7 @@ class LibraryActivity : Activity() {
         })
         renderFilter()
         renderViewMode()
+        if (savedInstanceState == null) com.khumam.gbaduo.CrashReport.showIfAny(this)
         findViewById<PixelButton>(R.id.split_play).setOnClickListener { play() }
         findViewById<PixelButton>(R.id.split_pack).setOnClickListener { selectedEntry()?.let(::openCompanionPacks) }
         findViewById<PixelButton>(R.id.split_settings).setOnClickListener { selectedEntry()?.let(::openGameSettings) }
