@@ -97,7 +97,7 @@ class GameStorage private constructor(val dir: File) {
 
     companion object {
         /** How many numbered save state slots a game has. */
-        const val SLOTS = 200
+        const val SLOTS = 999
 
         private const val MAX_TITLE_LENGTH = 48
         private const val MEMORY_WRITE = "memory-write"
