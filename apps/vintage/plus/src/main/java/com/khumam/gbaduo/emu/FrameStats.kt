@@ -31,6 +31,9 @@ object FrameStats {
     @Volatile private var waitSum = 0L
     @Volatile private var waitMax = 0L
     @Volatile private var cuts = 0
+    @Volatile private var madeFrames = 0L
+    @Volatile private var madeCount = 0
+    @Volatile private var catchUps = 0
     @Volatile private var cutFrames = 0L
 
     @Volatile private var draws = 0
@@ -59,6 +62,17 @@ object FrameStats {
     /** Time handing this frame's picture to the screens. */
     fun pictureOut(nanos: Long) {
         pictureOutSum += nanos
+    }
+
+    /** The core made [frames] of sound for one game frame. */
+    fun made(frames: Int) {
+        madeFrames += frames
+        madeCount++
+    }
+
+    /** A game frame's sound played a little faster to bring an overfull queue back down. */
+    fun catchUp() {
+        catchUps++
     }
 
     /** A write to the speaker that didn't fit: [frames] of sound were left out (heard as a crackle). */
@@ -136,6 +150,9 @@ object FrameStats {
                 toMs(queuedSum / qc), toMs(queuedMin), toMs(targetFrames.toLong()), dry, silent,
                 ms(waitSum / qc), ms(waitMax), cuts, toMs(cutFrames),
             )
+            if (madeCount > 0) lines[lines.size - 1] += "  made %.1f ms/frame  catch-up %d".format(
+                toMs(madeFrames) / madeCount, catchUps,
+            )
         }
         if (draws > 0) {
             var screen = "Screen %d/s  missed %d  gap %.0f ms".format(draws, missed, ms(gapMax))
@@ -146,7 +163,7 @@ object FrameStats {
             }
             lines += screen
         }
-        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0; rewindSum = 0; pictureOutSum = 0; cuts = 0; cutFrames = 0
+        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0; rewindSum = 0; pictureOutSum = 0; cuts = 0; cutFrames = 0; madeFrames = 0; madeCount = 0; catchUps = 0
         queuedSum = 0; queuedCount = 0; queuedMin = Long.MAX_VALUE; dry = 0; silent = 0; waitSum = 0; waitMax = 0
         draws = 0; missed = 0; gapMax = 0; pushes = 0
         motionSum = 0; motionCount = 0; motionMax = 0; pictureSum = 0; pictureCount = 0; pictureMax = 0

@@ -73,6 +73,14 @@ class AudioOut(
     private var lastUnderruns = 0
     private var lastRaiseNanos = 0L
 
+    /**
+     * The N64 core can make more sound than the game's time takes to play (the Tab S9 measured over a fifth more), and
+     * the track filled up and cut it: a crackle many times a second. Its sound always goes through the stretcher, which
+     * plays what is too much a little faster at the same pitch while the queue is well over the target.
+     */
+    private val catchUp = Console.current == Console.N64
+    private var catchingUp = false
+
     private val scratch = ShortArray(8192)
     private val stretch = AudioStretch()
     private val stretched = ShortArray(8192)
@@ -177,6 +185,7 @@ class AudioOut(
             FrameStats.noAudio()
             return
         }
+        FrameStats.made(frames)
         if (speed <= 1) {
             val queuedBefore = queued()
             val underruns = runCatching { track.underrunCount }.getOrDefault(lastUnderruns)
@@ -186,16 +195,28 @@ class AudioOut(
             // Ran dry (a long stall on a slow device): put the slack back, or every later frame would crackle too.
             if (queuedBefore <= 0) prime(targetFrames / 2)
             // DS: never wait on the speaker: the game keeps its own time and the rate control keeps the buffer level.
+            var source = scratch
+            var count = frames
+            if (catchUp) {
+                // Start catching up 120 ms over the target and stop 30 ms over it; faster the further over it is.
+                val over = queuedBefore - targetFrames
+                catchingUp = if (over > sampleRate * 0.12) true else if (over < sampleRate * 0.03) false else catchingUp
+                val ratio = if (catchingUp) (1.0 + over.toDouble() / targetFrames * 0.5).coerceIn(1.05, 1.5) else 1.0
+                if (catchingUp) FrameStats.catchUp()
+                count = stretch.process(scratch, frames, ratio, stretched)
+                source = stretched
+            }
             val writeStart = System.nanoTime()
-            val done = if (dsMode) track.write(scratch, 0, frames * 2, AudioTrack.WRITE_NON_BLOCKING)
-            else track.write(scratch, 0, frames * 2)
+            val done = if (count <= 0) 0
+            else if (dsMode) track.write(source, 0, count * 2, AudioTrack.WRITE_NON_BLOCKING)
+            else track.write(source, 0, count * 2)
             FrameStats.audio(queuedBefore, targetFrames, sampleRate, ranDry, System.nanoTime() - writeStart)
             if (done > 0) written += done / 2
-            if (done < frames * 2) FrameStats.cut(frames - maxOf(done, 0) / 2)
+            if (done < count * 2) FrameStats.cut(count - maxOf(done, 0) / 2)
             steer()
             return
         }
-        val out = stretch.process(scratch, frames, speed, stretched)
+        val out = stretch.process(scratch, frames, speed.toDouble(), stretched)
         // Never block the emulator on the speaker while fast-forwarding, and keep no more than the target queued, so
         // the sound is with the picture as soon as fast-forward ends: what doesn't fit is dropped.
         if (out > 0 && (!dsMode || queued() < targetFrames)) {

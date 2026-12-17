@@ -4,7 +4,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * Plays audio that was produced [speed] times too fast at normal pitch: overlapping Hann-windowed grains are read
+ * Plays audio that was produced [speed] times too fast (whole or not) at normal pitch: overlapping Hann-windowed grains are read
  * from the input every `speed * HOP` frames and laid down every `HOP` frames, so about 1/speed of it is kept.
  * Streaming: feed whatever the core produced, take whatever is ready. Interleaved stereo PCM16.
  */
@@ -25,7 +25,7 @@ class AudioStretch {
     }
 
     /** Adds [frames] frames of [samples]; returns how many frames were written to [out] (at most its capacity). */
-    fun process(samples: ShortArray, frames: Int, speed: Int, out: ShortArray): Int {
+    fun process(samples: ShortArray, frames: Int, speed: Double, out: ShortArray): Int {
         // Input the last grain's step jumped past before it had arrived.
         val skipped = minOf(pendingSkip, frames)
         pendingSkip -= skipped
@@ -34,7 +34,7 @@ class AudioStretch {
         System.arraycopy(samples, skipped * 2, input, inputFrames * 2, fresh * 2)
         inputFrames += fresh
 
-        val step = speed * HOP
+        val step = Math.round(speed * HOP).toInt().coerceAtLeast(1)
         var consumed = 0
         var produced = 0
         while (inputFrames - consumed >= WINDOW && (produced + HOP) * 2 <= out.size) {
