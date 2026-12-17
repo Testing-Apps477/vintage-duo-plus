@@ -153,7 +153,7 @@ void main() {
 
 // The in-between picture at time uT (0: the older frame, 1: the newer): each pixel taken from where it was in the
 // older frame and where it lands in the newer one along the motion. Where those two disagree (something appeared,
-// a scene cut, a bad match) the nearer frame in time shows instead, as it would without smoothing.
+// a scene cut, a bad match) the nearer frame in time shows instead.
 private const val WARP = """#version 300 es
 precision highp float;
 uniform sampler2D uA;
@@ -169,32 +169,60 @@ out vec4 o;
 """ + CODEC + """
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec2 at(ivec2 c) { return decodeH(texelFetch(uField, clamp(c, ivec2(0), uSize - 1), 0)); }
+vec2 fieldAt(vec2 uv) {
+    vec2 f = uv * uWork / uCell - 0.5;
+    ivec2 i = ivec2(floor(f));
+    vec2 r = f - floor(f);
+    return mix(mix(at(i), at(i + ivec2(1, 0)), r.x), mix(at(i + ivec2(0, 1)), at(i + ivec2(1, 1)), r.x), r.y);
+}
 // One way the pixel could have moved: the two frames' colours along it, and how far apart they are.
+// Along a move that comes in from past the picture's edge, only one frame has the pixel: that one is used alone
+// (a camera pan brings new things in at the edge, which the other frame never showed).
 float tryMove(vec2 h, inout vec4 bestA, inout vec4 bestB, float best) {
     vec2 hu = h / uWork;
-    vec4 a = texture(uA, vUv - 2.0 * uT * hu);
-    vec4 b = texture(uB, vUv + 2.0 * (1.0 - uT) * hu);
-    vec3 d = abs(a.rgb - b.rgb);
-    float e = max(d.r, max(d.g, d.b));
+    vec2 pa = vUv - 2.0 * uT * hu;
+    vec2 pb = vUv + 2.0 * (1.0 - uT) * hu;
+    vec4 a = texture(uA, pa);
+    vec4 b = texture(uB, pb);
+    bool outA = any(lessThan(pa, vec2(0.0))) || any(greaterThan(pa, vec2(1.0)));
+    bool outB = any(lessThan(pb, vec2(0.0))) || any(greaterThan(pb, vec2(1.0)));
+    float e;
+    if (outA && !outB) { a = b; e = 0.05; }
+    else if (outB && !outA) { b = a; e = 0.05; }
+    else {
+        vec3 d = abs(a.rgb - b.rgb);
+        e = max(d.r, max(d.g, d.b));
+    }
     if (e < best) { bestA = a; bestB = b; return e; }
     return best;
 }
 void main() {
-    vec2 f = vUv * uWork / uCell - 0.5;
-    ivec2 i = ivec2(floor(f));
-    vec2 r = f - floor(f);
-    vec2 h = mix(mix(at(i), at(i + ivec2(1, 0)), r.x), mix(at(i + ivec2(0, 1)), at(i + ivec2(1, 1)), r.x), r.y);
-    // Per pixel, the smoothed motion, its own cell's, or none (a HUD, a still edge beside a moving one): whichever
-    // the two frames agree on best. Block edges and overlays stop dragging along with what moves next to them.
+    // The field holds each thing's motion where it is halfway between the frames; at time uT it has gone a further
+    // (2uT - 1) half-moves along it. Look the motion up where this pixel's content was at halfway, by following it
+    // back (twice is enough to settle), so a moving object's edge is where the object is now, not where it was.
+    float along = 2.0 * uT - 1.0;
+    vec2 h = fieldAt(vUv);
+    h = fieldAt(vUv - along * h / uWork);
+    h = fieldAt(vUv - along * h / uWork);
+    vec2 mid = (vUv - along * h / uWork) * uWork / uCell - 0.5;
+    ivec2 c = ivec2(floor(mid + 0.5));
+    // Per pixel: that motion, its cell's and the cells' around it (the other side of an edge), or none (a HUD, a
+    // still edge): whichever the two frames agree on best. A move has to beat standing still by a little, so flat
+    // areas that match anywhere don't shimmer.
     vec4 a = vec4(0.0);
     vec4 b = vec4(0.0);
-    // A move has to beat standing still by a little, so flat areas that match anywhere don't shimmer.
     float best = tryMove(vec2(0.0), a, b, 1e9) - 0.006;
     best = tryMove(h, a, b, best);
-    best = tryMove(at(ivec2(floor(f + 0.5))), a, b, best);
+    best = tryMove(at(c), a, b, best);
+    best = tryMove(at(c + ivec2(1, 0)), a, b, best);
+    best = tryMove(at(c - ivec2(1, 0)), a, b, best);
+    best = tryMove(at(c + ivec2(0, 1)), a, b, best);
+    best = tryMove(at(c - ivec2(0, 1)), a, b, best);
     best = max(best, 0.0);
+    // Where even the best disagrees (something coming into view or going out of it), take the nearer frame's
+    // colour along that motion rather than mixing two different things into a ghost.
     vec4 blend = mix(a, b, uT);
-    vec4 near = uT < 0.5 ? texture(uA, vUv) : texture(uB, vUv);
+    vec4 near = uT < 0.5 ? a : b;
     float bad = smoothstep(uTrust.x, uTrust.y, best);
     o = mix(blend, near, bad);
 }
@@ -225,8 +253,9 @@ class FrameSmoother {
     private var luma = 0
     private var workWidth = 0
     private var workHeight = 0
-    private val fields = IntArray(4)    // coarse, fine, finest, median
-    private val fieldFbos = IntArray(4)
+    private val fields = IntArray(5)    // coarse, fine, finest, median (the one used), the last pair's median
+    private val fieldFbos = IntArray(5)
+    private var lastFieldValid = false  // [fields] 4 holds the previous pair's motion, a guess for this pair's
     private var lumaFbo = 0
     private var out = 0
     private var outFbo = 0
@@ -245,6 +274,7 @@ class FrameSmoother {
     /** Forget both frames: a new GL context, a size change, or smoothing turned off. */
     fun reset() {
         have = 0
+        lastFieldValid = false
     }
 
     /** A new GL context: every object of the old one is gone. */
@@ -279,7 +309,7 @@ class FrameSmoother {
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
         newerAt = at
         have = (have + 1).coerceAtMost(2)
-        if (have == 2) findMotion()
+        if (have == 2 && interval != 0L) findMotion() else lastFieldValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         return true
     }
@@ -317,6 +347,9 @@ class FrameSmoother {
     }
 
     private fun findMotion() {
+        // Keep the last pair's motion: things in a game mostly keep moving the way they were, so it is the first guess.
+        fields[3] = fields[4].also { fields[4] = fields[3] }
+        fieldFbos[3] = fieldFbos[4].also { fieldFbos[4] = fieldFbos[3] }
         // The two frames' brightness at the work size, and its smaller copies.
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, lumaFbo)
         GLES20.glViewport(0, 0, workWidth, workHeight)
@@ -331,7 +364,10 @@ class FrameSmoother {
         // Coarse: 1/8 size, half-moves up to 32 work pixels. Then at 1/2 size around those guesses, then at full size
         // in half-pixel steps, then a median to drop strays.
         // Kept light: this runs in the same screen refresh as a picture, and a slow one would drop that refresh.
-        search(0, COARSE_CELL, lod = 3f, step = 8f, radius = 4, window = 4, spacing = 8f, prev = -1, prevCell = 1, guesses = 1)
+        // The coarse search tries around no motion and around the last pair's motion, so a camera that keeps turning
+        // fast is followed even past the coarse step's reach.
+        if (lastFieldValid) search(0, COARSE_CELL, lod = 3f, step = 8f, radius = 4, window = 4, spacing = 8f, prev = 4, prevCell = CELL, guesses = 2)
+        else search(0, COARSE_CELL, lod = 3f, step = 8f, radius = 4, window = 4, spacing = 8f, prev = -1, prevCell = 1, guesses = 1)
         search(1, CELL, lod = 1f, step = 2f, radius = 2, window = 5, spacing = 2f, prev = 0, prevCell = COARSE_CELL, guesses = 6)
         search(2, CELL, lod = 0f, step = 0.5f, radius = 2, window = 6, spacing = 1.25f, prev = 1, prevCell = CELL, guesses = 2)
         val (w, h) = cells(CELL)
@@ -341,6 +377,7 @@ class FrameSmoother {
         bind(medianProgram, "uField", 0, fields[2])
         GLES20.glUniform2i(loc(medianProgram, "uSize"), w, h)
         draw(medianProgram)
+        lastFieldValid = true
     }
 
     private fun search(
@@ -353,7 +390,7 @@ class FrameSmoother {
         val p = searchProgram
         GLES20.glUseProgram(p)
         bind(p, "uLuma", 0, luma)
-        bind(p, "uPrev", 1, if (prev >= 0) fields[prev] else fields[3])
+        bind(p, "uPrev", 1, if (prev >= 0) fields[prev] else fields[2])
         GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
         GLES20.glUniform1f(loc(p, "uLod"), lod)
         GLES20.glUniform1f(loc(p, "uStep"), step)
@@ -401,10 +438,10 @@ class FrameSmoother {
         workWidth = (width / scale).coerceAtLeast(16)
         workHeight = (height / scale).coerceAtLeast(16)
 
-        val ids = IntArray(8)
-        GLES20.glGenTextures(8, ids, 0)
+        val ids = IntArray(9)
+        GLES20.glGenTextures(9, ids, 0)
         frames[0] = ids[0]; frames[1] = ids[1]; luma = ids[2]; out = ids[3]
-        for (k in 0 until 4) fields[k] = ids[4 + k]
+        for (k in 0 until 5) fields[k] = ids[4 + k]
         // Nearest, like the game's own texture, since either frame may be shown as it is; the warp reads them through [linear].
         for (f in frames) texture(f, GLES30.GL_RGBA8, GLES20.GL_RGBA, width, height, GLES20.GL_NEAREST)
         texture(out, GLES30.GL_RGBA8, GLES20.GL_RGBA, width, height, GLES20.GL_NEAREST)
@@ -413,16 +450,17 @@ class FrameSmoother {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_NEAREST)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         clamp()
-        for (k in 0 until 4) {
+        for (k in 0 until 5) {
             val (w, h) = cells(if (k == 0) COARSE_CELL else CELL)
             texture(fields[k], GLES30.GL_RGBA8, GLES20.GL_RGBA, w, h, GLES20.GL_NEAREST)
         }
 
-        val fbos = IntArray(6)
-        GLES20.glGenFramebuffers(6, fbos, 0)
+        val fbos = IntArray(7)
+        GLES20.glGenFramebuffers(7, fbos, 0)
         lumaFbo = fbos[0]; outFbo = fbos[1]
-        for (k in 0 until 4) fieldFbos[k] = fbos[2 + k]
-        val ok = attach(lumaFbo, luma) && attach(outFbo, out) && (0 until 4).all { attach(fieldFbos[it], fields[it]) }
+        for (k in 0 until 5) fieldFbos[k] = fbos[2 + k]
+        val ok = attach(lumaFbo, luma) && attach(outFbo, out) && (0 until 5).all { attach(fieldFbos[it], fields[it]) }
+        lastFieldValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         have = 0
         if (!ok) Log.w(TAG, "Frame smoothing can't render to its textures here; it stays off")
@@ -430,9 +468,9 @@ class FrameSmoother {
     }
 
     private fun release() {
-        val textures = intArrayOf(frames[0], frames[1], luma, out, fields[0], fields[1], fields[2], fields[3]).filter { it != 0 }
+        val textures = (intArrayOf(frames[0], frames[1], luma, out) + fields).filter { it != 0 }
         if (textures.isNotEmpty()) GLES20.glDeleteTextures(textures.size, textures.toIntArray(), 0)
-        val fbos = intArrayOf(lumaFbo, outFbo, fieldFbos[0], fieldFbos[1], fieldFbos[2], fieldFbos[3]).filter { it != 0 }
+        val fbos = (intArrayOf(lumaFbo, outFbo) + fieldFbos).filter { it != 0 }
         if (fbos.isNotEmpty()) GLES20.glDeleteFramebuffers(fbos.size, fbos.toIntArray(), 0)
         frames.fill(0); fields.fill(0); fieldFbos.fill(0)
         luma = 0; out = 0; lumaFbo = 0; outFbo = 0
