@@ -205,6 +205,11 @@ text { white-space: nowrap; color: var(--white); text-shadow: 1ap 1ap 0 var(--sh
 .mrow.fog .m-name { color: var(--dim); }
 .mmug { position: absolute; left: 1ap; top: 1ap; width: 21ap; height: 21ap; background-color: #a8a8c8; border: 1ap solid var(--gold); overflow: hidden; }
 .mmug-i { width: 19ap; height: 19ap; }
+/* the face cut from the 256 x 32 sheet at 19/32 scale: face x 32-64, y 8-32 from block a, y 32-40 from block b */
+.mclip { position: absolute; left: 0ap; width: 19ap; overflow: hidden; }
+.mclip-a { top: 0ap; height: 14.25ap; } .mclip-b { top: 14.25ap; height: 4.75ap; }
+.msheet { position: absolute; width: 152ap; height: 19ap; }
+.msheet-a { left: -9.5ap; top: -4.75ap; } .msheet-b { left: -47.5ap; top: 0ap; }
 .m-name { position: absolute; left: 25ap; top: 0; }
 .m-hpl { position: absolute; left: 25ap; top: 11ap; font-size: 10ap; }
 .m-hp { position: absolute; left: 36ap; top: 11ap; width: 34ap; text-align: right; }
@@ -234,10 +239,11 @@ text { white-space: nowrap; color: var(--white); text-shadow: 1ap 1ap 0 var(--sh
 .tbtn { position: absolute; top: 182ap; height: 13ap; flex-direction: row; gap: 3ap; padding: 0 3ap; margin: 0; justify-content: flex-start; align-items: center;
         background: linear-gradient(180deg, #7078d8, #5050b0); border: 1ap solid var(--cream); border-radius: 1ap; }
 .tbtn:pressed { background: linear-gradient(180deg, #9cb0f0, #7088e0); }
-.tb-danger { left: 110ap; width: 62ap; } .tb-fog { left: 176ap; width: 66ap; }
+.tb-danger { left: 110ap; width: 80ap; } .tb-fog { left: 193ap; width: 49ap; }
 .tb-sw { width: 7ap; height: 7ap; border: 1ap solid var(--white); background-color: #50506a; }
 .tb-danger.on .tb-sw { background-color: #e84030; }
-.tb-fog.on .tb-sw { background-color: #a8d0ff; }
+.tb-danger.hid .tb-sw { background-color: #6b2131; }
+.tb-fog.on .tb-sw { background-color: #a8b0c8; }
 .tb-t { font-size: 10ap; }
 
 /* SUPPLY */

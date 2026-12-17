@@ -206,8 +206,11 @@ units = page("units", header("Units", "{army.page}", "{army.prev}", "{army.next}
 # ---------------------------------------------------------------- MAP: the list (mini portraits, HP, danger) beside the
 # map; tap a row or a unit on the map and the game's cursor walks to it; tap the same row again to open it on UNIT.
 def mrow():
-    return button("mrow", [{"call": "focus", "args": ["{id}", "{k}"]}], [
-        box("mmug", [img("mmug-i", "$mini", visibleIf="$hasMini")]),
+    return button("mrow", [{"call": "focus", "args": ["{id}", "{k}", "{fogArg}"]}], [
+        box("mmug", [img("mmug-i", "$mini", visibleIf="$hasMini"),
+                     # no mini portrait (some enemies): the middle of the face, cut from the big portrait sheet
+                     box("mclip mclip-a", [img("msheet msheet-a", "$sheet")], visibleIf="$faceOnly"),
+                     box("mclip mclip-b", [img("msheet msheet-b", "$sheet")], visibleIf="$faceOnly")]),
         text("m-name", "{name}"),
         text("m-hpl", "HP"), text("m-hp", "{hp}"),
         box("m-hpbar", [box("m-hpfill", [], bindStyle={"width": "{hpPct}"})], classIf={"low": "$low"}),
@@ -250,10 +253,10 @@ map_page = page("map", [
     box("mc mc-p", []), text("mc-t mc-tp", "{mp.player}"),
     box("mc mc-e", []), text("mc-t mc-te", "{mp.enemy}"),
     box("mc mc-a", []), text("mc-t mc-ta", "{mp.ally}"),
-    button("tbtn tb-danger", [{"set": {"dangerOff": "{mp.dangerToggle}"}}], [box("tb-sw", []), text("tb-t", "Danger {mp.dangerLabel}")],
-           classIf={"on": "$mp.dangerOn"}),
+    button("tbtn tb-danger", [{"set": {"dangerOff": "{mp.dangerToggle}", "dangerHid": "{mp.dangerHidToggle}"}}], [box("tb-sw", []), text("tb-t", "Danger {mp.dangerLabel}")],
+           classIf={"on": "$mp.dangerOn", "hid": "$mp.dangerHidOn"}),
     button("tbtn tb-fog", [{"set": {"fogShow": "{mp.fogToggle}"}}], [box("tb-sw", []), text("tb-t", "Fog {mp.fogLabel}")],
-           classIf={"on": "$mp.fogOn"}, visibleIf="$mp.fogBtn"),
+           classIf={"on": "$mp.fogHiding"}, visibleIf="$mp.fogBtn"),
 ])
 
 # ---------------------------------------------------------------- SUPPLY: the convoy, or List (every item and its holder)
@@ -323,7 +326,7 @@ settings = page("settings", [
             box("set-text", [text("set-l", "Game changes"),
                              text("set-c", "Lets this pack equip weapons, use Vulneraries and move items to and from the convoy. A save state is made first.")]),
             text("set-v", "{_writePermLabel}")]),
-        button("setrow", [{"set": {"dangerOff": "{mp.dangerToggle}"}}], [
+        button("setrow", [{"set": {"dangerOff": "{mp.dangerToggle}", "dangerHid": "{mp.dangerHidToggle}"}}], [
             box("set-text", [text("set-l", "Danger zone on the map"),
                              text("set-c", "Shades every tile an enemy can attack this turn (denser where two or more can).")]),
             text("set-v", "{mp.dangerLabel}")]),
