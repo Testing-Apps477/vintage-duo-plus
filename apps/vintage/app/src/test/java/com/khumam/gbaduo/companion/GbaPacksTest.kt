@@ -115,10 +115,13 @@ class GbaPacksTest {
     }
 
     private fun page(name: String, page: String, more: Map<String, Any?> = emptyMap()) =
-        render(fe7, name, more + mapOf("ui" to mapOf("navigate" to page), "nav_" + (if (page == "weapons") "unit" else page) to true))
+        render(fe7, name, more + mapOf("ui" to mapOf("navigate" to page), "nav_" + (if (page in listOf("items", "weapons")) "unit" else page) to true))
 
     @Test
     fun blazingBladeUnit() = page("fe7-unit", "unit")
+
+    @Test
+    fun blazingBladeItems() = page("fe7-items", "items")
 
     @Test
     fun blazingBladeWeaponsAndSupports() = page("fe7-weapons", "weapons")
@@ -144,10 +147,12 @@ class GbaPacksTest {
 
     @Test
     fun blazingBladeEnemyOnUnit() = page("fe7-enemy-on-unit", "unit",
-        mapOf("ud" to mapOf("text" to "Enemy", "hot" to true, "safe" to false)))
+        mapOf("ud" to mapOf("text" to "Enemy", "hot" to true, "safe" to false), "isFoe" to true, "isArmy" to false,
+            "fs" to mapOf("side" to "Enemy", "weapon" to "Iron Axe", "drop" to "Drops Door Key when defeated", "hasDrop" to true,
+                "reach" to "Can reach Eliwood")))
 
     @Test
-    fun blazingBladeChapterNotes() = page("fe7-chapter-notes", "status", mapOf("cnOn" to true))
+    fun blazingBladeChapterNotes() = page("fe7-chapter-notes", "status")
 
     /** As [PackScreenshotTest]: PixelCopy of the root, drawn synchronously by Robolectric. */
     private fun capture(): Bitmap {

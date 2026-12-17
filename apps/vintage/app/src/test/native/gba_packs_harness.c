@@ -157,11 +157,11 @@ static void reads(void) {
     CHECK("{ page = 'map' }", 1,
         "eq(r.ready, true, 'ready'); local m = r.mp; eq(m.has, true, 'map picture'); eq(m.image:sub(1, 4), 'gfx:', 'image key')\n"
         "eq(m.fielded, '2', 'fielded'); eq(#m.roster, 2, 'roster'); eq(m.title, 'Ch. 19: Test Gate', 'title')\n"
-        "eq(m.roster[1].name, 'Eliwood', 'first'); eq(m.roster[1].dangerText, '1 can attack', 'eliwood danger')\n"
-        "eq(m.roster[1].hot, true, 'hot'); eq(m.roster[1].weapon, 'Iron Sword', 'weapon'); eq(m.roster[1].id, 1, 'id')\n"
-        "eq(m.roster[2].name, 'Lyn', 'second'); eq(m.roster[2].dangerText, '1 can attack', 'lyn danger')\n"
+        "eq(m.roster[1].name, 'Eliwood', 'first'); eq(m.roster[1].danger, '1', 'eliwood danger')\n"
+        "eq(m.roster[1].hot, true, 'hot'); eq(m.roster[1].hp, '20/30', 'hp'); eq(m.roster[1].id, 1, 'id')\n"
+        "eq(m.roster[2].name, 'Lyn', 'second'); eq(m.roster[2].danger, '1', 'lyn danger'); eq(m.hasFog, false, 'no fog')\n"
         "eq(m.player, '2', 'players'); eq(m.enemy, '3', 'enemies'); eq(m.turn, '3', 'turn')\n"
-        "eq(m.cursorText, 'Cursor tile: 1 enemy can attack here', 'cursor'); eq(m.dangerOn, true, 'danger on')\n"
+        "eq(m.cursorText, 'Cursor: 1 enemy can attack', 'cursor'); eq(m.dangerOn, true, 'danger on')\n"
         "eq(r.mv.on, false, 'no move preview')");
 
     // The units page: Kent is benched (dimmed, no badge); Eliwood carries a red 1.
@@ -172,12 +172,12 @@ static void reads(void) {
     // The cursor's tile: (0, 9) is 11 steps from the brigand (5 moves + 1), and the healer next to it has no weapon.
     poke16(0x0202BBCC, 0); poke16(0x0202BBCE, 9);
     CHECK("{ page = 'map' }", 1,
-        "eq(r.mp.cursorText, 'Cursor tile: no enemy can attack here', 'out of reach')");
+        "eq(r.mp.cursorText, 'Cursor: safe from enemies', 'out of reach')");
     // (6, 7): the brigand walks 4 down-right and swings.
     poke16(0x0202BBCC, 6); poke16(0x0202BBCE, 7);
-    CHECK("{ page = 'map' }", 1, "eq(r.mp.cursorText, 'Cursor tile: 1 enemy can attack here', 'in reach'); eq(r.mp.cursorHot, true, 'hot')");
+    CHECK("{ page = 'map' }", 1, "eq(r.mp.cursorText, 'Cursor: 1 enemy can attack', 'in reach'); eq(r.mp.cursorHot, true, 'hot')");
     poke16(0x0202BBCC, 14); poke16(0x0202BBCE, 0);
-    CHECK("{ page = 'map' }", 1, "eq(r.mp.cursorText, 'Cursor tile: no enemy can attack here', 'safe corner'); eq(r.mp.cursorSafe, true, 'safe')");
+    CHECK("{ page = 'map' }", 1, "eq(r.mp.cursorText, 'Cursor: safe from enemies', 'safe corner'); eq(r.mp.cursorSafe, true, 'safe')");
 
     // The move preview: Eliwood picked (hidden while choosing a tile), the cursor on (11, 4), east of the wall.
     poke32(unit_addr(1) + 0xC, 0x1);
@@ -193,7 +193,7 @@ static void reads(void) {
     // The unit page: stats 3 x 3 and the items on one screen, and the danger chip.
     CHECK("{ page = 'unit', unit = 1 }", 1,
         "eq(r.u.name, 'Eliwood', 'name'); eq(#r.pd.grid, 9, 'stats'); eq(r.pd.grid[7].label, 'Mov', 'mov'); eq(r.pd.grid[7].value, '5', 'mov value')\n"
-        "eq(#r.it.rows, 3, 'items'); eq(r.it.rows[1].eq, true, 'iron sword equipped'); eq(r.ud.text, '1 enemy can attack', 'chip')\n"
+        "eq(#r.it.rows, 3, 'items'); eq(r.it.rows[1].eq, true, 'iron sword equipped'); eq(r.ud.text, '1 enemy can reach Eliwood here', 'chip')\n"
         "eq(r.nav_unit, true, 'tab lit')");
     // The cursor resting on the brigand: UNIT opens it like one of the army, with its drops and steals marked.
     poke16(0x0202BBCC, 5); poke16(0x0202BBCE, 3);
@@ -203,8 +203,17 @@ static void reads(void) {
         "eq(r.it.rows[2].steal, true, 'vulnerary steal'); eq(r.it.rows[3].drop, true, 'key drops'); eq(r.it.rows[3].steal, false, 'drop wins')\n"
         "eq(r.it.canEquip, false, 'no game changes'); eq(r.it.source, 'Green item drops, gold can be stolen', 'hint')\n"
         "eq(#r.pd.grid, 9, 'stats'); eq(r.u.hp, '25/30', 'hp'); eq(r.ud.text, 'Enemy', 'chip'); eq(r.sup.k, 1, 'supply keeps the army unit')");
-    // On another page the Unit page waits: nothing changes until UNIT opens.
-    CHECK("{ page = 'map', unit = 1 }", 1, "eq(r.ui, nil, 'no change off UNIT'); eq(r.u.name, 'Eliwood', 'still eliwood')");
+    // The strip under an enemy: its weapon, what it drops, and who it can reach (Eliwood, next door; Lyn is walled off).
+    CHECK("{ page = 'unit', unit = 1, vid = 129 }", 1,
+        "eq(r.isFoe, true, 'foe'); eq(r.fs.side, 'Enemy', 'side'); eq(r.fs.weapon, 'Iron Axe', 'weapon')\n"
+        "eq(r.fs.drop, 'Drops Door Key when defeated', 'drop'); eq(r.fs.reach, 'Can reach Eliwood', 'reach')");
+    // From MAP the unit is only picked: no switch to UNIT.
+    CHECK("{ page = 'map', unit = 1 }", 1, "eq(r.ui.navigate, nil, 'stays on MAP'); eq(r.ui.set.vid, 129, 'picked for UNIT')");
+    // From any other tab the companion switches to UNIT, on the page it was last left on.
+    CHECK("{ page = 'status', unit = 1, usub = 'items' }", 1,
+        "eq(r.ui.navigate, 'items', 'to Items'); eq(r.ui.set.vid, 129, 'the enemy'); eq(r.usub, 'items', 'remembered')");
+    CHECK("{ page = 'supply', unit = 1 }", 1, "eq(r.ui.navigate, 'unit', 'default Personal data')");
+    CHECK("{ page = 'items', unit = 1, vid = 129, usub = 'weapons' }", 1, "eq(r.ui, nil, 'already shown'); eq(r.usub, 'items', 'the page shown wins')");
     CHECK("{ page = 'unit', unit = 1, followOff = '1' }", 1, "eq(r.ui, nil, 'follow off'); eq(r.followLabel, 'OFF', 'label')");
     CHECK("{ page = 'unit', unit = 2, vid = 129 }", 1, "eq(r.ui, nil, 'already shown'); eq(r.u.name, 'Batta', 'vid shows enemy')");
     // The cursor on Lyn: the army unit opens.
@@ -214,11 +223,12 @@ static void reads(void) {
 
     // The Map list: Fielded open, Green and Enemies folded until tapped open; a tap target for every unit on the map.
     CHECK("{ page = 'map' }", 1,
-        "local m = r.mp; eq(m.fOpen, true, 'fielded open'); eq(m.eOpen, false, 'enemies closed'); eq(#m.foes, 0, 'not read')\n"
-        "eq(m.eToggle, '1', 'opens'); eq(#m.taps, 5, 'taps'); eq(m.total, '5', 'total')");
-    CHECK("{ page = 'map', eOpen = '1', fShut = '1' }", 1,
-        "local m = r.mp; eq(m.fOpen, false, 'fielded shut'); eq(#m.foes, 3, 'enemies'); eq(m.foes[1].k, 0, 'no army place')\n"
-        "eq(m.eToggle, '', 'closes'); eq(m.fToggle, '', 'reopens')");
+        "local m = r.mp; eq(m.fOpen, true, 'fielded open'); eq(m.gOpen, false, 'green closed'); eq(m.eOpen, true, 'enemies open'); eq(#m.foes, 3, 'read')\n"
+        "eq(m.eToggle, '1', 'closes'); eq(#m.taps, 5, 'taps'); eq(m.total, '5', 'total')");
+    CHECK("{ page = 'map', eShut = '1', fShut = '1' }", 1,
+        "local m = r.mp; eq(m.fOpen, false, 'fielded shut'); eq(#m.foes, 0, 'enemies shut'); eq(m.eToggle, '', 'reopens')\n"
+        "eq(m.fToggle, '', 'reopens too')");
+    CHECK("{ page = 'map' }", 1, "eq(r.mp.foes[1].k, 0, 'no army place'); eq(r.mp.foes[1].name, 'Batta', 'batta')");
 
     // Chapter notes (Status): read off the live map.
     CHECK("{ page = 'status', notesOn = '1' }", 1,
@@ -238,6 +248,31 @@ static void reads(void) {
     CHECK("{ page = 'status', rv = 'theblackshadow:11111' }", 1, "eq(r.cn.hints[1].open, false, 'another chapter: all hidden')");
     poke8(CHAP + 0xE, 0);
 
+    // SUPPLY: the convoy alone, or List: every item the army owns with who holds it, by item, the convoy's copy first.
+    CHECK("{ page = 'supply', unit = 1 }", 1,
+        "local s = r.sup; eq(s.list, false, 'convoy'); eq(#s.rows, 2, 'two in the convoy'); eq(s.rows[1].holder, 'Convoy', 'holder')");
+    CHECK("{ page = 'supply', unit = 1, slist = '1', lsel = 'c0' }", 1,
+        "local s = r.sup; eq(s.list, true, 'list'); eq(#s.rows, 7, 'every item'); eq(s.rows[1].name, 'Iron Sword', 'by item')\n"
+        "eq(s.rows[1].holder, 'Eliwood', 'eliwood first'); eq(s.rows[2].holder, 'Lyn', 'then lyn'); eq(s.rows[4].holder, 'Convoy', 'convoy javelin')\n"
+        "eq(s.rows[5].holder, 'Kent', 'kent javelin'); eq(s.canGive, true, 'give from convoy'); eq(s.selCi, 0, 'slot 0')\n"
+        "eq(s.selWhere, 'In the convoy', 'where'); eq(s.tabName, 'List', 'title')");
+    CHECK("{ page = 'supply', unit = 1, slist = '1', lsel = 'u2:0' }", 1,
+        "eq(r.sup.canGive, false, 'held by a unit'); eq(r.sup.selWhere, 'Held by Lyn', 'held')");
+    CHECK("{ page = 'supply', unit = 1, slist = '1', tab = 3 }", 1, "eq(#r.sup.rows, 2, 'lances only'); eq(r.sup.head, 'Lance', 'head')");
+    // Items: Take is offered while the unit has room.
+    CHECK("{ page = 'items', unit = 1, followOff = '1' }", 1, "eq(r.it.canTake, true, 'take'); eq(r.isArmy, true, 'army')");
+    // MAP: a second tap on the same row opens UNIT on the page last shown; a tap on another row starts over.
+    CHECK("{ page = 'map', usub = 'items' }", 1,
+        "local a = actions.focus(2, 2); eq(a.navigate, nil, 'first tap'); local b = actions.focus(2, 2); eq(b.navigate, 'items', 'double tap')\n"
+        "eq(b.set.unit, 2, 'lyn'); actions.focus(1, 1); local c = actions.focus(2, 2); eq(c.navigate, nil, 'other row first')");
+    // Fog: a hidden enemy is left out until the Fog toggle is on, then listed with its tag.
+    poke32(unit_addr(131) + 0xC, 0x200);
+    CHECK("{ page = 'map' }", 1,
+        "local m = r.mp; eq(m.hasFog, true, 'fog map'); eq(m.hidden, 1, 'one hidden'); eq(#m.foes, 2, 'not listed'); eq(m.enemy, '2', 'count')");
+    CHECK("{ page = 'map', fogShow = '1' }", 1,
+        "local m = r.mp; eq(#m.foes, 3, 'revealed'); eq(m.foes[3].fog, true, 'tagged'); eq(m.enemyHead, '2+1', 'head'); eq(m.fogLabel, 'ON', 'on')\n"
+        "eq(#m.taps, 5, 'on the map too')");
+    poke32(unit_addr(131) + 0xC, 0);
     CHECK("{ page = 'weapons', unit = 1, followOff = '1' }", 1,
         "local s = r.wp.sups; eq(#s, 2, 'supports'); eq(s[1].name, 'Lyn', 'partner'); eq(s[1].pts, '80/80', 'pts'); eq(s[1].ready, true, 'ready')\n"
         "eq(s[1].level, '-', 'no level yet'); eq(s[2].name, 'Kent', 'kent'); eq(s[2].level, 'C', 'C'); eq(s[2].pts, '100/160', 'kent pts')\n"
