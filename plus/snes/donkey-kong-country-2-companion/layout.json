@@ -1,55 +1,807 @@
 {
-  "type": "column", "class": "screen",
-  "children": [
-    { "type": "column", "class": "waiting", "visibleIf": "$waiting", "children": [
-      { "type": "text", "class": "waiting-title", "text": "DIDDY'S KONG QUEST" },
-      { "type": "text", "class": "waiting-text", "text": "{waiting}" }
-    ]},
-    { "type": "column", "class": "game", "visibleIf": "$ready", "children": [
-      { "type": "row", "class": "counters", "children": [
-        { "type": "column", "class": "counter lives", "children": [
-          { "type": "text", "class": "counter-value", "text": "{lives}" },
-          { "type": "text", "class": "counter-label", "text": "LIVES" }
-        ]},
-        { "type": "column", "class": "counter banana", "children": [
-          { "type": "text", "class": "counter-value", "text": "{bananaCoins}" },
-          { "type": "text", "class": "counter-label", "text": "BANANA COINS" }
-        ]},
-        { "type": "column", "class": "counter krem", "children": [
-          { "type": "text", "class": "counter-value", "text": "{kremkoins}" },
-          { "type": "text", "class": "counter-label", "text": "KREMKOINS" }
-        ]},
-        { "type": "column", "class": "counter dk", "children": [
-          { "type": "text", "class": "counter-value", "text": "{dkCoins}" },
-          { "type": "text", "class": "counter-label", "text": "DK COINS" }
-        ]}
-      ]},
-      { "type": "row", "class": "now", "children": [
-        { "type": "text", "class": "now-label", "text": "LEVEL" },
-        { "type": "text", "class": "now-level", "text": "{level}" },
-        { "type": "list", "class": "kong", "items": "$kong", "template":
-          { "type": "text", "class": "letter", "classIf": { "got": "$got" }, "text": "{ch}" } }
-      ]},
-      { "type": "row", "class": "totals", "children": [
-        { "type": "text", "class": "total", "text": "CLEARED {clears}" },
-        { "type": "text", "class": "total", "text": "BONUS {bonus}" },
-        { "type": "text", "class": "total", "text": "DK COINS {coins}" }
-      ]},
-      { "type": "list", "class": "world-tabs", "items": "$worlds", "template":
-        { "type": "text", "class": "world-tab", "classIf": { "complete": "$complete", "on": "$on" },
-          "onClick": { "set": { "world": "{@index}" } },
-          "text": "{num}" } },
-      { "type": "row", "class": "world-head", "children": [
-        { "type": "text", "class": "world-name", "text": "{world.name}" },
-        { "type": "text", "class": "world-progress", "text": "{world.progress}" }
-      ]},
-      { "type": "list", "class": "levels", "items": "$world.levels", "template":
-        { "type": "row", "class": "level", "classIf": { "done": "$done", "boss": "$boss" }, "children": [
-          { "type": "text", "class": "check", "text": "✓" },
-          { "type": "text", "class": "level-name", "text": "{name}" },
-          { "type": "text", "class": "bonus", "classIf": { "all": "$allBonus" }, "visibleIf": "$hasBonus", "text": "{bonus}" },
-          { "type": "text", "class": "coin", "classIf": { "got": "$coin" }, "visibleIf": "$hasCoin", "text": "DK" }
-        ]} }
-    ]}
-  ]
+ "type": "column",
+ "class": "screen",
+ "children": [
+  {
+   "type": "column",
+   "class": "waiting",
+   "children": [
+    {
+     "type": "box",
+     "class": "wait-box box",
+     "children": [
+      {
+       "type": "column",
+       "class": "wait-col",
+       "children": [
+        {
+         "type": "text",
+         "class": "wait-title",
+         "text": "DIDDY'S KONG QUEST"
+        },
+        {
+         "type": "text",
+         "class": "wait-text",
+         "text": "{waiting}"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "visibleIf": "$waiting"
+  },
+  {
+   "type": "column",
+   "class": "game",
+   "children": [
+    {
+     "type": "pages",
+     "class": "pages",
+     "state": "page",
+     "initial": "world",
+     "pages": [
+      {
+       "name": "world",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "hud",
+          "children": [
+           {
+            "type": "row",
+            "class": "cnt box lives",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/balloon.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{lives}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box banana",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/banana.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{bananaCoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box krem",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/krem.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{kremkoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box dk",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/dk.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{dkCoins}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "banner box",
+          "children": [
+           {
+            "type": "text",
+            "class": "arrow",
+            "text": "<",
+            "onClick": {
+             "set": {
+              "world": "{world.prev}"
+             }
+            }
+           },
+           {
+            "type": "column",
+            "class": "banner-mid",
+            "children": [
+             {
+              "type": "text",
+              "class": "banner-t",
+              "text": "{world.name}"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "banner-p",
+            "text": "{world.progress}"
+           },
+           {
+            "type": "text",
+            "class": "arrow",
+            "text": ">",
+            "onClick": {
+             "set": {
+              "world": "{world.next}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "now box",
+          "children": [
+           {
+            "type": "column",
+            "class": "now-l",
+            "children": [
+             {
+              "type": "text",
+              "class": "now-lab",
+              "text": "LEVEL"
+             },
+             {
+              "type": "text",
+              "class": "now-lvl",
+              "text": "{level}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "kong",
+            "items": "$kong",
+            "template": {
+             "type": "text",
+             "class": "kl",
+             "text": "{ch}",
+             "classIf": {
+              "got": "$got"
+             }
+            }
+           }
+          ],
+          "visibleIf": "$hasLevel"
+         },
+         {
+          "type": "list",
+          "class": "levels box",
+          "items": "$world.levels",
+          "template": {
+           "type": "row",
+           "class": "lv",
+           "children": [
+            {
+             "type": "text",
+             "class": "ck",
+             "text": "✓"
+            },
+            {
+             "type": "text",
+             "class": "lv-name",
+             "text": "{name}"
+            },
+            {
+             "type": "list",
+             "class": "pips",
+             "items": "$pips",
+             "template": {
+              "type": "image",
+              "class": "pip",
+              "src": "$src"
+             },
+             "visibleIf": "$hasPips"
+            },
+            {
+             "type": "text",
+             "class": "tag",
+             "text": "BOSS",
+             "visibleIf": "$boss"
+            },
+            {
+             "type": "image",
+             "class": "dkc",
+             "src": "$coinSrc",
+             "visibleIf": "$hasCoin"
+            }
+           ],
+           "classIf": {
+            "done": "$done",
+            "here": "$here",
+            "boss": "$boss"
+           },
+           "onClick": [
+            {
+             "set": {
+              "guide": "{n}"
+             }
+            },
+            {
+             "navigate": "guide"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "guide",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "banner box",
+          "children": [
+           {
+            "type": "text",
+            "class": "arrow",
+            "text": "<",
+            "onClick": {
+             "set": {
+              "guide": "{guide.prev}"
+             }
+            }
+           },
+           {
+            "type": "column",
+            "class": "banner-mid",
+            "children": [
+             {
+              "type": "text",
+              "class": "banner-sub",
+              "text": "{guide.where}"
+             },
+             {
+              "type": "text",
+              "class": "banner-t",
+              "text": "{guide.name}"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "arrow",
+            "text": ">",
+            "onClick": {
+             "set": {
+              "guide": "{guide.next}"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "class": "guide box",
+          "children": [
+           {
+            "type": "text",
+            "class": "note",
+            "text": "In level order. Tap a barrel for its hint, tap again to hide it.",
+            "visibleIf": "$guide.following"
+           },
+           {
+            "type": "text",
+            "class": "note back",
+            "text": "{guide.backText}",
+            "visibleIf": "$guide.notFollowing",
+            "onClick": {
+             "set": {
+              "guide": ""
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "note",
+            "text": "Tap a barrel for its hint, tap again to hide it.",
+            "visibleIf": "$guide.idle"
+           },
+           {
+            "type": "list",
+            "class": "glist",
+            "items": "$guide.items",
+            "template": {
+             "type": "row",
+             "class": "gl",
+             "children": [
+              {
+               "type": "box",
+               "class": "gk",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "gk-l",
+                 "text": "{letter}",
+                 "visibleIf": "$isLetter"
+                },
+                {
+                 "type": "image",
+                 "class": "gk-i",
+                 "src": "$icon",
+                 "visibleIf": "$isIcon"
+                }
+               ]
+              },
+              {
+               "type": "column",
+               "class": "gb",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "g-lab",
+                 "text": "{label}"
+                },
+                {
+                 "type": "text",
+                 "class": "g-txt",
+                 "text": "{text}",
+                 "visibleIf": "$open"
+                },
+                {
+                 "type": "text",
+                 "class": "g-txt got-txt",
+                 "text": "{text}",
+                 "visibleIf": "$gotOpen"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "got-t",
+               "text": "GOT IT",
+               "visibleIf": "$got"
+              },
+              {
+               "type": "box",
+               "class": "barrel",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "barrel-q",
+                 "text": "?"
+                }
+               ],
+               "visibleIf": "$shut"
+              },
+              {
+               "type": "box",
+               "class": "barrel open",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "barrel-q",
+                 "text": "x"
+                }
+               ],
+               "visibleIf": "$open"
+              }
+             ],
+             "classIf": {
+              "got": "$got",
+              "open": "$open"
+             },
+             "onClick": {
+              "call": "reveal",
+              "args": [
+               "{key}"
+              ]
+             }
+            },
+            "visibleIf": "$guide.hasItems"
+           },
+           {
+            "type": "text",
+            "class": "note none",
+            "text": "{guide.noneText}",
+            "visibleIf": "$guide.none"
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "island",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "hud",
+          "children": [
+           {
+            "type": "row",
+            "class": "cnt box lives",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/balloon.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{lives}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box banana",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/banana.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{bananaCoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box krem",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/krem.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{kremkoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box dk",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/dk.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{dkCoins}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "colh",
+          "children": [
+           {
+            "type": "text",
+            "class": "colh-sp",
+            "text": ""
+           },
+           {
+            "type": "text",
+            "class": "colh-t",
+            "text": "CLEARED"
+           },
+           {
+            "type": "text",
+            "class": "colh-t",
+            "text": "BONUS"
+           },
+           {
+            "type": "text",
+            "class": "colh-t",
+            "text": "DK COIN"
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "class": "worlds box",
+          "items": "$island",
+          "template": {
+           "type": "row",
+           "class": "wl",
+           "children": [
+            {
+             "type": "text",
+             "class": "wl-no",
+             "text": "{num}"
+            },
+            {
+             "type": "text",
+             "class": "wl-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "wl-v",
+             "text": "{cleared}"
+            },
+            {
+             "type": "text",
+             "class": "wl-v",
+             "text": "{bonus}"
+            },
+            {
+             "type": "text",
+             "class": "wl-v",
+             "text": "{coins}"
+            }
+           ],
+           "classIf": {
+            "here": "$here",
+            "full": "$full",
+            "locked": "$locked"
+           },
+           "onClick": [
+            {
+             "set": {
+              "world": "{num}"
+             }
+            },
+            {
+             "navigate": "world"
+            }
+           ]
+          }
+         },
+         {
+          "type": "text",
+          "class": "tip box",
+          "text": "{toll}"
+         }
+        ]
+       }
+      },
+      {
+       "name": "missable",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "hud",
+          "children": [
+           {
+            "type": "row",
+            "class": "cnt box lives",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/balloon.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{lives}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box banana",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/banana.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{bananaCoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box krem",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/krem.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{kremkoins}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "cnt box dk",
+            "children": [
+             {
+              "type": "image",
+              "class": "cnt-icon",
+              "src": "asset:ui/dk.png"
+             },
+             {
+              "type": "text",
+              "class": "cnt-n",
+              "text": "{dkCoins}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "note",
+          "text": "1 missable achievement in this game's RetroAchievements set"
+         },
+         {
+          "type": "column",
+          "class": "card box",
+          "children": [
+           {
+            "type": "row",
+            "class": "card-row",
+            "children": [
+             {
+              "type": "image",
+              "class": "trophy",
+              "src": "asset:ui/trophy.png"
+             },
+             {
+              "type": "text",
+              "class": "card-title",
+              "text": "Cautious Castle Cargo"
+             },
+             {
+              "type": "text",
+              "class": "st open",
+              "text": "{missable.status}",
+              "classIf": {
+               "here": "$missable.inCastle"
+              }
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "card-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "card-desc",
+              "text": "Enter the first bonus room in Castle Crush without turning into Rambi"
+             },
+             {
+              "type": "text",
+              "class": "card-where",
+              "text": "K. Rool's Keep"
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "card-hint",
+            "text": "Rambi usually breaks that bonus wall open. Leave his crate shut and get there as the Kongs: carry a barrel past the Spinies and set it down instead of throwing it. It can't be earned on a Hard Mode file (the cheat with no DK barrels)."
+           }
+          ],
+          "classIf": {
+           "here": "$missable.inCastle"
+          }
+         },
+         {
+          "type": "row",
+          "class": "warn box",
+          "children": [
+           {
+            "type": "image",
+            "class": "trophy",
+            "src": "asset:ui/trophy.png"
+           },
+           {
+            "type": "column",
+            "class": "warn-col",
+            "children": [
+             {
+              "type": "text",
+              "class": "warn-t",
+              "text": "{missable.noteTitle}"
+             },
+             {
+              "type": "text",
+              "class": "warn-s",
+              "text": "{missable.noteText}"
+             }
+            ]
+           }
+          ],
+          "classIf": {
+           "here": "$missable.inCastle"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "class": "nav",
+     "items": "$tabs",
+     "template": {
+      "type": "column",
+      "class": "nb",
+      "children": [
+       {
+        "type": "box",
+        "class": "nb-c",
+        "children": [
+         {
+          "type": "image",
+          "class": "nb-i",
+          "src": "$icon"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "class": "nb-l",
+        "text": "{name}"
+       }
+      ],
+      "classIf": {
+       "on": "$on"
+      },
+      "onClick": {
+       "navigate": "{page}"
+      }
+     }
+    }
+   ],
+   "visibleIf": "$ready"
+  }
+ ]
 }

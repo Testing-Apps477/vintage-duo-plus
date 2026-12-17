@@ -17,7 +17,7 @@ lives in [`apps/`](apps/).
 | [Fire Emblem: Blazing Blade Companion](plus/gba/) | GBA | 1.2.0 | Fire Emblem (USA `AE7E`, Europe `AE7Y`) |
 | [Secret of Mana Companion](plus/snes/) | SNES | 1.3.0 | Secret of Mana (USA, USA Virtual Console) |
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
-| [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.0.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
+| [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
@@ -130,7 +130,8 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
 - **Donkey Kong Country 2:** addresses from libretro-database's
   [DKC2 Action Replay codes](https://github.com/libretro/libretro-database/tree/master/cht/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System)
   and the [Archipelago DKC2 world](https://thelx5.github.io/dkc2/setup.html) by TheLX5, whose level ids the
-  pack uses.
+  pack uses. Level hints written from the [Super Mario Wiki](https://www.mariowiki.com/) level pages (CC BY-SA 3.0).
+  Fonts: Lilita One and Varela Round (SIL OFL 1.1).
 - **The Legend of Zelda:** RAM and ROM layouts from
   [aldonunez's Zelda 1 disassembly](https://github.com/aldonunez/zelda1-disassembly). Fonts: Jersey 10 and
   Silkscreen (SIL OFL 1.1).

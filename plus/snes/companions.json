@@ -4,12 +4,12 @@
     {
       "id": "donkey-kong-country-2-companion",
       "title": "Donkey Kong Country 2 Companion",
-      "description": "Levels of Donkey Kong Country 2 with what each one hides.",
-      "version": "1.0.0",
+      "description": "Donkey Kong Country 2 in the game's map style: each world's levels, hints for KONG letters, bonuses and DK coins, and the missable achievement.",
+      "version": "1.1.0",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.0.0.zip",
-      "sha256": "e04ab39cc9bbbdc9886c97a122b2b74aa55ddd6ce2cc669e3ce8b6eca5c5d907",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.1.0.zip",
+      "sha256": "d6888904570ea139f3721c5748342122e2bf55db20d918d66076a7fbedeae2de",
       "games": [
         {
           "title": "Donkey Kong Country 2",
