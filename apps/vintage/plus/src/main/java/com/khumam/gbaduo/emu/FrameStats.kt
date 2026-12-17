@@ -18,6 +18,8 @@ object FrameStats {
     @Volatile private var workSum = 0L
     @Volatile private var workCount = 0
     @Volatile private var late = 0
+    @Volatile private var rewindSum = 0L
+    @Volatile private var pictureOutSum = 0L
 
     @Volatile private var queuedSum = 0L
     @Volatile private var queuedCount = 0
@@ -28,6 +30,8 @@ object FrameStats {
     @Volatile private var silent = 0
     @Volatile private var waitSum = 0L
     @Volatile private var waitMax = 0L
+    @Volatile private var cuts = 0
+    @Volatile private var cutFrames = 0L
 
     @Volatile private var draws = 0
     @Volatile private var missed = 0
@@ -45,6 +49,22 @@ object FrameStats {
     fun core(nanos: Long) {
         coreSum += nanos
         coreCount++
+    }
+
+    /** Time the rewind spent saving this frame's point. */
+    fun rewind(nanos: Long) {
+        rewindSum += nanos
+    }
+
+    /** Time handing this frame's picture to the screens. */
+    fun pictureOut(nanos: Long) {
+        pictureOutSum += nanos
+    }
+
+    /** A write to the speaker that didn't fit: [frames] of sound were left out (heard as a crackle). */
+    fun cut(frames: Int) {
+        cuts++
+        cutFrames += frames
     }
 
     fun work(nanos: Long, budgetNanos: Long) {
@@ -105,14 +125,16 @@ object FrameStats {
         if (cc == 0 || wc == 0) return null
         val ms = { nanos: Long -> nanos / 1e6 }
         val lines = mutableListOf(
-            "%s %.1f ms  frame %.1f ms  late %d".format(label, ms(coreSum / cc), ms(workSum / wc), late),
+            "%s %.1f ms  frame %.1f ms  late %d  (rewind %.1f  picture %.1f)".format(
+                label, ms(coreSum / cc), ms(workSum / wc), late, ms(rewindSum / wc), ms(pictureOutSum / wc),
+            ),
         )
         val qc = queuedCount
         if (qc > 0 && audioRate > 0) {
             val toMs = { frames: Long -> frames * 1000.0 / audioRate }
-            lines += "Sound %.0f ms (low %.0f, aim %.0f)  dry %d  silent %d  wait %.1f/%.1f ms".format(
+            lines += "Sound %.0f ms (low %.0f, aim %.0f)  dry %d  silent %d  wait %.1f/%.1f ms  cut %d (%.0f ms)".format(
                 toMs(queuedSum / qc), toMs(queuedMin), toMs(targetFrames.toLong()), dry, silent,
-                ms(waitSum / qc), ms(waitMax),
+                ms(waitSum / qc), ms(waitMax), cuts, toMs(cutFrames),
             )
         }
         if (draws > 0) {
@@ -124,7 +146,7 @@ object FrameStats {
             }
             lines += screen
         }
-        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0
+        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0; rewindSum = 0; pictureOutSum = 0; cuts = 0; cutFrames = 0
         queuedSum = 0; queuedCount = 0; queuedMin = Long.MAX_VALUE; dry = 0; silent = 0; waitSum = 0; waitMax = 0
         draws = 0; missed = 0; gapMax = 0; pushes = 0
         motionSum = 0; motionCount = 0; motionMax = 0; pictureSum = 0; pictureCount = 0; pictureMax = 0

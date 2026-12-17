@@ -43,77 +43,136 @@ vec2 decodeH(vec4 e) {
 }
 """
 
-// Where each block of uFrom went in uTo, in whole pixels, judged on the full-size colour picture (a 2D game's pixels
-// are exact, so a right move matches them exactly). Tries a grid of moves (uRadius steps of uStep) around each guess:
-// no move; with uGuesses > 1 also the coarser field's move here and its four neighbours'; and the last pair of frames'
-// move here (uUseLast). A slight pull toward the first guess settles ties (flat colour, repeating tiles) the way the
-// picture was already moving instead of anywhere that happens to match.
-private const val SEARCH = """#version 300 es
+// Half or quarter the size: each texel the average of a 2x2 square of the bigger picture.
+private const val DOWN = """#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D uSrc;
+uniform ivec2 uSrcSize;
+out vec4 o;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy) * 2;
+    ivec2 m = uSrcSize - 1;
+    vec3 s = texelFetch(uSrc, min(p, m), 0).rgb + texelFetch(uSrc, min(p + ivec2(1, 0), m), 0).rgb +
+        texelFetch(uSrc, min(p + ivec2(0, 1), m), 0).rgb + texelFetch(uSrc, min(p + ivec2(1, 1), m), 0).rgb;
+    o = vec4(s * 0.25, 1.0);
+}
+"""
+
+// The block search's shared part. Each block of uFrom (4x4 samples, uStride apart, on a picture uScale times smaller
+// than the frame: quarter, half or full size) is matched against uTo at whole-pixel moves of that picture, and the
+// best is kept. The block's own samples are read once; samples that land past the edge of uTo (part of a block
+// scrolled out) don't count, and at least half must be in. A slight pull toward the last pair's move settles ties
+// (flat colour, repeating tiles) the way the picture was already moving. Moves are stored in frame pixels.
+private const val BLOCK = """#version 300 es
 precision highp float;
 precision highp int;
 uniform highp sampler2D uFrom;
 uniform highp sampler2D uTo;
 uniform ivec2 uSize;
-uniform int uCell;
-uniform int uSamples;
 uniform int uStride;
-uniform highp sampler2D uCoarse;
-uniform ivec2 uCoarseSize;
-uniform int uCoarseCell;
-uniform int uGuesses;
+uniform float uScale;
+uniform highp sampler2D uGuess;
+uniform ivec2 uGuessSize;
+uniform float uGuessCell;
 uniform highp sampler2D uLast;
 uniform ivec2 uLastSize;
 uniform int uUseLast;
-uniform int uRadius;
-uniform float uStep;
 out vec4 o;
 """ + CODEC + """
 float differ(vec3 a, vec3 b) { vec3 d = abs(a - b); return max(d.r, max(d.g, d.b)); }
-// Samples that land past the picture's edge (part of a block scrolled out) don't count; at least half must be in.
-float cost(ivec2 origin, ivec2 v) {
-    float sum = 0.0;
-    int used = 0;
-    for (int j = 0; j < uSamples; j++) {
-        for (int i = 0; i < uSamples; i++) {
-            ivec2 p = min(origin + ivec2(i, j) * uStride, uSize - 1);
-            ivec2 q = p + v;
-            if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, uSize))) continue;
-            sum += differ(texelFetch(uFrom, p, 0).rgb, texelFetch(uTo, q, 0).rgb);
-            used++;
-        }
+vec3 a[16];
+ivec2 sp[16];
+vec2 anchor;
+float best;
+vec2 pick;
+void load(ivec2 origin) {
+    for (int k = 0; k < 16; k++) {
+        sp[k] = min(origin + ivec2(k % 4, k / 4) * uStride, uSize - 1);
+        a[k] = texelFetch(uFrom, sp[k], 0).rgb;
     }
-    return used * 2 >= uSamples * uSamples ? sum / float(used) : 1.0;
 }
-vec2 coarse(ivec2 c) { return decodeH(texelFetch(uCoarse, clamp(c, ivec2(0), uCoarseSize - 1), 0)); }
+float cost(ivec2 v) {
+    float sum = 0.0;
+    float used = 0.0;
+    for (int k = 0; k < 16; k++) {
+        ivec2 q = sp[k] + v;
+        float w = float(all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, uSize)));
+        sum += w * differ(a[k], texelFetch(uTo, clamp(q, ivec2(0), uSize - 1), 0).rgb);
+        used += w;
+    }
+    return used >= 8.0 ? sum / used : 1.0;
+}
+void consider(vec2 h) {
+    float c = cost(ivec2(h)) + 0.0004 * length(h * uScale - anchor);
+    if (c < best) { best = c; pick = h; }
+}
+void around(vec2 g) {
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) consider(g + vec2(float(dx), float(dy)));
+    }
+}
+// A field's move at the frame point x (in frame pixels), as a whole move of this picture.
+vec2 guessAt(vec2 x) {
+    ivec2 c = clamp(ivec2(x / uGuessCell), ivec2(0), uGuessSize - 1);
+    return floor(decodeH(texelFetch(uGuess, c, 0)) / uScale + 0.5);
+}
+vec2 lastAt(vec2 x) {
+    ivec2 c = clamp(ivec2(x / ${CELL}.0), ivec2(0), uLastSize - 1);
+    return decodeH(texelFetch(uLast, c, 0));
+}
+void begin(out vec2 centre) {
+    ivec2 origin = ivec2(gl_FragCoord.xy) * 4 * uStride;
+    load(origin);
+    centre = (vec2(origin) + 2.0 * float(uStride)) * uScale;
+    anchor = uUseLast == 1 ? lastAt(centre) : vec2(0.0);
+    best = 1e9;
+    pick = vec2(0.0);
+}
+"""
+
+// Quarter size, 16-pixel blocks: every move up to 4 quarter pixels (16 frame pixels) around no move, and around the
+// last pair's move (a fast scroll keeps going).
+private const val COARSE = BLOCK + """
 void main() {
-    ivec2 cell = ivec2(gl_FragCoord.xy);
-    ivec2 origin = cell * uCell;
-    ivec2 centre = origin + uCell / 2;
-    vec2 g[7];
-    int n = 1;
-    g[0] = vec2(0.0);
-    if (uGuesses > 1) {
-        ivec2 c = centre / uCoarseCell;
-        g[1] = coarse(c);
-        g[2] = coarse(c + ivec2(1, 0));
-        g[3] = coarse(c - ivec2(1, 0));
-        g[4] = coarse(c + ivec2(0, 1));
-        g[5] = coarse(c - ivec2(0, 1));
-        n = 6;
+    vec2 centre;
+    begin(centre);
+    for (int dy = -4; dy <= 4; dy++) {
+        for (int dx = -4; dx <= 4; dx++) consider(vec2(float(dx), float(dy)));
     }
     if (uUseLast == 1) {
-        g[n] = decodeH(texelFetch(uLast, clamp(centre / ${CELL}, ivec2(0), uLastSize - 1), 0));
-        n++;
+        vec2 l = floor(anchor / uScale + 0.5);
+        if (any(greaterThan(abs(l), vec2(3.0)))) around(l);
     }
-    vec2 anchor = n > 1 ? g[n > 6 ? 6 : 1] : vec2(0.0);
-    float best = 1e9;
-    vec2 pick = vec2(0.0);
-    for (int k = 0; k < n; k++) {
-        for (int dy = -uRadius; dy <= uRadius; dy++) {
-            for (int dx = -uRadius; dx <= uRadius; dx++) {
-                vec2 h = floor(g[k] + 0.5) + vec2(float(dx), float(dy)) * uStep;
-                float c = cost(origin, ivec2(h)) + 0.0004 * length(h - anchor);
-                if (c < best) { best = c; pick = h; }
+    o = encodeH(pick * uScale);
+}
+"""
+
+// Full size, 8-pixel blocks (4x4 samples 2 pixels apart): every whole pixel up to two around the coarse move here and
+// its four neighbours' (a quarter-size move is only good to a few pixels), and up to one around the last pair's move
+// and no move (a sprite on a scrolling background, the HUD). Repeated guesses are tried once. (Every loop has a fixed
+// count so the GPU's compiler can unroll it: loops bounded by uniforms ran many times slower on phones.)
+private const val FINE = BLOCK + """
+void main() {
+    vec2 centre;
+    begin(centre);
+    float s = uGuessCell;
+    vec2 g[7];
+    g[0] = guessAt(centre);
+    g[1] = guessAt(centre + vec2(s, 0.0));
+    g[2] = guessAt(centre - vec2(s, 0.0));
+    g[3] = guessAt(centre + vec2(0.0, s));
+    g[4] = guessAt(centre - vec2(0.0, s));
+    g[5] = uUseLast == 1 ? floor(anchor + 0.5) : g[0];
+    g[6] = vec2(0.0);
+    for (int k = 0; k < 7; k++) {
+        bool seen = false;
+        for (int j = 0; j < 7; j++) seen = seen || (j < k && g[j] == g[k]);
+        if (seen) continue;
+        int r = k < 5 ? 2 : 1;
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (max(abs(dx), abs(dy)) <= r) consider(g[k] + vec2(float(dx), float(dy)));
             }
         }
     }
@@ -122,7 +181,9 @@ void main() {
 """
 
 // Each pixel's own move: its block's, or one of the eight blocks' around it (a sprite's edge sits in a block that
-// mostly holds the background), or none (the HUD), whichever its 3x3 patch matches best. Its block's wins a tie.
+// mostly holds the background), or none (the HUD), whichever its 3x3 patch matches best. Its block's wins a tie, and
+// an exact match with it is kept without trying the others. The pixel's own patch is read once, and a move the blocks
+// share is tried once.
 private const val REFINE = """#version 300 es
 precision highp float;
 precision highp int;
@@ -134,44 +195,49 @@ uniform ivec2 uFieldSize;
 out vec4 o;
 """ + CODEC + """
 float differ(vec3 a, vec3 b) { vec3 d = abs(a - b); return max(d.r, max(d.g, d.b)); }
+vec3 a[9];
+ivec2 sp[9];
 // A pixel near the edge whose move takes it out of the picture can't be checked: no cost, so its block's move stands.
-float cost(ivec2 p, ivec2 v) {
+float cost(ivec2 v) {
     float sum = 0.0;
-    int used = 0;
-    for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) {
-            ivec2 a = clamp(p + ivec2(i, j), ivec2(0), uSize - 1);
-            ivec2 b = a + v;
-            if (any(lessThan(b, ivec2(0))) || any(greaterThanEqual(b, uSize))) continue;
-            sum += differ(texelFetch(uFrom, a, 0).rgb, texelFetch(uTo, b, 0).rgb);
-            used++;
-        }
+    float used = 0.0;
+    for (int k = 0; k < 9; k++) {
+        ivec2 b = sp[k] + v;
+        float w = float(all(greaterThanEqual(b, ivec2(0))) && all(lessThan(b, uSize)));
+        sum += w * differ(a[k], texelFetch(uTo, clamp(b, ivec2(0), uSize - 1), 0).rgb);
+        used += w;
     }
-    return used >= 3 ? sum / float(used) : 0.0;
+    return used >= 3.0 ? sum / used : 0.0;
 }
 vec2 at(ivec2 c) { return decodeH(texelFetch(uField, clamp(c, ivec2(0), uFieldSize - 1), 0)); }
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
+    for (int k = 0; k < 9; k++) {
+        sp[k] = clamp(p + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), uSize - 1);
+        a[k] = texelFetch(uFrom, sp[k], 0).rgb;
+    }
     ivec2 c = p / ${CELL};
     vec2 own = at(c);
     vec2 pick = own;
-    float best = cost(p, ivec2(own)) - 0.01;
-    for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) {
-            if (i == 0 && j == 0) continue;
-            vec2 h = at(c + ivec2(i, j));
-            float e = cost(p, ivec2(h));
+    float best = cost(ivec2(own)) - 0.01;
+    // An exact match stands (most pixels: their block's move is right).
+    if (best > -0.01) {
+        for (int k = 0; k < 9; k++) {
+            vec2 h = at(c + ivec2(k % 3 - 1, k / 3 - 1));
+            bool seen = h == own;
+            for (int j = 0; j < 9; j++) seen = seen || (j < k && at(c + ivec2(j % 3 - 1, j / 3 - 1)) == h);
+            if (seen) continue;
+            float e = cost(ivec2(h));
             if (e < best) { best = e; pick = h; }
         }
+        if (own != vec2(0.0) && cost(ivec2(0)) < best) pick = vec2(0.0);
     }
-    float still = cost(p, ivec2(0));
-    if (still < best) pick = vec2(0.0);
     o = encodeH(pick);
 }
 """
 
-// The in-between picture at time uT, pixel by pixel, never mixed: each pixel is taken whole from one frame along a
-// move. uF holds each older-frame pixel's move to the newer frame, uG each newer-frame pixel's move back to the older.
+// The in-between picture at time uT, pixel by pixel from one frame along a move, drawn part way along it (so a scroll
+// of one pixel a frame still glides; what stands still stays exactly as it is). uF holds each older-frame pixel's move to the newer frame, uG each newer-frame pixel's move back to the older.
 // A move is good when both frames show the same thing along it (a 3x3 patch, so one lucky pixel doesn't count). When
 // none is (something coming into view or going out of it), a move that one frame's own motion agrees with is used
 // from that frame alone. When nothing fits at all, the nearer real frame is shown as it is.
@@ -202,6 +268,16 @@ float patchError(ivec2 a, ivec2 b) {
     }
     return sum / 9.0;
 }
+// The picture at x (pixel centres at .5), between its four nearest pixels: a move part way along is drawn part way.
+vec3 between(highp sampler2D s, vec2 x) {
+    vec2 b = x - 0.5;
+    vec2 i = floor(b);
+    vec2 w = b - i;
+    ivec2 q = ivec2(i);
+    vec3 top = mix(texelFetch(s, clampP(q), 0).rgb, texelFetch(s, clampP(q + ivec2(1, 0)), 0).rgb, w.x);
+    vec3 low = mix(texelFetch(s, clampP(q + ivec2(0, 1)), 0).rgb, texelFetch(s, clampP(q + ivec2(1, 1)), 0).rgb, w.x);
+    return mix(top, low, w.y);
+}
 void main() {
     vec2 p = gl_FragCoord.xy;
     float t = uT;
@@ -229,8 +305,7 @@ void main() {
     c[11] = -g(ivec2(backB + vec2(0.0, 3.0)));
     c[12] = -g(ivec2(backB - vec2(0.0, 3.0)));
     float best = 1e9;
-    ivec2 bestA = ivec2(0);
-    ivec2 bestB = ivec2(0);
+    vec2 bestM = vec2(0.0);
     bool haveA = false;
     bool haveB = false;
     ivec2 oneA = ivec2(0);
@@ -244,15 +319,15 @@ void main() {
         if (inA && inB) {
             // Standing still wins a tie (the HUD, a still background): a move has to match a little better.
             float e = patchError(pa, pb) - (k == 0 ? 0.004 : 0.0);
-            if (e < best) { best = e; bestA = pa; bestB = pb; }
+            if (e < best) { best = e; bestM = m; }
         }
         if (!haveA && inA && length(f(pa) - m) < 0.5) { haveA = true; oneA = pa; }
         if (!haveB && inB && length(g(pb) + m) < 0.5) { haveB = true; oneB = pb; }
     }
     vec4 colour;
-    // Both frames agree along a move: the nearer one in time (the same picture, whole pixels). Else the one frame
+    // Both frames agree along a move: the nearer one in time, part way along the move. Else the one frame
     // whose own motion leads here; else the nearer real frame as it is.
-    if (best < uTrust) colour = t < 0.5 ? texelFetch(uA, bestA, 0) : texelFetch(uB, bestB, 0);
+    if (best < uTrust) colour = vec4(t < 0.5 ? between(uA, p - t * bestM) : between(uB, p + (1.0 - t) * bestM), 1.0);
     else if (haveA && (t < 0.5 || !haveB)) colour = texelFetch(uA, oneA, 0);
     else if (haveB) colour = texelFetch(uB, oneB, 0);
     else colour = t < 0.5 ? texelFetch(uA, ivec2(p), 0) : texelFetch(uB, ivec2(p), 0);
@@ -263,15 +338,18 @@ void main() {
 /**
  * Frame smoothing for 2D games (sprites and tiles): in-between pictures from the last two different frames, the same
  * job as [FrameSmoother] but built for how 2D games move, and kept apart from it so tuning one never changes the
- * other. A 2D game scrolls its layers and moves its sprites by whole pixels, and its pictures are small, so the motion
- * is searched on the full-size colour picture in whole pixels (both ways: older to newer and back), and each shown
- * pixel is taken whole from one real frame along a move both frames agree on: nothing is stretched, blurred or mixed.
- * Where no move fits, the nearer real frame is shown as it is.
+ * other. A 2D game scrolls its layers and moves its sprites by whole pixels, so the motion is found in whole pixels
+ * (roughly on quarter size copies, then exactly on the colour frames themselves, both ways: older to newer and back),
+ * and each shown pixel comes from one real frame along a move both frames agree on, drawn part way along it: what
+ * stands still (the HUD, a character the camera follows) stays exactly as it is, and nothing is stretched. Where no
+ * move fits, the nearer real frame is shown as it is.
  *
  * GL thread only, on an ES 3 context. [push] each new different frame; [render] once per screen refresh.
  */
 class SpriteSmoother {
-    private var searchProgram = 0
+    private var downProgram = 0
+    private var coarseProgram = 0
+    private var fineProgram = 0
     private var refineProgram = 0
     private var showProgram = 0
     private var failed = false
@@ -280,6 +358,11 @@ class SpriteSmoother {
     private var frameWidth = 0
     private var frameHeight = 0
     private var have = 0
+    // Each frame's half and quarter size copies (for the coarse search), kept beside it.
+    private val halves = IntArray(2)
+    private val halfFbos = IntArray(2)
+    private val quarters = IntArray(2)
+    private val quarterFbos = IntArray(2)
 
     // Per direction (0: older to newer, 1: newer to older): the coarse and fine block fields, the fine field of the
     // last pair (the next pair's guess), and each pixel's own move.
@@ -318,8 +401,9 @@ class SpriteSmoother {
 
     /** A new GL context: every object of the old one is gone. */
     fun contextLost() {
-        searchProgram = 0; refineProgram = 0; showProgram = 0
+        downProgram = 0; coarseProgram = 0; fineProgram = 0; refineProgram = 0; showProgram = 0
         frames.fill(0)
+        for (a in listOf(halves, halfFbos, quarters, quarterFbos)) a.fill(0)
         for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos, pixel, pixelFbos)) a.fill(0)
         out = 0; outFbo = 0
         queries.fill(0); pending.fill(false); timing = false
@@ -340,10 +424,11 @@ class SpriteSmoother {
         }
         val gap = at - newerAt
         interval = if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gap else 0L
-        frames[0] = frames[1].also { frames[1] = frames[0] }
+        for (a in listOf(frames, halves, halfFbos, quarters, quarterFbos)) a[0] = a[1].also { a[1] = a[0] }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
         pixels.clear()
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        withPlainState { shrink() }
         newerAt = at
         have = (have + 1).coerceAtMost(2)
         collectTimes()
@@ -385,19 +470,38 @@ class SpriteSmoother {
         return out
     }
 
+    /** The newer frame's half and quarter size copies. */
+    private fun shrink() {
+        val p = downProgram
+        GLES20.glUseProgram(p)
+        val (hw, hh) = halfSize()
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, halfFbos[1])
+        GLES20.glViewport(0, 0, hw, hh)
+        bind(p, "uSrc", 0, frames[1])
+        GLES20.glUniform2i(loc(p, "uSrcSize"), frameWidth, frameHeight)
+        drawQuad(p)
+        val (qw, qh) = quarterSize()
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, quarterFbos[1])
+        GLES20.glViewport(0, 0, qw, qh)
+        bind(p, "uSrc", 0, halves[1])
+        GLES20.glUniform2i(loc(p, "uSrcSize"), hw, hh)
+        drawQuad(p)
+    }
+
     private fun findMotion() {
         val guess = lastValid
         val (cw, ch) = cells(COARSE_CELL)
         val (fw, fh) = cells(CELL)
+        val (qw, qh) = quarterSize()
         for (d in 0..1) {
             val from = frames[d]
             val to = frames[1 - d]
-            // Coarse: 16-pixel blocks, moves up to 16 pixels in 2-pixel steps around no move, and around the last
-            // pair's move (a fast scroll keeps going). Then 8-pixel blocks, every whole pixel around those guesses.
-            search(coarseFbos[d], cw, ch, from, to, COARSE_CELL, samples = 8, stride = 2, guesses = 1, radius = 8, step = 2f,
-                useLast = guess, lastTexture = last[d], coarseTexture = last[d], coarseW = fw, coarseH = fh, coarseCell = CELL)
-            search(fineFbos[d], fw, fh, from, to, CELL, samples = 8, stride = 1, guesses = 6, radius = 1, step = 1f,
-                useLast = guess, lastTexture = last[d], coarseTexture = coarse[d], coarseW = cw, coarseH = ch, coarseCell = COARSE_CELL)
+            // Coarse: 16-pixel blocks on the quarter size copies. Then 8-pixel blocks on the frames themselves,
+            // every whole pixel around the coarse moves, the last pair's move and no move.
+            block(coarseProgram, coarseFbos[d], cw, ch, quarters[d], quarters[1 - d], qw, qh, stride = 1, scale = 4f,
+                guessTexture = last[d], guessW = fw, guessH = fh, guessCell = CELL, useLast = guess, lastTexture = last[d])
+            block(fineProgram, fineFbos[d], fw, fh, from, to, frameWidth, frameHeight, stride = 2, scale = 1f,
+                guessTexture = coarse[d], guessW = cw, guessH = ch, guessCell = COARSE_CELL, useLast = guess, lastTexture = last[d])
             // Each pixel's own move.
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, pixelFbos[d])
             GLES20.glViewport(0, 0, frameWidth, frameHeight)
@@ -419,33 +523,32 @@ class SpriteSmoother {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     }
 
-    private fun search(
-        target: Int, width: Int, height: Int, from: Int, to: Int, cell: Int, samples: Int, stride: Int, guesses: Int,
-        radius: Int, step: Float, useLast: Boolean, lastTexture: Int, coarseTexture: Int, coarseW: Int, coarseH: Int,
-        coarseCell: Int,
+    private fun block(
+        program: Int, target: Int, width: Int, height: Int, from: Int, to: Int, sizeW: Int, sizeH: Int, stride: Int,
+        scale: Float, guessTexture: Int, guessW: Int, guessH: Int, guessCell: Int, useLast: Boolean, lastTexture: Int,
     ) {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, target)
         GLES20.glViewport(0, 0, width, height)
-        val p = searchProgram
+        val p = program
         GLES20.glUseProgram(p)
         bind(p, "uFrom", 0, from)
         bind(p, "uTo", 1, to)
-        bind(p, "uCoarse", 2, coarseTexture)
+        bind(p, "uGuess", 2, guessTexture)
         bind(p, "uLast", 3, lastTexture)
         val (fw, fh) = cells(CELL)
-        GLES20.glUniform2i(loc(p, "uSize"), frameWidth, frameHeight)
-        GLES20.glUniform1i(loc(p, "uCell"), cell)
-        GLES20.glUniform1i(loc(p, "uSamples"), samples)
+        GLES20.glUniform2i(loc(p, "uSize"), sizeW, sizeH)
         GLES20.glUniform1i(loc(p, "uStride"), stride)
-        GLES20.glUniform2i(loc(p, "uCoarseSize"), coarseW, coarseH)
-        GLES20.glUniform1i(loc(p, "uCoarseCell"), coarseCell)
-        GLES20.glUniform1i(loc(p, "uGuesses"), guesses)
+        GLES20.glUniform1f(loc(p, "uScale"), scale)
+        GLES20.glUniform2i(loc(p, "uGuessSize"), guessW, guessH)
+        GLES20.glUniform1f(loc(p, "uGuessCell"), guessCell.toFloat())
         GLES20.glUniform2i(loc(p, "uLastSize"), fw, fh)
         GLES20.glUniform1i(loc(p, "uUseLast"), if (useLast) 1 else 0)
-        GLES20.glUniform1i(loc(p, "uRadius"), radius)
-        GLES20.glUniform1f(loc(p, "uStep"), step)
         drawQuad(p)
     }
+
+    private fun halfSize(): Pair<Int, Int> = (frameWidth + 1) / 2 to (frameHeight + 1) / 2
+
+    private fun quarterSize(): Pair<Int, Int> = halfSize().let { (w, h) -> (w + 1) / 2 to (h + 1) / 2 }
 
     private fun cells(cell: Int): Pair<Int, Int> =
         ((frameWidth + cell - 1) / cell).coerceAtLeast(1) to ((frameHeight + cell - 1) / cell).coerceAtLeast(1)
@@ -499,13 +602,15 @@ class SpriteSmoother {
 
     private fun setUp(): Boolean {
         if (showProgram != 0) return true
-        searchProgram = build(SEARCH, "search")
+        downProgram = build(DOWN, "down")
+        coarseProgram = build(COARSE, "coarse")
+        fineProgram = build(FINE, "fine")
         refineProgram = build(REFINE, "refine")
         showProgram = build(SHOW, "show")
         timing = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
         if (timing) GLES30.glGenQueries(2, queries, 0)
         pending.fill(false)
-        if (searchProgram == 0 || refineProgram == 0 || showProgram == 0) {
+        if (downProgram == 0 || coarseProgram == 0 || fineProgram == 0 || refineProgram == 0 || showProgram == 0) {
             failed = true
             showProgram = 0
             return false
@@ -519,22 +624,28 @@ class SpriteSmoother {
         frameHeight = height
         val (cw, ch) = cells(COARSE_CELL)
         val (fw, fh) = cells(CELL)
-        val ids = IntArray(11)
+        val (hw, hh) = halfSize()
+        val (qw, qh) = quarterSize()
+        val ids = IntArray(15)
         GLES20.glGenTextures(ids.size, ids, 0)
         var n = 0
         frames[0] = ids[n++]; frames[1] = ids[n++]; out = ids[n++]
+        for (s in 0..1) { halves[s] = ids[n++]; quarters[s] = ids[n++] }
         for (d in 0..1) { coarse[d] = ids[n++]; fine[d] = ids[n++]; last[d] = ids[n++]; pixel[d] = ids[n++] }
         for (f in frames) texture(f, width, height)
+        for (s in 0..1) { texture(halves[s], hw, hh); texture(quarters[s], qw, qh) }
         texture(out, width, height)
         for (d in 0..1) {
             texture(coarse[d], cw, ch); texture(fine[d], fw, fh); texture(last[d], fw, fh); texture(pixel[d], width, height)
         }
-        val fbos = IntArray(9)
+        val fbos = IntArray(13)
         GLES20.glGenFramebuffers(fbos.size, fbos, 0)
         n = 0
         outFbo = fbos[n++]
+        for (s in 0..1) { halfFbos[s] = fbos[n++]; quarterFbos[s] = fbos[n++] }
         for (d in 0..1) { coarseFbos[d] = fbos[n++]; fineFbos[d] = fbos[n++]; lastFbos[d] = fbos[n++]; pixelFbos[d] = fbos[n++] }
         var ok = attach(outFbo, out)
+        for (s in 0..1) ok = ok && attach(halfFbos[s], halves[s]) && attach(quarterFbos[s], quarters[s])
         for (d in 0..1) {
             ok = ok && attach(coarseFbos[d], coarse[d]) && attach(fineFbos[d], fine[d]) && attach(lastFbos[d], last[d]) &&
                 attach(pixelFbos[d], pixel[d])
@@ -547,11 +658,12 @@ class SpriteSmoother {
     }
 
     private fun release() {
-        val textures = (intArrayOf(frames[0], frames[1], out) + coarse + fine + last + pixel).filter { it != 0 }
+        val textures = (intArrayOf(frames[0], frames[1], out) + halves + quarters + coarse + fine + last + pixel).filter { it != 0 }
         if (textures.isNotEmpty()) GLES20.glDeleteTextures(textures.size, textures.toIntArray(), 0)
-        val fbos = (intArrayOf(outFbo) + coarseFbos + fineFbos + lastFbos + pixelFbos).filter { it != 0 }
+        val fbos = (intArrayOf(outFbo) + halfFbos + quarterFbos + coarseFbos + fineFbos + lastFbos + pixelFbos).filter { it != 0 }
         if (fbos.isNotEmpty()) GLES20.glDeleteFramebuffers(fbos.size, fbos.toIntArray(), 0)
         frames.fill(0)
+        for (a in listOf(halves, halfFbos, quarters, quarterFbos)) a.fill(0)
         for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos, pixel, pixelFbos)) a.fill(0)
         out = 0; outFbo = 0
     }

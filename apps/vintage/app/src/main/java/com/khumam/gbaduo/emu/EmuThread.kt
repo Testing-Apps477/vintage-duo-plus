@@ -382,7 +382,9 @@ class EmuThread(
                 runGameFrame()
                 RetroAchievements.frame()
                 audioOut.pump(speed)
+                val rewindStart = System.nanoTime()
                 rewinder?.afterFrame()
+                FrameStats.rewind(System.nanoTime() - rewindStart)
             }
             if (lightingRequested) {
                 NativeCore.layerWorld(world)
@@ -390,10 +392,12 @@ class EmuThread(
             }
             val pictureWidth = NativeCore.frameWidth()
             val pictureHeight = NativeCore.frameHeight()
+            val pictureStart = System.nanoTime()
             if (dsScreens) routeScreens()
             gameView.postFrame(pictureWidth, pictureHeight)
             secondView?.postFrame(pictureWidth, pictureHeight)
             shownPip?.postFrame(pictureWidth, pictureHeight)
+            FrameStats.pictureOut(System.nanoTime() - pictureStart)
 
             serviceCompanion(activePack)
             checkSaveFile()

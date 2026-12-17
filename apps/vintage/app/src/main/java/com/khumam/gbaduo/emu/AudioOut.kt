@@ -58,7 +58,9 @@ class AudioOut(
         // Room above the target so a write never waits in normal play; the rate control keeps it from filling.
         // Not the low-latency mode: its tracks can be a few milliseconds long whatever is asked for, so a DS frame's
         // sound (16.7 ms) didn't fit, every write waited on the speaker and the speaker ran dry between frames.
-        .setBufferSizeInBytes(maxOf(minBufferFrames * 2, baseTargetFrames * 3) * 4)
+        // The DS way never waits, so what doesn't fit is cut (a crackle): give it half a second of room. Only the
+        // target decides how much is queued, so the room adds no delay.
+        .setBufferSizeInBytes(maxOf(minBufferFrames * 2, baseTargetFrames * 3, if (dsMode) sampleRate / 2 else 0) * 4)
         .apply { if (!dsMode) setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
@@ -67,7 +69,7 @@ class AudioOut(
         .also { t -> runCatching { t.setBufferSizeInFrames(t.bufferCapacityInFrames) } }
 
     /** The most slack [targetFrames] may grow to: two thirds of the track, so a write still never waits. */
-    private val maxTargetFrames = maxOf(baseTargetFrames, track.bufferCapacityInFrames * 2 / 3)
+    private val maxTargetFrames = maxOf(baseTargetFrames, minOf(track.bufferCapacityInFrames, maxOf(minBufferFrames * 2, baseTargetFrames * 3)) * 2 / 3)
     private var lastUnderruns = 0
     private var lastRaiseNanos = 0L
 
@@ -189,6 +191,7 @@ class AudioOut(
             else track.write(scratch, 0, frames * 2)
             FrameStats.audio(queuedBefore, targetFrames, sampleRate, ranDry, System.nanoTime() - writeStart)
             if (done > 0) written += done / 2
+            if (done < frames * 2) FrameStats.cut(frames - maxOf(done, 0) / 2)
             steer()
             return
         }
