@@ -58,7 +58,9 @@ jobs:
           ENGINES: ${{ inputs.engine }}
         run: |
           for e in $ENGINES; do
-            git submodule update --init --recursive --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init --recursive "apps/${{ inputs.app }}/$e"
+            # mupen64plus carries a stray gitlink with no URL (paraLLEl's gnulib, not built here): don't recurse into it.
+            if [ "$e" = engine/mupen64plus ]; then recurse=; else recurse=--recursive; fi
+            git submodule update --init $recurse --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init $recurse "apps/${{ inputs.app }}/$e"
           done
       - uses: actions/setup-java@v4
         with:
