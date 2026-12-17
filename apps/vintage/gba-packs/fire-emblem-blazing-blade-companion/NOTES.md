@@ -39,7 +39,11 @@ enemies the fog hides, from its own cache in map.lua, and marks them on the map.
 numbers (row badges, cursor line, UNIT) always count the enemies the Fog toggle shows.
 
 **Portraits.** Enemy and green rows show their mini portrait; generic units (no portrait of their own) take their
-class's (class `+0x8`). With no mini portrait, the row shows the middle of the big portrait sheet instead.
+class's (class `+0x8`). With no mini portrait, the row shows the middle of the big portrait sheet instead. A
+generic class portrait has no sheet, only a class card (portrait `+0x10`, 80 x 72, same palette): rows and the UNIT
+frame show that.
+
+The game takes a fogged enemy off its unit map, so a revealed one is drawn from its own x / y.
 
 While you move a unit on the map, a bar at the top of every page says how many enemies could attack the tile under
 the cursor ("Eliwood: 2 enemies can attack this tile"), so you can check before choosing Wait, Attack, Talk...

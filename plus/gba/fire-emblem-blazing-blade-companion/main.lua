@@ -116,9 +116,16 @@ end
 local function portrait(pid)
   if pid == 0 then return nil end
   local e = PORTRAITS + pid * 0x1C
-  local main, mini, pal = mem.u32(e), mem.u32(e + 4), mem.u32(e + 8)
-  if not (rom(main) and rom(pal)) then return nil end
+  local main, mini, pal, card = mem.u32(e), mem.u32(e + 4), mem.u32(e + 8), mem.u32(e + 0x10)
+  if not rom(pal) then return nil end
   local p = {}
+  if not rom(main) then
+    -- generic soldiers have no face sheet, only the game's 80 x 72 class card (same palette)
+    if not rom(card) then return nil end
+    local ok, k = pcall(gfx.decode, { tiles = card, palette = pal, width = 80, height = 72, lz77 = mem.u8(card) == 0x10 })
+    p.card = ok and k or nil
+    return p.card and p or nil
+  end
   local ok, k = pcall(gfx.decode, { tiles = main, palette = pal, width = 256, height = 32, lz77 = mem.u8(main) == 0x10 })
   p.sheet = ok and k or nil
   if rom(mini) then
@@ -256,6 +263,7 @@ local function mapRow(m, u, picked, n, counting)
   return {
     id = m.id, k = u.k or 0, name = u.name, mini = p.mini or "", hasMini = p.mini ~= nil,
     sheet = p.sheet or "", faceOnly = p.mini == nil and p.sheet ~= nil, fogArg = m.fog and "1" or "",
+    card = p.card or "", cardOnly = p.card ~= nil,
     hp = m.hp .. "/" .. m.mhp, hpPct = math.floor(m.hp * 100 / math.max(1, m.mhp)) .. "%", low = m.hp * 3 <= m.mhp,
     danger = tostring(n or 0), hot = not counting and (n or 0) > 0, sel = m.id == picked,
     acted = m.id < 64 and m.state & 0x2 ~= 0, fog = m.fog == true,
@@ -383,7 +391,10 @@ local function mapView(list, ui)
 
   local cx, cy = mem.u16(MAP.CURSOR), mem.u16(MAP.CURSOR + 2)
   local onMap = cx < b.w and cy < b.h
-  local img, why = MAP.picture(b, { counts = drawCounts or {}, showDanger = dmode ~= "off" and drawCounts ~= nil and not counting, byId = drawById,
+  -- The game leaves a unit the fog hides off its unit map, so a shown hidden enemy is drawn from its own position.
+  local fogAt = {}
+  for _, m in ipairs(all) do if m.fog and drawById[m.id] then fogAt[m.y * b.w + m.x] = m end end
+  local img, why = MAP.picture(b, { fogAt = fogAt, counts = drawCounts or {}, showDanger = dmode ~= "off" and drawCounts ~= nil and not counting, byId = drawById,
                                     cursor = onMap and { x = cx, y = cy } or nil, picked = picked })
   mp.has, mp.none, mp.image = img ~= nil, img == nil, img or ""
   if not img then mp.status = "Map picture unavailable: " .. tostring(why) end
@@ -419,7 +430,7 @@ local function head(u, out)
   local p = portrait(u.pid) or {}
   out.u = { name = u.name, cls = u.cls, lv = tostring(u.lv), exp = u.exp == 255 and "--" or string.format("%02d", u.exp),
             hp = u.hp .. "/" .. u.mhp, hpv = tostring(u.hp), mhp = tostring(u.mhp), sheet = p.sheet or "",
-            hasSheet = p.sheet ~= nil, pos = u.k .. " / ", k = u.k }
+            hasSheet = p.sheet ~= nil, card = p.card or "", cardOnly = p.card ~= nil, pos = u.k .. " / ", k = u.k }
   -- the equipped weapon under LV / HP (the game shows it on the map's unit window)
   local _, w = equipped(u)
   out.u.wpn = w and w.name or "No weapon"

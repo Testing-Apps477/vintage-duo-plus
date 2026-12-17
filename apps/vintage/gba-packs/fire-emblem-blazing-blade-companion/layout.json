@@ -464,6 +464,12 @@
             "visibleIf": "$u.hasSheet"
            },
            {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
+           },
+           {
             "type": "box",
             "class": "pplate",
             "children": [
@@ -1069,6 +1075,12 @@
              }
             ],
             "visibleIf": "$u.hasSheet"
+           },
+           {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
            },
            {
             "type": "box",
@@ -1790,6 +1802,12 @@
             "visibleIf": "$u.hasSheet"
            },
            {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
+           },
+           {
             "type": "box",
             "class": "pplate",
             "children": [
@@ -2346,6 +2364,12 @@
                   }
                  ],
                  "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
                 }
                ]
               },
@@ -2499,6 +2523,12 @@
                   }
                  ],
                  "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
                 }
                ]
               },
@@ -2652,6 +2682,12 @@
                   }
                  ],
                  "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
                 }
                ]
               },
