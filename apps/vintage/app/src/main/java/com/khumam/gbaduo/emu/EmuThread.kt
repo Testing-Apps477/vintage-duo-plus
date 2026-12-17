@@ -276,6 +276,9 @@ class EmuThread(
         rewinder = if (dsScreens) {
             Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore,
                 pictures = true, pictureStep = rewind?.granularity ?: 1)
+        } else if (console == Console.N64) {
+            // An N64 state is ~16 MB and saving one took ~5 ms: one every N64_REWIND_FRAMES at most, not every frame.
+            Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(N64_REWIND_FRAMES)) }, hardcore)
         } else Rewinder.start(rewind, hardcore)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2
@@ -846,6 +849,7 @@ class EmuThread(
          * this many frames again, to reach the frame on screen.
          */
         const val DS_REWIND_FRAMES = 20
+        const val N64_REWIND_FRAMES = 4
 
         /** PS1: frames run past a rewind point at most, looking for one with a new picture. */
         const val PSX_REWIND_EXTRA_FRAMES = 3
