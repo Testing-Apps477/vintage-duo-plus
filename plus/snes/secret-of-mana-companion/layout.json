@@ -7,14 +7,20 @@
    "class": "waiting",
    "children": [
     {
-     "type": "text",
-     "class": "waiting-title",
-     "text": "Secret of Mana"
-    },
-    {
-     "type": "text",
-     "class": "waiting-text",
-     "text": "{waiting}"
+     "type": "column",
+     "class": "win wait-win",
+     "children": [
+      {
+       "type": "text",
+       "class": "wait-title",
+       "text": "Secret of Mana"
+      },
+      {
+       "type": "text",
+       "class": "wait-text",
+       "text": "{waiting}"
+      }
+     ]
     }
    ],
    "visibleIf": "$waiting"
@@ -24,47 +30,41 @@
    "class": "game",
    "children": [
     {
-     "type": "column",
-     "class": "top",
+     "type": "row",
+     "class": "head",
      "children": [
       {
-       "type": "row",
-       "class": "header panel",
+       "type": "box",
+       "class": "win place-win",
        "children": [
         {
          "type": "text",
          "class": "place",
          "text": "{place}"
-        },
-        {
-         "type": "text",
-         "class": "money",
-         "text": "{money} GP"
         }
        ]
       },
       {
-       "type": "list",
-       "class": "tabs",
-       "items": "$tabs",
-       "template": {
-        "type": "text",
-        "class": "tab",
-        "text": "{name}",
-        "classIf": {
-         "on": "$on"
+       "type": "row",
+       "class": "win gp-win",
+       "children": [
+        {
+         "type": "text",
+         "class": "gp-k",
+         "text": "GP"
         },
-        "onClick": [
-         {
-          "navigate": "{page}"
-         }
-        ]
-       }
+        {
+         "type": "text",
+         "class": "gp-v",
+         "text": "{moneyText}"
+        }
+       ]
       }
      ]
     },
     {
      "type": "pages",
+     "class": "pages",
      "initial": "party",
      "pages": [
       {
@@ -78,79 +78,121 @@
           "class": "party",
           "items": "$party",
           "template": {
-           "type": "column",
-           "class": "hero card panel",
+           "type": "row",
+           "class": "win hero-card",
            "children": [
             {
-             "type": "row",
-             "class": "hero-head",
+             "type": "box",
+             "class": "medal hero-medal",
              "children": [
               {
-               "type": "text",
-               "class": "hero-name",
-               "text": "{name}",
-               "bindStyle": {
-                "color": "{color}"
+               "type": "image",
+               "class": "medal-icon",
+               "src": "$weaponIcon"
+              }
+             ]
+            },
+            {
+             "type": "column",
+             "class": "hero-body",
+             "children": [
+              {
+               "type": "row",
+               "class": "hero-top",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "hero-name",
+                 "text": "{name}",
+                 "bindStyle": {
+                  "color": "{color}"
+                 }
+                },
+                {
+                 "type": "text",
+                 "class": "hero-role",
+                 "text": "{role}"
+                },
+                {
+                 "type": "text",
+                 "class": "hero-lv",
+                 "text": "Lv {level}"
+                }
+               ]
+              },
+              {
+               "type": "row",
+               "class": "meter",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-k",
+                 "text": "HP"
+                },
+                {
+                 "type": "text",
+                 "class": "m-v",
+                 "text": "{hp}/{maxHp}",
+                 "classIf": {
+                  "low": "$low"
+                 }
+                },
+                {
+                 "type": "bar",
+                 "class": "hp",
+                 "value": "$hp",
+                 "maxKey": "$maxHp"
+                }
+               ],
+               "classIf": {
+                "low": "$low"
                }
               },
               {
-               "type": "text",
-               "class": "role",
-               "text": "{role}"
+               "type": "row",
+               "class": "meter",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-k",
+                 "text": "MP"
+                },
+                {
+                 "type": "text",
+                 "class": "m-v",
+                 "text": "{mp}/{maxMp}"
+                },
+                {
+                 "type": "bar",
+                 "class": "mp",
+                 "value": "$mp",
+                 "maxKey": "$maxMp"
+                }
+               ],
+               "visibleIf": "$hasMp"
               },
               {
-               "type": "text",
-               "class": "lv",
-               "text": "Lv {level}"
+               "type": "row",
+               "class": "meter",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-k",
+                 "text": "MP"
+                },
+                {
+                 "type": "text",
+                 "class": "m-v dim",
+                 "text": "--"
+                }
+               ],
+               "visibleIf": "$noMp"
               }
              ]
-            },
-            {
-             "type": "row",
-             "class": "meter",
-             "children": [
-              {
-               "type": "text",
-               "class": "meter-label",
-               "text": "HP"
-              },
-              {
-               "type": "bar",
-               "class": "hp",
-               "value": "$hp",
-               "maxKey": "$maxHp",
-               "label": "{hp}/{maxHp}"
-              }
-             ]
-            },
-            {
-             "type": "row",
-             "class": "meter",
-             "children": [
-              {
-               "type": "text",
-               "class": "meter-label",
-               "text": "MP"
-              },
-              {
-               "type": "bar",
-               "class": "mp",
-               "value": "$mp",
-               "maxKey": "$maxMp",
-               "label": "{mp}/{maxMp}"
-              }
-             ],
-             "visibleIf": "$hasMp"
-            },
-            {
-             "type": "text",
-             "class": "exp",
-             "text": "EXP {exp}"
             }
            ],
            "classIf": {
-            "down": "$down",
-            "low": "$low"
+            "down": "$down"
            },
            "onClick": [
             {
@@ -167,7 +209,7 @@
          {
           "type": "text",
           "class": "hint",
-          "text": "Tap a hero for stats, gear and the action grid"
+          "text": "Tap a hero for status, gear and the action grid"
          }
         ]
        }
@@ -179,43 +221,48 @@
         "class": "page",
         "children": [
          {
-          "type": "column",
-          "class": "dhead panel",
+          "type": "row",
+          "class": "win dhead",
           "children": [
            {
-            "type": "row",
-            "class": "hero-head",
+            "type": "box",
+            "class": "win back",
             "children": [
              {
-              "type": "button",
-              "class": "back",
-              "children": [
-               {
-                "type": "text",
-                "class": "back-t",
-                "text": "‹ Party"
-               }
-              ],
-              "onClick": "back"
+              "type": "text",
+              "class": "back-t",
+              "text": "\u2039 Party"
+             }
+            ],
+            "onClick": "back"
+           },
+           {
+            "type": "text",
+            "class": "d-name",
+            "text": "{detail.name}",
+            "bindStyle": {
+             "color": "{detail.color}"
+            }
+           },
+           {
+            "type": "column",
+            "class": "d-lvcol",
+            "children": [
+             {
+              "type": "text",
+              "class": "d-lv",
+              "text": "Lv {detail.level}"
              },
              {
               "type": "text",
-              "class": "hero-name big",
-              "text": "{detail.name}",
-              "bindStyle": {
-               "color": "{detail.color}"
-              }
-             },
-             {
-              "type": "text",
-              "class": "lv",
-              "text": "Lv {detail.level} · EXP {detail.exp}"
+              "class": "d-exp",
+              "text": "EXP {detail.exp}"
              }
             ]
            },
            {
-            "type": "row",
-            "class": "meters",
+            "type": "column",
+            "class": "d-meters",
             "children": [
              {
               "type": "row",
@@ -223,15 +270,19 @@
               "children": [
                {
                 "type": "text",
-                "class": "meter-label",
+                "class": "m-k",
                 "text": "HP"
+               },
+               {
+                "type": "text",
+                "class": "m-v sm",
+                "text": "{detail.hp}/{detail.maxHp}"
                },
                {
                 "type": "bar",
                 "class": "hp",
                 "value": "$detail.hp",
-                "maxKey": "$detail.maxHp",
-                "label": "{detail.hp}/{detail.maxHp}"
+                "maxKey": "$detail.maxHp"
                }
               ]
              },
@@ -241,15 +292,19 @@
               "children": [
                {
                 "type": "text",
-                "class": "meter-label",
+                "class": "m-k",
                 "text": "MP"
+               },
+               {
+                "type": "text",
+                "class": "m-v sm",
+                "text": "{detail.mp}/{detail.maxMp}"
                },
                {
                 "type": "bar",
                 "class": "mp",
                 "value": "$detail.mp",
-                "maxKey": "$detail.maxMp",
-                "label": "{detail.mp}/{detail.maxMp}"
+                "maxKey": "$detail.maxMp"
                }
               ],
               "visibleIf": "$detail.hasMp"
@@ -260,16 +315,16 @@
          },
          {
           "type": "row",
-          "class": "cols",
+          "class": "d-cols",
           "children": [
            {
             "type": "column",
-            "class": "col3 panel",
+            "class": "win d-col",
             "children": [
              {
               "type": "text",
               "class": "sec",
-              "text": "Stats"
+              "text": "Status"
              },
              {
               "type": "list",
@@ -294,7 +349,7 @@
              },
              {
               "type": "list",
-              "class": "kvs",
+              "class": "kvs combat",
               "items": "$detail.combat",
               "template": {
                "type": "row",
@@ -317,12 +372,12 @@
            },
            {
             "type": "column",
-            "class": "col3 panel",
+            "class": "win d-col",
             "children": [
              {
               "type": "text",
               "class": "sec",
-              "text": "Weapons"
+              "text": "Weapon level"
              },
              {
               "type": "list",
@@ -332,6 +387,11 @@
                "type": "row",
                "class": "kv",
                "children": [
+                {
+                 "type": "image",
+                 "class": "icon12",
+                 "src": "$icon"
+                },
                 {
                  "type": "text",
                  "class": "k",
@@ -352,12 +412,12 @@
            },
            {
             "type": "column",
-            "class": "col3 panel",
+            "class": "win d-col grow",
             "children": [
              {
               "type": "text",
               "class": "sec",
-              "text": "Magic"
+              "text": "Magic level"
              },
              {
               "type": "list",
@@ -367,6 +427,14 @@
                "type": "row",
                "class": "kv",
                "children": [
+                {
+                 "type": "box",
+                 "class": "dot",
+                 "children": [],
+                 "bindStyle": {
+                  "background-color": "{color}"
+                 }
+                },
                 {
                  "type": "text",
                  "class": "k",
@@ -392,57 +460,78 @@
          },
          {
           "type": "row",
-          "class": "cols",
+          "class": "d-low",
           "children": [
            {
             "type": "column",
-            "class": "col2 panel",
+            "class": "win d-eq",
             "children": [
              {
-              "type": "text",
-              "class": "sec",
-              "text": "Equipped · tap to change"
-             },
-             {
               "type": "row",
-              "class": "kv",
+              "class": "sec-row",
               "children": [
                {
                 "type": "text",
-                "class": "k",
-                "text": "Weapon"
+                "class": "sec",
+                "text": "Equipment"
                },
                {
                 "type": "text",
-                "class": "v",
+                "class": "sec-note",
+                "text": "tap to change"
+               }
+              ]
+             },
+             {
+              "type": "row",
+              "class": "eq-row",
+              "children": [
+               {
+                "type": "image",
+                "class": "icon14",
+                "src": "$detail.weaponIcon"
+               },
+               {
+                "type": "text",
+                "class": "eq-name",
                 "text": "{detail.weapon}"
+               },
+               {
+                "type": "text",
+                "class": "eq-slot",
+                "text": "in hand"
                }
               ]
              },
              {
               "type": "list",
-              "class": "kvs",
+              "class": "eq-list",
               "items": "$detail.gear",
               "template": {
                "type": "row",
-               "class": "kv tap",
+               "class": "eq-row tap",
                "children": [
                 {
-                 "type": "text",
-                 "class": "k",
-                 "text": "{slot}"
+                 "type": "image",
+                 "class": "icon14",
+                 "src": "$icon"
                 },
                 {
                  "type": "text",
-                 "class": "v",
+                 "class": "eq-name",
                  "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "eq-slot",
+                 "text": "{slot} >"
                 }
                ],
                "onClick": [
                 {
                  "set": {
                   "picking": "{key}",
-                  "pick": "-1"
+                  "pick": ""
                  }
                 },
                 {
@@ -455,49 +544,82 @@
            },
            {
             "type": "column",
-            "class": "col2 panel",
+            "class": "win d-grid grow",
             "children": [
              {
-              "type": "text",
-              "class": "sec",
-              "text": "Action grid · tap a square"
-             },
-             {
               "type": "row",
-              "class": "gridrow",
+              "class": "sec-row",
               "children": [
                {
-                "type": "list",
-                "class": "grid",
-                "items": "$detail.grid.cells",
-                "template": {
-                 "type": "box",
-                 "class": "cell",
-                 "children": [],
-                 "classIf": {
-                  "on": "$on"
-                 },
-                 "onClick": {
-                  "call": "grid",
-                  "args": [
-                   "{detail.graphic}",
-                   "{cell}"
-                  ]
-                 }
-                }
+                "type": "text",
+                "class": "sec",
+                "text": "Action Grid"
                },
                {
                 "type": "text",
-                "class": "gtext",
-                "text": "{detail.grid.text}"
+                "class": "sec-note",
+                "text": "tap a square"
                }
               ]
              },
              {
-              "type": "text",
-              "class": "notice",
-              "text": "{notice}",
-              "visibleIf": "$hasNotice"
+              "type": "row",
+              "class": "grid-row",
+              "children": [
+               {
+                "type": "column",
+                "class": "grid-wrap",
+                "children": [
+                 {
+                  "type": "text",
+                  "class": "axis",
+                  "text": "Attack"
+                 },
+                 {
+                  "type": "list",
+                  "class": "grid",
+                  "items": "$detail.grid.cells",
+                  "template": {
+                   "type": "box",
+                   "class": "cell",
+                   "children": [],
+                   "classIf": {
+                    "on": "$on"
+                   },
+                   "onClick": {
+                    "call": "grid",
+                    "args": [
+                     "{detail.graphic}",
+                     "{cell}"
+                    ]
+                   }
+                  }
+                 },
+                 {
+                  "type": "text",
+                  "class": "axis",
+                  "text": "Guard"
+                 }
+                ]
+               },
+               {
+                "type": "column",
+                "class": "grid-text",
+                "children": [
+                 {
+                  "type": "text",
+                  "class": "gtext",
+                  "text": "{detail.grid.text}"
+                 },
+                 {
+                  "type": "text",
+                  "class": "notice",
+                  "text": "{notice}",
+                  "visibleIf": "$hasNotice"
+                 }
+                ]
+               }
+              ]
              }
             ]
            }
@@ -514,37 +636,34 @@
         "children": [
          {
           "type": "row",
-          "class": "header panel",
+          "class": "eq-head",
           "children": [
            {
-            "type": "button",
-            "class": "back",
+            "type": "box",
+            "class": "win back",
             "children": [
              {
               "type": "text",
               "class": "back-t",
-              "text": "‹ Back"
+              "text": "\u2039 Back"
              }
             ],
-            "onClick": [
+            "onClick": "back"
+           },
+           {
+            "type": "box",
+            "class": "win eq-title",
+            "children": [
              {
-              "set": {
-               "picking": ""
-              }
-             },
-             {
-              "back": true
+              "type": "text",
+              "class": "eq-title-t",
+              "text": "{detail.name} - {picker.slotName}"
              }
             ]
            },
            {
-            "type": "text",
-            "class": "place",
-            "text": "{detail.name} · {picker.slot}"
-           },
-           {
-            "type": "button",
-            "class": "perm",
+            "type": "box",
+            "class": "win perm",
             "children": [
              {
               "type": "text",
@@ -559,55 +678,102 @@
           ]
          },
          {
-          "type": "list",
-          "class": "picks",
-          "items": "$picker.items",
-          "template": {
-           "type": "row",
-           "class": "pick",
-           "children": [
-            {
-             "type": "text",
-             "class": "pick-name",
-             "text": "{name}"
-            },
-            {
-             "type": "text",
-             "class": "pick-def",
-             "text": "{def}"
-            },
-            {
-             "type": "text",
-             "class": "pick-who",
-             "text": "{who}"
-            }
-           ],
-           "classIf": {
-            "on": "$picked",
-            "mine": "$mine",
-            "other": "$other"
-           },
-           "onClick": {
-            "set": {
-             "pick": "{index}"
-            }
-           }
-          }
-         },
-         {
-          "type": "text",
-          "class": "none",
-          "text": "Nothing owned for this slot yet",
-          "visibleIf": "$picker.empty"
-         },
-         {
           "type": "box",
-          "class": "grow",
-          "children": []
+          "class": "ring-area",
+          "children": [
+           {
+            "type": "box",
+            "class": "ring-ellipse eq-ellipse",
+            "children": []
+           },
+           {
+            "type": "box",
+            "class": "win ring-name",
+            "children": [
+             {
+              "type": "text",
+              "class": "rn-t",
+              "text": "{picker.title}"
+             },
+             {
+              "type": "text",
+              "class": "rn-s",
+              "text": "{picker.def}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "hero-core",
+            "children": [
+             {
+              "type": "text",
+              "class": "core-t",
+              "text": "{detail.name}"
+             }
+            ],
+            "bindStyle": {
+             "background-color": "{detail.color}"
+            }
+           },
+           {
+            "type": "list",
+            "class": "ring-items",
+            "items": "$picker.items",
+            "template": {
+             "type": "box",
+             "class": "ring-item",
+             "children": [
+              {
+               "type": "box",
+               "class": "medal ring-medal",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "medal-icon",
+                 "src": "$icon"
+                }
+               ],
+               "classIf": {
+                "on": "$front"
+               }
+              }
+             ],
+             "classIf": {
+              "other": "$other"
+             },
+             "bindStyle": {
+              "left": "{x}",
+              "top": "{y}"
+             },
+             "onClick": {
+              "set": {
+               "pick": "{index}"
+              }
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "ring-foot-l",
+            "text": "Dim: worn by another hero"
+           },
+           {
+            "type": "text",
+            "class": "ring-foot-r",
+            "text": "{picker.wearing}"
+           },
+           {
+            "type": "text",
+            "class": "ring-empty",
+            "text": "Nothing owned for this slot yet",
+            "visibleIf": "$picker.empty"
+           }
+          ]
          },
          {
           "type": "row",
-          "class": "confirm panel",
+          "class": "win confirm",
           "children": [
            {
             "type": "text",
@@ -615,15 +781,16 @@
             "text": "{picker.question}"
            },
            {
-            "type": "button",
-            "class": "ok",
+            "type": "box",
+            "class": "win btn ok",
             "children": [
              {
               "type": "text",
-              "class": "ok-t",
+              "class": "btn-t",
               "text": "Equip"
              }
             ],
+            "visibleIf": "$picker.chosen",
             "onClick": {
              "call": "equip",
              "args": [
@@ -631,16 +798,15 @@
               "{picker.key}",
               "{picker.index}"
              ]
-            },
-            "visibleIf": "$picker.chosen"
+            }
            },
            {
-            "type": "button",
-            "class": "cancel",
+            "type": "box",
+            "class": "win btn",
             "children": [
              {
               "type": "text",
-              "class": "ok-t",
+              "class": "btn-t",
               "text": "Take off"
              }
             ],
@@ -656,8 +822,8 @@
          },
          {
           "type": "text",
-          "class": "notice",
-          "text": "The app saves a state first (Load state > Before pack changes). Defense updates now; evade and magic defense when the game next recalculates them."
+          "class": "fine",
+          "text": "The app saves a state first. Defense updates now; evade and magic defense when the game recalculates."
          }
         ]
        }
@@ -670,39 +836,59 @@
         "children": [
          {
           "type": "list",
-          "class": "cols",
+          "class": "gear-cols",
           "items": "$gear",
           "template": {
            "type": "column",
-           "class": "tall3 panel",
+           "class": "win gear-col",
            "children": [
             {
-             "type": "text",
-             "class": "sec",
-             "text": "{title}"
+             "type": "row",
+             "class": "gear-head",
+             "children": [
+              {
+               "type": "box",
+               "class": "medal small-medal",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "medal-icon",
+                 "src": "$icon"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "gear-title",
+               "text": "{title}"
+              }
+             ]
             },
             {
              "type": "list",
-             "class": "kvs",
+             "class": "gear-list",
              "items": "$items",
              "template": {
-              "type": "row",
-              "class": "kv",
+              "type": "column",
+              "class": "gear-item",
               "children": [
                {
                 "type": "text",
-                "class": "k",
-                "text": "{name}"
+                "class": "gi-name",
+                "text": "{name}",
+                "classIf": {
+                 "spare": "$spare"
+                }
                },
                {
                 "type": "text",
-                "class": "v",
-                "text": "{who}"
+                "class": "gi-who",
+                "text": "{whoText}",
+                "bindStyle": {
+                 "color": "{color}"
+                }
                }
-              ],
-              "classIf": {
-               "eq": "$worn"
-              }
+              ]
              }
             }
            ]
@@ -719,31 +905,83 @@
         "children": [
          {
           "type": "list",
-          "class": "wlist",
+          "class": "wgrid",
           "items": "$weapons",
           "template": {
            "type": "row",
-           "class": "wrow panel",
+           "class": "win wcard",
            "children": [
             {
-             "type": "text",
-             "class": "wkind",
-             "text": "{kind}"
+             "type": "box",
+             "class": "medal w-medal",
+             "children": [
+              {
+               "type": "image",
+               "class": "medal-icon",
+               "src": "$icon"
+              }
+             ],
+             "classIf": {
+              "on": "$held"
+             }
             },
             {
-             "type": "text",
-             "class": "wname",
-             "text": "{name}"
-            },
-            {
-             "type": "text",
-             "class": "wlv",
-             "text": "{level}"
-            },
-            {
-             "type": "text",
-             "class": "wwho",
-             "text": "{who}"
+             "type": "column",
+             "class": "w-body",
+             "children": [
+              {
+               "type": "row",
+               "class": "w-top",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "w-kind",
+                 "text": "{kind}"
+                },
+                {
+                 "type": "text",
+                 "class": "w-who",
+                 "text": "{whoText}"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "w-name",
+               "text": "{name}"
+              },
+              {
+               "type": "row",
+               "class": "w-orbs",
+               "children": [
+                {
+                 "type": "list",
+                 "class": "orbs",
+                 "items": "$orbs",
+                 "template": {
+                  "type": "box",
+                  "class": "orb",
+                  "children": [],
+                  "classIf": {
+                   "on": "$on"
+                  }
+                 }
+                },
+                {
+                 "type": "text",
+                 "class": "w-lv",
+                 "text": "{level}"
+                }
+               ],
+               "visibleIf": "$owned"
+              },
+              {
+               "type": "text",
+               "class": "w-lv",
+               "text": "Find it to forge it",
+               "visibleIf": "$missing"
+              }
+             ]
             }
            ],
            "classIf": {
@@ -761,47 +999,264 @@
         "class": "page",
         "children": [
          {
-          "type": "row",
-          "class": "cols",
+          "type": "box",
+          "class": "ring-area items-ring",
           "children": [
            {
+            "type": "box",
+            "class": "ring-ellipse it-ellipse",
+            "children": []
+           },
+           {
             "type": "column",
-            "class": "tall2 panel",
+            "class": "win ring-center",
             "children": [
              {
               "type": "text",
-              "class": "sec",
-              "text": "Items"
+              "class": "rc-name",
+              "text": "{ringName}"
              },
              {
-              "type": "list",
-              "class": "kvs",
-              "items": "$items",
-              "template": {
-               "type": "row",
-               "class": "kv",
-               "children": [
-                {
-                 "type": "text",
-                 "class": "k",
-                 "text": "{name}"
-                },
-                {
-                 "type": "text",
-                 "class": "v",
-                 "text": "x{count}"
-                }
-               ],
-               "classIf": {
-                "dim": "$none"
-               }
-              }
+              "type": "text",
+              "class": "rc-count",
+              "text": "{ringCount}"
              }
             ]
            },
            {
+            "type": "list",
+            "class": "ring-items",
+            "items": "$items",
+            "template": {
+             "type": "box",
+             "class": "ring-item",
+             "children": [
+              {
+               "type": "box",
+               "class": "medal ring-medal",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "medal-icon",
+                 "src": "$icon"
+                }
+               ],
+               "classIf": {
+                "on": "$front"
+               }
+              },
+              {
+               "type": "text",
+               "class": "ring-count",
+               "text": "{countText}",
+               "classIf": {
+                "none": "$none"
+               }
+              }
+             ],
+             "classIf": {
+              "none": "$none"
+             },
+             "bindStyle": {
+              "left": "{x}",
+              "top": "{y}"
+             },
+             "onClick": {
+              "set": {
+               "item": "{@index}"
+              }
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "class": "win seeds-win",
+          "children": [
+           {
+            "type": "row",
+            "class": "sec-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "sec",
+              "text": "Mana Seeds"
+             },
+             {
+              "type": "text",
+              "class": "seed-count",
+              "text": "{seedText}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "seeds",
+            "items": "$seeds",
+            "template": {
+             "type": "column",
+             "class": "seed",
+             "children": [
+              {
+               "type": "box",
+               "class": "seed-orb",
+               "children": [],
+               "classIf": {
+                "has": "$has"
+               },
+               "bindStyle": {
+                "background-color": "{color}"
+               }
+              },
+              {
+               "type": "text",
+               "class": "seed-name",
+               "text": "{name}",
+               "classIf": {
+                "has": "$has"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "quest",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "subtabs",
+          "children": [
+           {
+            "type": "box",
+            "class": "win subtab",
+            "children": [
+             {
+              "type": "text",
+              "class": "subtab-t",
+              "text": "Objectives"
+             }
+            ],
+            "classIf": {
+             "on": "$questObj"
+            },
+            "onClick": {
+             "set": {
+              "questMiss": false,
+              "chapter": ""
+             }
+            }
+           },
+           {
+            "type": "row",
+            "class": "win subtab",
+            "children": [
+             {
+              "type": "image",
+              "class": "icon14",
+              "src": "asset:ui/trophy.png"
+             },
+             {
+              "type": "text",
+              "class": "subtab-t",
+              "text": "Missable achievements"
+             },
+             {
+              "type": "text",
+              "class": "subtab-risk",
+              "text": "{riskText}",
+              "visibleIf": "$risky"
+             }
+            ],
+            "classIf": {
+             "on": "$questMiss"
+            },
+            "onClick": {
+             "set": {
+              "questMiss": true
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "column",
+          "class": "q-obj",
+          "children": [
+           {
             "type": "column",
-            "class": "tall2 panel",
+            "class": "win q-now",
+            "children": [
+             {
+              "type": "row",
+              "class": "q-now-top",
+              "children": [
+               {
+                "type": "text",
+                "class": "q-label",
+                "text": "{quest.chapter.label}"
+               },
+               {
+                "type": "text",
+                "class": "q-place",
+                "text": "{quest.chapter.place}"
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "class": "q-goal",
+              "text": "{quest.chapter.goal}"
+             },
+             {
+              "type": "list",
+              "class": "q-steps",
+              "items": "$quest.chapter.steps",
+              "template": {
+               "type": "column",
+               "class": "q-step",
+               "children": [
+                {
+                 "type": "row",
+                 "class": "q-step-top",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "q-step-t",
+                   "text": "{text}"
+                  },
+                  {
+                   "type": "text",
+                   "class": "q-step-p",
+                   "text": "{place}"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "class": "q-hint",
+                 "text": "{hint}",
+                 "visibleIf": "$hasHint"
+                }
+               ]
+              }
+             }
+            ],
+            "classIf": {
+             "now": "$quest.chapter.isNow"
+            }
+           },
+           {
+            "type": "column",
+            "class": "win q-list grow",
             "children": [
              {
               "type": "row",
@@ -810,36 +1265,266 @@
                {
                 "type": "text",
                 "class": "sec",
-                "text": "Mana seeds"
+                "text": "Main quest"
                },
                {
                 "type": "text",
-                "class": "sec right",
-                "text": "{seedText}"
+                "class": "sec-note",
+                "text": "{quest.count} - tap one for its steps"
                }
               ]
              },
              {
               "type": "list",
-              "class": "seeds",
-              "items": "$seeds",
+              "class": "q-rows",
+              "items": "$quest.list",
               "template": {
-               "type": "text",
-               "class": "seed",
-               "text": "{name}",
+               "type": "row",
+               "class": "q-row",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "q-mark",
+                 "text": "{mark}"
+                },
+                {
+                 "type": "text",
+                 "class": "q-row-goal",
+                 "text": "{goal}"
+                },
+                {
+                 "type": "text",
+                 "class": "q-row-place",
+                 "text": "{place}"
+                }
+               ],
                "classIf": {
-                "has": "$has"
+                "done": "$done",
+                "now": "$now"
+               },
+               "onClick": {
+                "set": {
+                 "chapter": "{n}"
+                }
                }
               }
              }
             ]
            }
-          ]
+          ],
+          "visibleIf": "$questObj"
+         },
+         {
+          "type": "list",
+          "class": "m-list",
+          "items": "$miss",
+          "template": {
+           "type": "column",
+           "class": "win m-card",
+           "children": [
+            {
+             "type": "row",
+             "class": "m-top",
+             "children": [
+              {
+               "type": "image",
+               "class": "icon14",
+               "src": "asset:ui/trophy.png"
+              },
+              {
+               "type": "text",
+               "class": "m-title",
+               "text": "{title}"
+              },
+              {
+               "type": "text",
+               "class": "m-tag",
+               "text": "{tag}"
+              }
+             ]
+            },
+            {
+             "type": "row",
+             "class": "m-sub",
+             "children": [
+              {
+               "type": "text",
+               "class": "m-desc",
+               "text": "{desc}"
+              },
+              {
+               "type": "text",
+               "class": "m-place",
+               "text": "{place}"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "class": "m-hint",
+             "text": "{hint}",
+             "visibleIf": "$hasHint"
+            }
+           ],
+           "classIf": {
+            "risk": "$risk",
+            "got": "$got",
+            "lost": "$lost",
+            "passed": "$passed"
+           }
+          },
+          "visibleIf": "$questMiss"
          }
         ]
        }
       }
      ]
+    },
+    {
+     "type": "box",
+     "class": "ringbar",
+     "children": [
+      {
+       "type": "box",
+       "class": "ring-arc",
+       "children": []
+      },
+      {
+       "type": "list",
+       "class": "ring-tabs",
+       "items": "$tabs",
+       "template": {
+        "type": "box",
+        "class": "ring-tab",
+        "children": [
+         {
+          "type": "box",
+          "class": "medal tab-medal",
+          "children": [
+           {
+            "type": "image",
+            "class": "medal-icon",
+            "src": "$icon"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "tab-label",
+          "text": "{name}"
+         },
+         {
+          "type": "box",
+          "class": "tab-alert",
+          "children": [],
+          "visibleIf": "$alert"
+         }
+        ],
+        "classIf": {
+         "on": "$on"
+        },
+        "bindStyle": {
+         "left": "{x}",
+         "top": "{y}"
+        },
+        "onClick": [
+         {
+          "set": {
+           "picking": "",
+           "pick": ""
+          }
+         },
+         {
+          "navigate": "{page}"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "box",
+     "class": "warn-veil",
+     "children": [
+      {
+       "type": "column",
+       "class": "win warn",
+       "children": [
+        {
+         "type": "row",
+         "class": "warn-head",
+         "children": [
+          {
+           "type": "image",
+           "class": "icon16",
+           "src": "asset:ui/trophy.png"
+          },
+          {
+           "type": "text",
+           "class": "warn-title",
+           "text": "{warn.title}"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "class": "warn-text",
+         "text": "{warn.text}"
+        },
+        {
+         "type": "row",
+         "class": "warn-btns",
+         "children": [
+          {
+           "type": "box",
+           "class": "win btn",
+           "children": [
+            {
+             "type": "text",
+             "class": "btn-t",
+             "text": "How?"
+            }
+           ],
+           "onClick": [
+            {
+             "call": "dismiss",
+             "args": [
+              "{warn.id}"
+             ]
+            },
+            {
+             "set": {
+              "questMiss": true
+             }
+            },
+            {
+             "navigate": "quest"
+            }
+           ]
+          },
+          {
+           "type": "box",
+           "class": "win btn ok",
+           "children": [
+            {
+             "type": "text",
+             "class": "btn-t",
+             "text": "OK"
+            }
+           ],
+           "onClick": {
+            "call": "dismiss",
+            "args": [
+             "{warn.id}"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$showWarn"
     }
    ],
    "visibleIf": "$ready"

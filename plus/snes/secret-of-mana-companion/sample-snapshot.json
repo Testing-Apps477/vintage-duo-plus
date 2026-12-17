@@ -1,586 +1,1183 @@
 {
- "hasNotice": true,
- "money": 23456,
- "notice": "Action grid set.",
- "party": [
-  {
-   "color": "#d9634c",
-   "down": false,
-   "exp": 12345,
-   "hasMp": false,
-   "hp": 220,
-   "level": 18,
-   "low": false,
-   "maxHp": 260,
-   "maxMp": 0,
-   "mp": 0,
-   "name": "Boy",
-   "role": "Sword"
-  },
-  {
-   "color": "#e07fb0",
-   "down": false,
-   "exp": 12345,
-   "hasMp": true,
-   "hp": 180,
-   "level": 17,
-   "low": false,
-   "maxHp": 200,
-   "maxMp": 44,
-   "mp": 30,
-   "name": "Girl",
-   "role": "Healer"
-  },
-  {
-   "color": "#6fa8dc",
-   "down": false,
-   "exp": 12345,
-   "hasMp": true,
-   "hp": 40,
-   "level": 17,
-   "low": true,
-   "maxHp": 190,
-   "maxMp": 48,
-   "mp": 20,
-   "name": "Sprite",
-   "role": "Black magic"
-  }
- ],
- "place": "Dwarf Village",
- "ready": true,
+ "riskText": "",
  "tabs": [
   {
-   "name": "PARTY",
+   "alert": false,
    "on": true,
-   "page": "party"
+   "name": "PARTY",
+   "page": "party",
+   "icon": "asset:ui/party.png",
+   "y": "8px",
+   "x": "9px"
   },
   {
+   "alert": false,
+   "on": false,
    "name": "GEAR",
-   "on": false,
-   "page": "gear"
+   "page": "gear",
+   "icon": "asset:ui/helm.png",
+   "y": "4px",
+   "x": "117px"
   },
   {
+   "alert": false,
+   "on": false,
    "name": "WEAPONS",
-   "on": false,
-   "page": "weapons"
+   "page": "weapons",
+   "icon": "asset:ui/sword.png",
+   "y": "0px",
+   "x": "224px"
   },
   {
+   "alert": false,
+   "on": false,
    "name": "ITEMS",
+   "page": "items",
+   "icon": "asset:ui/candy.png",
+   "y": "4px",
+   "x": "331px"
+  },
+  {
+   "alert": false,
    "on": false,
-   "page": "items"
+   "name": "QUEST",
+   "page": "quest",
+   "icon": "asset:ui/quest.png",
+   "y": "12px",
+   "x": "439px"
   }
  ],
- "gear": [
+ "showWarn": false,
+ "place": "Dwarf Village",
+ "moneyText": "23,456",
+ "party": [
   {
-   "items": [
-    {
-     "name": "Hair Ribbon",
-     "who": "Girl",
-     "worn": true
-    },
-    {
-     "name": "Quill Cap",
-     "who": "Sprite",
-     "worn": true
-    },
-    {
-     "name": "Steel Cap",
-     "who": "Boy",
-     "worn": true
-    },
-    {
-     "name": "Rabite Cap",
-     "who": "",
-     "worn": false
-    }
-   ],
-   "title": "HEAD"
+   "hasMp": false,
+   "weaponIcon": "asset:ui/sword.png",
+   "down": false,
+   "mp": 0,
+   "level": 18,
+   "low": false,
+   "role": "Sword",
+   "exp": 12345,
+   "hp": 220,
+   "name": "Boy",
+   "noMp": true,
+   "maxHp": 260,
+   "color": "#d9634c",
+   "maxMp": 0
   },
   {
-   "items": [
-    {
-     "name": "Chain Vest",
-     "who": "Boy",
-     "worn": true
-    },
-    {
-     "name": "Kung Fu Dress",
-     "who": "Girl",
-     "worn": true
-    },
-    {
-     "name": "Midge Robe",
-     "who": "Sprite",
-     "worn": true
-    }
-   ],
-   "title": "BODY"
+   "hasMp": true,
+   "weaponIcon": "asset:ui/bow.png",
+   "down": false,
+   "mp": 30,
+   "level": 17,
+   "low": false,
+   "role": "Healer",
+   "exp": 12345,
+   "hp": 180,
+   "name": "Girl",
+   "noMp": false,
+   "maxHp": 200,
+   "color": "#e07fb0",
+   "maxMp": 44
   },
   {
-   "items": [
-    {
-     "name": "Power Wrist",
-     "who": "Boy",
-     "worn": true
-    },
-    {
-     "name": "Wristband",
-     "who": "Girl",
-     "worn": true
-    },
-    {
-     "name": "Elbow Pad",
-     "who": "Sprite",
-     "worn": true
-    },
-    {
-     "name": "Cobra Bracelet",
-     "who": "",
-     "worn": false
-    }
-   ],
-   "title": "ARMS"
+   "hasMp": true,
+   "weaponIcon": "asset:ui/boomerang.png",
+   "down": false,
+   "mp": 20,
+   "level": 17,
+   "low": true,
+   "role": "Black magic",
+   "exp": 12345,
+   "hp": 40,
+   "name": "Sprite",
+   "noMp": false,
+   "maxHp": 190,
+   "color": "#6fa8dc",
+   "maxMp": 48
   }
  ],
- "weapons": [
-  {
-   "kind": "GLOVE",
-   "level": "Lv 1",
-   "missing": false,
-   "name": "Power Glove",
-   "owned": true,
-   "who": ""
-  },
-  {
-   "kind": "SWORD",
-   "level": "Lv 2",
-   "missing": false,
-   "name": "Herald Sword",
-   "owned": true,
-   "who": "Boy"
-  },
-  {
-   "kind": "AXE",
-   "level": "Lv 1",
-   "missing": false,
-   "name": "Lode Axe",
-   "owned": true,
-   "who": ""
-  },
-  {
-   "kind": "SPEAR",
-   "level": "Lv 0",
-   "missing": false,
-   "name": "Spear",
-   "owned": true,
-   "who": ""
-  },
-  {
-   "kind": "WHIP",
-   "level": "Lv 1",
-   "missing": false,
-   "name": "Black Whip",
-   "owned": true,
-   "who": ""
-  },
-  {
-   "kind": "BOW",
-   "level": "Lv 0",
-   "missing": false,
-   "name": "Chobin's Bow",
-   "owned": true,
-   "who": "Girl"
-  },
-  {
-   "kind": "BOOMERANG",
-   "level": "Lv 1",
-   "missing": false,
-   "name": "Chakram",
-   "owned": true,
-   "who": "Sprite"
-  },
-  {
-   "kind": "JAVELIN",
-   "level": "",
-   "missing": true,
-   "name": "Not found",
-   "owned": false,
-   "who": ""
-  }
- ],
- "items": [
-  {
-   "count": 4,
-   "name": "Candy",
-   "none": false
-  },
-  {
-   "count": 3,
-   "name": "Chocolate",
-   "none": false
-  },
-  {
-   "count": 1,
-   "name": "Royal Jam",
-   "none": false
-  },
-  {
-   "count": 4,
-   "name": "Faerie Walnut",
-   "none": false
-  },
-  {
-   "count": 2,
-   "name": "Medical Herb",
-   "none": false
-  },
-  {
-   "count": 0,
-   "name": "Cup of Wishes",
-   "none": true
-  },
-  {
-   "count": 1,
-   "name": "Magic Rope",
-   "none": false
-  },
-  {
-   "count": 1,
-   "name": "Flammie Drum",
-   "none": false
-  }
- ],
- "seedCount": 3,
- "seedText": "3/8",
- "seeds": [
-  {
-   "has": true,
-   "name": "Water"
-  },
-  {
-   "has": true,
-   "name": "Earth"
-  },
-  {
-   "has": true,
-   "name": "Wind"
-  },
-  {
-   "has": false,
-   "name": "Fire"
-  },
-  {
-   "has": false,
-   "name": "Light"
-  },
-  {
-   "has": false,
-   "name": "Dark"
-  },
-  {
-   "has": false,
-   "name": "Moon"
-  },
-  {
-   "has": false,
-   "name": "Tree"
-  }
- ],
+ "hasNotice": false,
+ "money": 23456,
+ "notice": "",
+ "ready": true,
+ "risky": false,
  "detail": {
-  "color": "#e07fb0",
-  "combat": [
-   {
-    "name": "Attack",
-    "value": 0
-   },
-   {
-    "name": "Defense",
-    "value": 0
-   },
-   {
-    "name": "Magic def.",
-    "value": 0
-   },
-   {
-    "name": "Hit",
-    "value": "0%"
-   },
-   {
-    "name": "Evade",
-    "value": "0%"
-   }
-  ],
-  "exp": 12345,
-  "gear": [
-   {
-    "key": "head",
-    "name": "Hair Ribbon",
-    "slot": "Head"
-   },
-   {
-    "key": "body",
-    "name": "Kung Fu Dress",
-    "slot": "Body"
-   },
-   {
-    "key": "arms",
-    "name": "Wristband",
-    "slot": "Arms"
-   }
-  ],
-  "graphic": 129,
+  "hasMagic": true,
+  "hp": 180,
+  "maxMp": 44,
   "grid": {
    "cells": [
     {
-     "cell": 0,
-     "on": false
+     "on": false,
+     "cell": 0
     },
     {
-     "cell": 1,
-     "on": false
+     "on": false,
+     "cell": 1
     },
     {
-     "cell": 2,
-     "on": false
+     "on": false,
+     "cell": 2
     },
     {
-     "cell": 3,
-     "on": false
+     "on": false,
+     "cell": 3
     },
     {
-     "cell": 4,
-     "on": false
+     "on": false,
+     "cell": 4
     },
     {
-     "cell": 5,
-     "on": false
+     "on": false,
+     "cell": 5
     },
     {
-     "cell": 6,
-     "on": true
+     "on": true,
+     "cell": 6
     },
     {
-     "cell": 7,
-     "on": false
+     "on": false,
+     "cell": 7
     },
     {
-     "cell": 8,
-     "on": false
+     "on": false,
+     "cell": 8
     },
     {
-     "cell": 9,
-     "on": false
+     "on": false,
+     "cell": 9
     },
     {
-     "cell": 10,
-     "on": false
+     "on": false,
+     "cell": 10
     },
     {
-     "cell": 11,
-     "on": false
+     "on": false,
+     "cell": 11
     },
     {
-     "cell": 12,
-     "on": false
+     "on": false,
+     "cell": 12
     },
     {
-     "cell": 13,
-     "on": false
+     "on": false,
+     "cell": 13
     },
     {
-     "cell": 14,
-     "on": false
+     "on": false,
+     "cell": 14
     },
     {
-     "cell": 15,
-     "on": false
+     "on": false,
+     "cell": 15
     }
    ],
    "text": "Holds back, attacks often"
   },
-  "hasMagic": true,
-  "hasMp": true,
-  "hp": 180,
-  "level": 17,
+  "mp": 30,
+  "name": "Girl",
   "magic": [
    {
-    "level": 0,
+    "skill": 10,
+    "text": "2:10%",
     "name": "Gnome",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#c08040",
+    "level": 2
    },
    {
-    "level": 0,
+    "skill": 45,
+    "text": "3:45%",
     "name": "Undine",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#40a0ff",
+    "level": 3
    },
    {
-    "level": 0,
+    "skill": 0,
+    "text": "0:00%",
     "name": "Salamando",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#ff5a30",
+    "level": 0
    },
    {
-    "level": 0,
+    "skill": 20,
+    "text": "1:20%",
     "name": "Sylphid",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#80f0a0",
+    "level": 1
    },
    {
-    "level": 0,
+    "skill": 0,
+    "text": "0:00%",
     "name": "Luna",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#c0c8ff",
+    "level": 0
    },
    {
-    "level": 0,
+    "skill": 0,
+    "text": "0:00%",
     "name": "Dryad",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "color": "#40c040",
+    "level": 0
    },
    {
-    "level": 0,
+    "skill": 80,
+    "text": "2:80%",
     "name": "Wisp",
+    "color": "#fff3a0",
+    "level": 2
+   }
+  ],
+  "graphic": 129,
+  "noMagic": false,
+  "weapons": [
+   {
+    "skill": 40,
+    "text": "1:40%",
+    "equipped": false,
+    "name": "Glove",
+    "icon": "asset:ui/glove.png",
+    "level": 1
+   },
+   {
+    "skill": 85,
+    "text": "0:85%",
+    "equipped": false,
+    "name": "Sword",
+    "icon": "asset:ui/sword.png",
+    "level": 0
+   },
+   {
+    "skill": 20,
+    "text": "0:20%",
+    "equipped": false,
+    "name": "Axe",
+    "icon": "asset:ui/axe.png",
+    "level": 0
+   },
+   {
     "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
+    "text": "0:00%",
+    "equipped": false,
+    "name": "Spear",
+    "icon": "asset:ui/spear.png",
+    "level": 0
+   },
+   {
+    "skill": 5,
+    "text": "1:05%",
+    "equipped": false,
+    "name": "Whip",
+    "icon": "asset:ui/whip.png",
+    "level": 1
+   },
+   {
+    "skill": 62,
+    "text": "2:62%",
+    "equipped": true,
+    "name": "Bow",
+    "icon": "asset:ui/bow.png",
+    "level": 2
+   },
+   {
+    "skill": 30,
+    "text": "0:30%",
+    "equipped": false,
+    "name": "Boomerang",
+    "icon": "asset:ui/boomerang.png",
+    "level": 0
+   },
+   {
+    "skill": 0,
+    "text": "0:00%",
+    "equipped": false,
+    "name": "Javelin",
+    "icon": "asset:ui/javelin.png",
+    "level": 0
+   }
+  ],
+  "hasMp": true,
+  "gear": [
+   {
+    "name": "Hair Ribbon",
+    "key": "head",
+    "slot": "Head",
+    "icon": "asset:ui/helm.png"
+   },
+   {
+    "name": "Kung Fu Dress",
+    "key": "body",
+    "slot": "Body",
+    "icon": "asset:ui/vest.png"
+   },
+   {
+    "name": "Wristband",
+    "key": "arms",
+    "slot": "Arms",
+    "icon": "asset:ui/wrist.png"
+   }
+  ],
+  "weaponIcon": "asset:ui/bow.png",
+  "combat": [
+   {
+    "value": 58,
+    "name": "Attack"
+   },
+   {
+    "value": 41,
+    "name": "Defense"
+   },
+   {
+    "value": 36,
+    "name": "M.Def"
+   },
+   {
+    "value": "82%",
+    "name": "Hit"
+   },
+   {
+    "value": "31%",
+    "name": "Evade"
+   }
+  ],
+  "stats": [
+   {
+    "value": 24,
+    "name": "Strength"
+   },
+   {
+    "value": 19,
+    "name": "Agility"
+   },
+   {
+    "value": 17,
+    "name": "Constitution"
+   },
+   {
+    "value": 21,
+    "name": "Intelligence"
+   },
+   {
+    "value": 23,
+    "name": "Wisdom"
    }
   ],
   "maxHp": 200,
-  "maxMp": 44,
-  "mp": 30,
-  "name": "Girl",
-  "noMagic": false,
-  "role": "Healer",
-  "stats": [
-   {
-    "name": "Strength",
-    "value": 10
-   },
-   {
-    "name": "Agility",
-    "value": 11
-   },
-   {
-    "name": "Constitution",
-    "value": 12
-   },
-   {
-    "name": "Intelligence",
-    "value": 13
-   },
-   {
-    "name": "Wisdom",
-    "value": 14
-   }
-  ],
+  "exp": 12345,
   "weapon": "Chobin's Bow",
-  "weapons": [
-   {
-    "equipped": false,
-    "level": 2,
-    "name": "Glove",
-    "skill": 0,
-    "text": "Lv 2 \u00b7 0%"
-   },
-   {
-    "equipped": false,
-    "level": 1,
-    "name": "Sword",
-    "skill": 55,
-    "text": "Lv 1 \u00b7 55%"
-   },
-   {
-    "equipped": false,
-    "level": 0,
-    "name": "Axe",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   },
-   {
-    "equipped": false,
-    "level": 0,
-    "name": "Spear",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   },
-   {
-    "equipped": false,
-    "level": 0,
-    "name": "Whip",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   },
-   {
-    "equipped": true,
-    "level": 0,
-    "name": "Bow",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   },
-   {
-    "equipped": false,
-    "level": 0,
-    "name": "Boomerang",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   },
-   {
-    "equipped": false,
-    "level": 0,
-    "name": "Javelin",
-    "skill": 0,
-    "text": "Lv 0 \u00b7 0%"
-   }
-  ]
+  "color": "#e07fb0",
+  "role": "Healer",
+  "level": 17
  },
  "picker": {
-  "chosen": true,
+  "question": "Put Rabite Cap on the girl?",
   "empty": false,
-  "graphic": 129,
-  "index": 1,
   "items": [
    {
-    "def": "DEF 7",
-    "free": false,
-    "graphic": 129,
-    "index": 0,
-    "mine": false,
-    "name": "Chain Vest",
-    "other": true,
+    "x": "86px",
     "picked": false,
-    "slot": "body",
-    "who": "Boy"
-   },
-   {
-    "def": "DEF 17",
-    "free": false,
     "graphic": 129,
-    "index": 1,
-    "mine": true,
-    "name": "Kung Fu Dress",
+    "front": false,
     "other": false,
-    "picked": true,
-    "slot": "body",
-    "who": "Girl"
+    "y": "97px",
+    "def": "DEF 3",
+    "index": 0,
+    "who": "Girl",
+    "free": false,
+    "slot": "head",
+    "mine": true,
+    "icon": "asset:ui/helm.png",
+    "name": "Hair Ribbon"
    },
    {
-    "def": "DEF 7",
-    "free": false,
-    "graphic": 129,
-    "index": 2,
-    "mine": false,
-    "name": "Midge Robe",
-    "other": true,
+    "x": "236px",
     "picked": false,
-    "slot": "body",
-    "who": "Sprite"
+    "graphic": 129,
+    "front": false,
+    "other": true,
+    "y": "27px",
+    "def": "DEF 10",
+    "index": 1,
+    "who": "Sprite",
+    "free": false,
+    "slot": "head",
+    "mine": false,
+    "icon": "asset:ui/helm.png",
+    "name": "Quill Cap"
+   },
+   {
+    "x": "386px",
+    "picked": false,
+    "graphic": 129,
+    "front": false,
+    "other": true,
+    "y": "97px",
+    "def": "DEF 13",
+    "index": 2,
+    "who": "Boy",
+    "free": false,
+    "slot": "head",
+    "mine": false,
+    "icon": "asset:ui/helm.png",
+    "name": "Steel Cap"
+   },
+   {
+    "x": "230px",
+    "picked": true,
+    "graphic": 129,
+    "front": true,
+    "other": false,
+    "y": "161px",
+    "def": "DEF 5",
+    "index": 3,
+    "who": "",
+    "free": true,
+    "slot": "head",
+    "mine": false,
+    "icon": "asset:ui/helm.png",
+    "name": "Rabite Cap"
    }
   ],
-  "key": "body",
-  "question": "Put Kung Fu Dress on the girl?",
-  "slot": "BODY"
+  "graphic": 129,
+  "def": "DEF 5",
+  "index": 3,
+  "wearing": "Now wearing Hair Ribbon DEF 3",
+  "chosen": true,
+  "slot": "HEAD",
+  "key": "head",
+  "slotName": "Head",
+  "title": "Rabite Cap"
  },
- "_writePerm": 0,
- "_writePermLabel": "NOT ASKED"
+ "gear": [
+  {
+   "title": "Head",
+   "icon": "asset:ui/helm.png",
+   "items": [
+    {
+     "worn": true,
+     "whoText": "worn by Girl",
+     "name": "Hair Ribbon",
+     "spare": false,
+     "color": "#e07fb0",
+     "who": "Girl"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Sprite",
+     "name": "Quill Cap",
+     "spare": false,
+     "color": "#6fa8dc",
+     "who": "Sprite"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Boy",
+     "name": "Steel Cap",
+     "spare": false,
+     "color": "#d9634c",
+     "who": "Boy"
+    },
+    {
+     "worn": false,
+     "whoText": "spare",
+     "name": "Rabite Cap",
+     "spare": true,
+     "color": "#8c98c8",
+     "who": ""
+    }
+   ]
+  },
+  {
+   "title": "Body",
+   "icon": "asset:ui/vest.png",
+   "items": [
+    {
+     "worn": true,
+     "whoText": "worn by Boy",
+     "name": "Chain Vest",
+     "spare": false,
+     "color": "#d9634c",
+     "who": "Boy"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Girl",
+     "name": "Kung Fu Dress",
+     "spare": false,
+     "color": "#e07fb0",
+     "who": "Girl"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Sprite",
+     "name": "Midge Robe",
+     "spare": false,
+     "color": "#6fa8dc",
+     "who": "Sprite"
+    }
+   ]
+  },
+  {
+   "title": "Arms",
+   "icon": "asset:ui/wrist.png",
+   "items": [
+    {
+     "worn": true,
+     "whoText": "worn by Boy",
+     "name": "Power Wrist",
+     "spare": false,
+     "color": "#d9634c",
+     "who": "Boy"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Girl",
+     "name": "Wristband",
+     "spare": false,
+     "color": "#e07fb0",
+     "who": "Girl"
+    },
+    {
+     "worn": true,
+     "whoText": "worn by Sprite",
+     "name": "Elbow Pad",
+     "spare": false,
+     "color": "#6fa8dc",
+     "who": "Sprite"
+    },
+    {
+     "worn": false,
+     "whoText": "spare",
+     "name": "Cobra Bracelet",
+     "spare": true,
+     "color": "#8c98c8",
+     "who": ""
+    }
+   ]
+  }
+ ],
+ "weapons": [
+  {
+   "whoText": "",
+   "owned": true,
+   "name": "Power Glove",
+   "icon": "asset:ui/glove.png",
+   "level": "Lv 1",
+   "held": false,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "",
+   "kind": "GLOVE"
+  },
+  {
+   "whoText": "in Boy's hand",
+   "owned": true,
+   "name": "Herald Sword",
+   "icon": "asset:ui/sword.png",
+   "level": "Lv 2",
+   "held": true,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "Boy",
+   "kind": "SWORD"
+  },
+  {
+   "whoText": "",
+   "owned": true,
+   "name": "Lode Axe",
+   "icon": "asset:ui/axe.png",
+   "level": "Lv 1",
+   "held": false,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "",
+   "kind": "AXE"
+  },
+  {
+   "whoText": "",
+   "owned": true,
+   "name": "Spear",
+   "icon": "asset:ui/spear.png",
+   "level": "Lv 0",
+   "held": false,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "",
+   "kind": "SPEAR"
+  },
+  {
+   "whoText": "",
+   "owned": true,
+   "name": "Black Whip",
+   "icon": "asset:ui/whip.png",
+   "level": "Lv 1",
+   "held": false,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "",
+   "kind": "WHIP"
+  },
+  {
+   "whoText": "in Girl's hand",
+   "owned": true,
+   "name": "Chobin's Bow",
+   "icon": "asset:ui/bow.png",
+   "level": "Lv 0",
+   "held": true,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "Girl",
+   "kind": "BOW"
+  },
+  {
+   "whoText": "in Sprite's hand",
+   "owned": true,
+   "name": "Chakram",
+   "icon": "asset:ui/boomerang.png",
+   "level": "Lv 1",
+   "held": true,
+   "missing": false,
+   "orbs": [
+    {
+     "on": true
+    },
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "Sprite",
+   "kind": "BOOMERANG"
+  },
+  {
+   "whoText": "",
+   "owned": false,
+   "name": "Not found",
+   "icon": "asset:ui/javelin.png",
+   "level": "",
+   "held": false,
+   "missing": true,
+   "orbs": [
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "who": "",
+   "kind": "JAVELIN"
+  }
+ ],
+ "ringName": "Candy",
+ "seedCount": 1,
+ "seedText": "1/8",
+ "items": [
+  {
+   "countText": "x4",
+   "id": 0,
+   "x": "232px",
+   "y": "161px",
+   "icon": "asset:ui/candy.png",
+   "none": false,
+   "count": 4,
+   "front": true,
+   "name": "Candy"
+  },
+  {
+   "countText": "x3",
+   "id": 1,
+   "x": "115px",
+   "y": "144px",
+   "icon": "asset:ui/chocolate.png",
+   "none": false,
+   "count": 3,
+   "front": false,
+   "name": "Chocolate"
+  },
+  {
+   "countText": "x1",
+   "id": 2,
+   "x": "65px",
+   "y": "92px",
+   "icon": "asset:ui/jam.png",
+   "none": false,
+   "count": 1,
+   "front": false,
+   "name": "Royal Jam"
+  },
+  {
+   "countText": "x4",
+   "id": 3,
+   "x": "115px",
+   "y": "40px",
+   "icon": "asset:ui/walnut.png",
+   "none": false,
+   "count": 4,
+   "front": false,
+   "name": "Faerie Walnut"
+  },
+  {
+   "countText": "x2",
+   "id": 4,
+   "x": "237px",
+   "y": "18px",
+   "icon": "asset:ui/herb.png",
+   "none": false,
+   "count": 2,
+   "front": false,
+   "name": "Medical Herb"
+  },
+  {
+   "countText": "0",
+   "id": 5,
+   "x": "359px",
+   "y": "40px",
+   "icon": "asset:ui/cup.png",
+   "none": true,
+   "count": 0,
+   "front": false,
+   "name": "Cup of Wishes"
+  },
+  {
+   "countText": "x1",
+   "id": 6,
+   "x": "409px",
+   "y": "92px",
+   "icon": "asset:ui/rope.png",
+   "none": false,
+   "count": 1,
+   "front": false,
+   "name": "Magic Rope"
+  },
+  {
+   "countText": "x1",
+   "id": 7,
+   "x": "359px",
+   "y": "144px",
+   "icon": "asset:ui/drum.png",
+   "none": false,
+   "count": 1,
+   "front": false,
+   "name": "Flammie Drum"
+  }
+ ],
+ "ringCount": "4 carried",
+ "seeds": [
+  {
+   "has": true,
+   "color": "#40a0ff",
+   "name": "Water"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Earth"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Wind"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Fire"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Light"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Dark"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Moon"
+  },
+  {
+   "has": false,
+   "color": "#1a2260",
+   "name": "Tree"
+  }
+ ],
+ "miss": [
+  {
+   "risk": false,
+   "id": "dish",
+   "status": "got",
+   "lost": false,
+   "desc": "Get caught by the goblins south of the Water Palace",
+   "tag": "GOT IT",
+   "hint": "",
+   "title": "Main Dish of the Day",
+   "passed": false,
+   "got": true,
+   "hasHint": false,
+   "place": "Water Palace",
+   "open": false
+  },
+  {
+   "risk": false,
+   "id": "damsel",
+   "status": "got",
+   "lost": false,
+   "desc": "Save the girl from the werewolves",
+   "tag": "GOT IT",
+   "hint": "",
+   "title": "Damsel in Distress",
+   "passed": false,
+   "got": true,
+   "hasHint": false,
+   "place": "Haunted Forest",
+   "open": false
+  },
+  {
+   "risk": false,
+   "id": "triffids",
+   "status": "passed",
+   "lost": false,
+   "desc": "Defeat Tropicallo with no one else in your party",
+   "tag": "CHECK RA",
+   "hint": "",
+   "title": "The Night of the Triffids",
+   "passed": true,
+   "got": false,
+   "hasHint": false,
+   "place": "Dwarf Village",
+   "open": false
+  },
+  {
+   "risk": false,
+   "id": "wall",
+   "status": "open",
+   "lost": false,
+   "desc": "Break Wall Face's eyes before its core",
+   "tag": "STILL OPEN",
+   "hint": "Hit both eyes first. The boss can't be fought again.",
+   "title": "Visionless Wall",
+   "passed": false,
+   "got": false,
+   "hasHint": true,
+   "place": "Pandora Ruins",
+   "open": true
+  },
+  {
+   "risk": false,
+   "id": "book",
+   "status": "open",
+   "lost": false,
+   "desc": "See a Mystic Book's secret page",
+   "tag": "STILL OPEN",
+   "hint": "Keep only 1 to 3 enemies on screen and wait for a book to turn to its secret page. Books in later palaces count too.",
+   "title": "Top Secret For Your Eyes Only",
+   "passed": false,
+   "got": false,
+   "hasHint": true,
+   "place": "Ice Palace",
+   "open": true
+  }
+ ],
+ "questMiss": false,
+ "questObj": true,
+ "quest": {
+  "chapter": {
+   "steps": [
+    {
+     "text": "Defeat Fire Gigas",
+     "hint": "Undine's ice magic is the girl and the sprite's best weapon here.",
+     "place": "Underground City",
+     "hasHint": true
+    }
+   ],
+   "n": 6,
+   "label": "NOW",
+   "isNow": true,
+   "place": "Earth Palace",
+   "goal": "Get Gnome, the earth spirit"
+  },
+  "list": [
+   {
+    "mark": "v",
+    "n": 4,
+    "done": true,
+    "now": false,
+    "later": false,
+    "place": "Dwarf Village",
+    "goal": "Free the sprite: defeat Tropicallo"
+   },
+   {
+    "mark": "v",
+    "n": 5,
+    "done": true,
+    "now": false,
+    "later": false,
+    "place": "Water Palace",
+    "goal": "Get Undine, the water spirit"
+   },
+   {
+    "mark": ">",
+    "n": 6,
+    "done": false,
+    "now": true,
+    "later": false,
+    "place": "Earth Palace",
+    "goal": "Get Gnome, the earth spirit"
+   },
+   {
+    "mark": "-",
+    "n": 7,
+    "done": false,
+    "now": false,
+    "later": true,
+    "place": "Upper Land",
+    "goal": "Get Sylphid, the wind spirit"
+   },
+   {
+    "mark": "-",
+    "n": 8,
+    "done": false,
+    "now": false,
+    "later": true,
+    "place": "Ice Country",
+    "goal": "Get Salamando, the fire spirit"
+   },
+   {
+    "mark": "-",
+    "n": 9,
+    "done": false,
+    "now": false,
+    "later": true,
+    "place": "Fire Palace",
+    "goal": "Light the Fire Palace"
+   },
+   {
+    "mark": "-",
+    "n": 10,
+    "done": false,
+    "now": false,
+    "later": true,
+    "place": "Northtown",
+    "goal": "Get Lumina and Shade"
+   }
+  ],
+  "current": 6,
+  "count": "5 of 13"
+ }
 }
