@@ -25,6 +25,8 @@ abstract class CapturePage : PixelPage() {
 
     private var capture: KeyCapture? = null
     private val pads = com.khumam.gbaduo.controls.PadInput()
+    /** The device of the last key or axis a capture saw. */
+    protected var capturedDevice: android.view.InputDevice? = null
     private var onDone: ((Binding?) -> Unit)? = null
     private var overlay: View? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -80,6 +82,7 @@ abstract class CapturePage : PixelPage() {
         val down = event.action == KeyEvent.ACTION_DOWN
         if (event.repeatCount > 0) return true
         pads.onKey(event)
+        capturedDevice = event.device
         finish(c.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.eventTime))
         return true
     }
@@ -88,6 +91,7 @@ abstract class CapturePage : PixelPage() {
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         val c = capture ?: return super.dispatchGenericMotionEvent(event)
         val changes = pads.onMotion(event, useStick = false) ?: return super.dispatchGenericMotionEvent(event)
+        if (changes.isNotEmpty()) capturedDevice = event.device
         for ((code, down) in changes) {
             if (capture !== c) break
             finish(c.onKey(code, down, event.eventTime))

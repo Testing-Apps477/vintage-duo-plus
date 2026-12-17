@@ -89,6 +89,8 @@ class PlayerActivity : Activity() {
     private lateinit var input: InputMapper
     /** Controller axes as keys: an Xbox pad's d-pad hat and triggers, and the left stick as a d-pad. */
     private val padInput = com.khumam.gbaduo.controls.PadInput()
+    /** The controller whose own setup [input] plays with; null is Any controller's. */
+    private var activePad: String? = null
 
     /** Read once as the game starts; see [HardcoreMode]. */
     private val hardcore by lazy { HardcoreMode.enabled(this) }
@@ -846,6 +848,7 @@ class PlayerActivity : Activity() {
             return true
         }
         if (!::input.isInitialized) return false
+        switchPadFor(event)
         return when (val result = input.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.repeatCount)) {
             com.khumam.gbaduo.emu.KeyResult.Ignored -> false
             com.khumam.gbaduo.emu.KeyResult.Consumed -> { requestCompanionDraw(); true }
@@ -867,6 +870,20 @@ class PlayerActivity : Activity() {
                 true
             }
         }
+    }
+
+    /**
+     * A key from a controller with a setup of its own (Settings > Controller) switches the game to that setup, and a
+     * key from one without switches back to Any controller's. Says so for a moment when it changes.
+     */
+    private fun switchPadFor(event: KeyEvent) {
+        val id = com.khumam.gbaduo.controls.PadProfiles.idOf(event.device) ?: return
+        val use = id.takeIf { ControlPrefs.hasPad(this, it) }
+        if (use == activePad) return
+        activePad = use
+        input.useScheme(ControlPrefs.load(this, Console.current, use).forConsole(Console.current))
+        val name = event.device?.name ?: return
+        playerNotes?.show(getString(if (use != null) R.string.controls_pad_switched_own else R.string.controls_pad_switched_any, name))
     }
 
     /** The views frame smoothing runs on: the game's, and the DS's other screens. */

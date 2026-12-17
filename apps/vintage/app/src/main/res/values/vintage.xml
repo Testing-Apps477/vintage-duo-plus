@@ -67,6 +67,25 @@
     <string name="controls_use_global">Use global</string>
     <string name="controls_global_note">Every console uses this unless you give it its own profile.</string>
     <string name="controls_uses_global">%s plays with the global setup for now.</string>
+    <string name="controls_pad_title">Controller</string>
+    <string name="controls_pad_any">Any controller</string>
+    <string name="controls_pad_any_row">Any controller: for pads without their own setup</string>
+    <string name="controls_pad_note">Each controller can have its own buttons and hotkeys. It switches automatically when that controller is used. Others use "Any controller".</string>
+    <string name="controls_pad_own">%s: own buttons</string>
+    <string name="controls_pad_uses_any">%s: uses Any controller</string>
+    <string name="controls_pad_row_own">%1$s · %2$s · own buttons and hotkeys</string>
+    <string name="controls_pad_row_any">%1$s · %2$s · uses Any controller</string>
+    <string name="controls_pad_connected">Connected</string>
+    <string name="controls_pad_away">Not connected</string>
+    <string name="controls_pad_new">+ Press a button on a new controller…</string>
+    <string name="controls_pad_new_what">a new controller</string>
+    <string name="controls_pad_not_pad">That button isn\'t on a controller</string>
+    <string name="controls_pad_started">%s now has its own setup, copied from Any controller</string>
+    <string name="controls_pad_delete">Delete this controller\'s setup</string>
+    <string name="controls_pad_delete_ask">Delete %s\'s own buttons and hotkeys? It goes back to Any controller.</string>
+    <string name="controls_pad_delete_yes">Delete</string>
+    <string name="controls_pad_switched_own">%s · its own buttons</string>
+    <string name="controls_pad_switched_any">%s · Any controller setup</string>
     <string name="ff_speed_value">%dx</string>
 
     <!-- Library: the pack browser, the platform tabs, renaming a game. -->
