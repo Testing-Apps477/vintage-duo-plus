@@ -36,13 +36,15 @@ class HotkeysActivity : CapturePage() {
     private val values = mutableMapOf<HotkeyAction, TextView>()
     /** Set when editing a console's own profile; null is the global setup. */
     private val console by lazy { com.khumam.gbaduo.emu.Console.byId(intent.getStringExtra(ControllerActivity.EXTRA_CONSOLE)) }
+    /** Set when editing a controller's own setup; null is Any controller. */
+    private val pad by lazy { intent.getStringExtra(ControllerActivity.EXTRA_PAD) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        page(ControllerActivity.titleFor(this, R.string.controls_hotkeys_title, console), listOf("▲ ▼" to "Choose", "A" to "Change", "Y" to "Clear", "B" to "Back"))
+        page(ControllerActivity.titleFor(this, R.string.controls_hotkeys_title, console, pad), listOf("▲ ▼" to "Choose", "A" to "Change", "Y" to "Clear", "B" to "Back"))
         // Results show here (and as a toast); the "press a button" prompt is a modal.
         addStatus(top = 0)
-        scheme = console?.let { ControlPrefs.loadOwn(this, it) } ?: ControlPrefs.loadGlobal(this)
+        scheme = console?.let { ControlPrefs.loadOwn(this, it, pad) } ?: ControlPrefs.loadGlobal(this, pad)
 
         val (hotkeyCard, hotkeyText) = menuCard(R.drawable.ic_settings, Pixel.PINK,
             getString(R.string.controls_hotkey_button), "") { changeHotkeyButton() }
@@ -80,7 +82,7 @@ class HotkeysActivity : CapturePage() {
 
     private fun save(next: ControlScheme) {
         scheme = next
-        ControlPrefs.save(this, scheme, console)
+        ControlPrefs.save(this, scheme, console, pad)
         render()
     }
 

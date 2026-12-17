@@ -31,7 +31,7 @@ sealed interface KeyResult {
  * hotkey button that's also a game button reaches it as a short tap when released alone.
  */
 class InputMapper(
-    private val scheme: ControlScheme = ControlScheme.DEFAULT,
+    private var scheme: ControlScheme = ControlScheme.DEFAULT,
     /** Monotonic nanoseconds; a test passes its own. */
     private val clock: () -> Long = System::nanoTime,
 ) {
@@ -138,6 +138,25 @@ class InputMapper(
         if (!down && rewindHeld) rewindGraceUntil = clock() + REWIND_RELEASE_GRACE_NANOS
         rewindHeld = down
         rewindKey = if (down) keyCode else null
+    }
+
+    /**
+     * Plays with [next] from now on (another controller, with a setup of its own, was picked up). Keys held on the old
+     * one are lifted; the touch controller's are kept.
+     */
+    fun useScheme(next: ControlScheme) {
+        scheme = next
+        pressed = 0
+        ffHeld = false
+        ffToggled = false
+        hotkeyDown = false
+        comboUsed = false
+        ffKey = null
+        rewindHeld = false
+        rewindGraceUntil = clock()
+        rewindKey = null
+        swallowed.clear()
+        tapFrames.set(0)
     }
 
     /**

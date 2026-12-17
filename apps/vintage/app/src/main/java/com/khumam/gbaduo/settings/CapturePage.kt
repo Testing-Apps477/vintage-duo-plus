@@ -24,6 +24,9 @@ import com.khumam.gbaduo.library.ui.Pixel
 abstract class CapturePage : PixelPage() {
 
     private var capture: KeyCapture? = null
+    private val pads = com.khumam.gbaduo.controls.PadInput()
+    /** The device of the last key or axis a capture saw. */
+    protected var capturedDevice: android.view.InputDevice? = null
     private var onDone: ((Binding?) -> Unit)? = null
     private var overlay: View? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -53,6 +56,7 @@ abstract class CapturePage : PixelPage() {
     protected fun beginCapture(capture: KeyCapture, what: String, done: (Binding?) -> Unit) {
         this.capture = capture
         onDone = done
+        pads.releaseAll()
         showPrompt(what)
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 100)
@@ -77,7 +81,21 @@ abstract class CapturePage : PixelPage() {
         val c = capture ?: return super.dispatchKeyEvent(event)
         val down = event.action == KeyEvent.ACTION_DOWN
         if (event.repeatCount > 0) return true
-        finish(c.onKey(event.keyCode, down, event.eventTime))
+        pads.onKey(event)
+        capturedDevice = event.device
+        finish(c.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.eventTime))
+        return true
+    }
+
+    /** A pad's hat and triggers (an Xbox controller's d-pad, LT and RT) are axes: they're captured as the keys they stand for. */
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        val c = capture ?: return super.dispatchGenericMotionEvent(event)
+        val changes = pads.onMotion(event, useStick = false) ?: return super.dispatchGenericMotionEvent(event)
+        if (changes.isNotEmpty()) capturedDevice = event.device
+        for ((code, down) in changes) {
+            if (capture !== c) break
+            finish(c.onKey(code, down, event.eventTime))
+        }
         return true
     }
 
