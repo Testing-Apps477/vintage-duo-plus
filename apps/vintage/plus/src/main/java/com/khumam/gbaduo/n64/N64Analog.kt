@@ -4,6 +4,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import com.khumam.gbaduo.emu.Console
 import com.khumam.gbaduo.emu.NativeCore
+import com.khumam.gbaduo.emu.NativeLibs
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -21,7 +22,7 @@ object N64Analog {
 
     /** A controller's stick movement; true when it was one (only while an N64 game runs). */
     fun onMotion(event: MotionEvent): Boolean {
-        if (Console.current != Console.N64) return false
+        if (!running) return false
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.actionMasked != MotionEvent.ACTION_MOVE) return false
         fun axis(id: Int): Float {
             val value = event.getAxisValue(id)
@@ -52,8 +53,15 @@ object N64Analog {
         }
     }
 
+    /**
+     * True once the N64 library is the one loaded. Not [Console.current]: before a game starts that is the console
+     * played last, and calling into NativeCore then would load the N64 library for another console's game, which
+     * makes the player start over in a new process, again and again.
+     */
+    private val running: Boolean get() = NativeLibs.loaded == Console.N64
+
     private fun publish(stick: Int) {
-        if (Console.current != Console.N64) return
+        if (!running) return
         val p = pad[stick]
         val t = touch[stick]
         val use = if (hypot(t[0], t[1]) > hypot(p[0], p[1])) t else p

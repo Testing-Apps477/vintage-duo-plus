@@ -19,7 +19,7 @@ object SmoothingSettings {
     )
 
     val strengths = listOf("Careful", "Normal", "Bold")
-    val rates = listOf(120, 60)
+    val rates = listOf(120, 90, 60)
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -33,8 +33,11 @@ object SmoothingSettings {
         prefs(context).edit().putBoolean(key(console), on).apply()
     }
 
-    /** The most screen refreshes a second to ask for while smoothing: 120 or 60. */
+    /** The screen refreshes a second to ask for while smoothing: 120, 90 or 60 (the picture is made at that rate). */
     fun rate(context: Context): Int = prefs(context).getInt(KEY_RATE, 120).takeIf { it in rates } ?: 120
+
+    /** The next rate in [rates], for a row that steps through them. */
+    fun nextRate(rate: Int): Int = rates[(rates.indexOf(rate) + 1).mod(rates.size)]
 
     fun setRate(context: Context, rate: Int) {
         prefs(context).edit().putInt(KEY_RATE, rate).apply()

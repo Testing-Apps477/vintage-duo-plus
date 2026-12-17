@@ -241,8 +241,8 @@ class SettingsActivity : PixelPage() {
             }
         }
         val rate = settings.rate(this)
-        rows += "Screen rate: up to $rate Hz" to {
-            settings.setRate(this, if (rate == 120) 60 else 120)
+        rows += "Frame rate: $rate fps" to {
+            settings.setRate(this, settings.nextRate(rate))
             chooseSmoothing(settings.consoles.size)
         }
         val strength = settings.strength(this)
