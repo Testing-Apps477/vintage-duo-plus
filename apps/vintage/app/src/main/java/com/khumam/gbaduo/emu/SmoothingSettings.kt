@@ -12,6 +12,15 @@ object SmoothingSettings {
     private const val KEY_STRENGTH = "strength"
     private const val KEY_NOTICE = "notice"
 
+    /** How each game is smoothed: Auto (by console), 2D (sprites and tiles, see [SpriteSmoother]) or 3D ([FrameSmoother]). */
+    val modes = listOf("Auto", "2D", "3D")
+
+    /** The game being played (its CRC-32), for its own Auto / 2D / 3D choice. Set when a game starts. */
+    @Volatile var game: Long = 0L
+
+    /** Consoles whose games Auto treats as 3D; the rest are smoothed as 2D. */
+    private val auto3d = setOf(Console.N64, Console.PSX, Console.NDS)
+
     /** The consoles offered (in Settings' order) and their on/off default. */
     val consoles: List<Pair<Console, Boolean>> = listOf(
         Console.N64 to true, Console.PSX to true, Console.NDS to false,
@@ -57,11 +66,28 @@ object SmoothingSettings {
         prefs(context).edit().putBoolean(KEY_NOTICE, on).apply()
     }
 
+    private fun modeKey(game: Long) = "mode_%08x".format(game)
+
+    /** This game's choice: 0 Auto, 1 2D, 2 3D. */
+    fun mode(context: Context, game: Long = this.game): Int = prefs(context).getInt(modeKey(game), 0).coerceIn(0, 2)
+
+    fun setMode(context: Context, mode: Int, game: Long = this.game) {
+        prefs(context).edit().putInt(modeKey(game), mode.coerceIn(0, 2)).apply()
+    }
+
+    /** True when this game is smoothed the 2D way, by its own choice or by its console's. */
+    fun sprites(context: Context, console: Console = Console.current): Boolean = when (mode(context)) {
+        1 -> true
+        2 -> false
+        else -> console !in auto3d
+    }
+
     /** Applies the current console's choice to [views] (the game's view, and the DS's other screens). */
     fun apply(context: Context, views: List<GameView>) {
         val on = enabled(context, Console.current)
         val rate = rate(context)
         val strength = strength(context)
-        views.forEach { it.setSmoothing(on, rate, strength) }
+        val sprites = sprites(context)
+        views.forEach { it.setSmoothing(on, rate, strength, sprites) }
     }
 }

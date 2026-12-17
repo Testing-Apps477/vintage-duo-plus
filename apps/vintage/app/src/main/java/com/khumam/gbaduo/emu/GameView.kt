@@ -140,8 +140,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      * refreshes a second (60 or 120, as the screen allows) and [strength] (0 careful, 1 normal, 2 bold) is how readily
      * a found motion is trusted. Thread-safe.
      */
-    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1) {
+    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false) {
         renderer.smoothStrength = strength
+        renderer.smoothSprites = sprites
         smoothRate = rate.toFloat()
         smoothing = on
         renderer.smoothRequested = on
@@ -353,8 +354,11 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         @Volatile var zoomRequested = false
         @Volatile var smoothRequested = false
         @Volatile var smoothStrength = 1
+        @Volatile var smoothSprites = false  // a 2D game's own smoothing (see [SpriteSmoother]) instead of the 3D one
 
-        private val smoother = FrameSmoother()
+        private val smoother3d = FrameSmoother()
+        private val smoother2d = SpriteSmoother()
+        private var smoothingSprites = false // which of the two holds the frames now
         private var smoothedSeq = -1L    // the different frame the smoother has last been given
         private var smoothActive = false
         private var smoothKey = -2L     // counts down per smoothed picture, so the library chain filters each one
@@ -463,7 +467,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             chain = 0L
             chainSeq = -1L
             uploadedSeq = -1L
-            smoother.contextLost()
+            smoother3d.contextLost()
+            smoother2d.contextLost()
             smoothedSeq = -1L
             smoothActive = false
             uploadedWidth = 0
@@ -583,22 +588,36 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             val raw = texture
             var pictureSeq = uploadedSeq
             if (smoothRequested && es3) {
+                val sprites = smoothSprites
+                if (sprites != smoothingSprites) {
+                    // Switched between the 2D and 3D smoothing: the other starts from the next frame.
+                    if (smoothingSprites) smoother2d.reset() else smoother3d.reset()
+                    smoothingSprites = sprites
+                    smoothedSeq = -1L
+                }
                 if (glDistinctSeq != smoothedSeq) {
                     smoothedSeq = glDistinctSeq
-                    smoother.strength = smoothStrength
-                    smoothActive = smoother.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                    smoothActive = if (sprites) {
+                        smoother2d.strength = smoothStrength
+                        smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                    } else {
+                        smoother3d.strength = smoothStrength
+                        smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                    }
                     FrameStats.smoothPush()
                 }
                 val now = drawClock.tick()
-                val smoothed = if (smoothActive) smoother.render(now) else 0
+                val smoothed = if (!smoothActive) 0 else if (sprites) smoother2d.render(now) else smoother3d.render(now)
+                val idle = if (sprites) smoother2d.idle(now) else smoother3d.idle(now)
                 if (smoothed != 0) {
                     texture = smoothed
                     pictureSeq = smoothKey--
                 }
-                if (!smoothActive || smoother.idle(now)) setContinuous(false)
+                if (!smoothActive || idle) setContinuous(false)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             } else if (smoothedSeq != -1L) {
-                smoother.reset()
+                smoother3d.reset()
+                smoother2d.reset()
                 smoothedSeq = -1L
                 smoothActive = false
             }
