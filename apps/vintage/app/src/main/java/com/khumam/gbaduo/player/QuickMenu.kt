@@ -34,10 +34,8 @@ class QuickMenu(
     private val onPerformance: (((() -> Unit)) -> Unit)? = null,
     /** DS single-screen: the screen layout's current name, and the list to pick another from (calls back when closed). */
     private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
-    /** Frame smoothing's row: its label now, and the switch (on or off at once, the game resumes). */
-    private val smoothing: Pair<() -> String, () -> Unit>? = null,
-    /** The smoothing frame rate's row: its label now, and the step to the next rate (the menu stays open). */
-    private val smoothingRate: Pair<() -> String, () -> Unit>? = null,
+    /** Frame smoothing's row: its label now, and its own screen (off, or on at 60, 90 or 120 fps; calls back when closed). */
+    private val smoothing: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
 ) {
     private var ffSpeed = FastForwardSpeed.get(context)
     private var shader = initialShader
@@ -84,8 +82,12 @@ class QuickMenu(
                     open { externalMenuShowing = false; emu.paused = false }
                 })
             }
-            if (on(QuickMenuItem.SMOOTHING)) smoothing?.let { (label, toggle) -> add(label() to { toggle(); emu.paused = false }) }
-            if (on(QuickMenuItem.SMOOTHING)) smoothingRate?.let { (label, step) -> add(label() to { step(); show() }) }
+            if (on(QuickMenuItem.SMOOTHING)) smoothing?.let { (label, open) ->
+                add(label() to {
+                    externalMenuShowing = true
+                    open { externalMenuShowing = false; emu.paused = false }
+                })
+            }
             if (on(QuickMenuItem.SHADER)) add(context.getString(R.string.shader_label, shader.displayName) to ::showShaderPicker)
             if (on(QuickMenuItem.TILT)) add(context.getString(R.string.tilt_label, tilt.displayName) to ::showTiltPicker)
             if (on(QuickMenuItem.SCALING)) add(context.getString(if (integerScaling) R.string.scale_label_on else R.string.scale_label_off) to ::toggleIntegerScaling)

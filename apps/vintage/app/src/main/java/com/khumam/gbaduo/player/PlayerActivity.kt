@@ -547,9 +547,7 @@ class PlayerActivity : Activity() {
                                     { done: () -> Unit -> DsLayout.showMenu(this@PlayerActivity, host, screens, done) })
                             }
                         },
-                        smoothing = Pair({ smoothingLabel() }, { toggleSmoothing(notice = false) }),
-                        smoothingRate = Pair({ "Smoothing frame rate: ${com.khumam.gbaduo.emu.SmoothingSettings.rate(this@PlayerActivity)} fps" },
-                            { nextSmoothingRate() }),
+                        smoothing = Pair({ smoothingLabel() }, { done: () -> Unit -> showSmoothingMenu(done) }),
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -886,12 +884,37 @@ class PlayerActivity : Activity() {
         if (notice && settings.notice(this)) playerNotes?.show(if (on) "Frame smoothing on" else "Frame smoothing off")
     }
 
-    /** Steps the smoothing frame rate (120, 90, 60) and applies it at once. */
-    private fun nextSmoothingRate() {
-        val gameView = findViewById<GameView>(R.id.game_view) ?: return
+    /**
+     * Frame smoothing's own screen from the quick menu: off, or on at 60, 90 or 120 fps, each picked directly, and
+     * how bold the motion matching is. Applies at once; [done] when closed.
+     */
+    private fun showSmoothingMenu(done: () -> Unit) {
+        val gameView = findViewById<GameView>(R.id.game_view) ?: return done()
         val settings = com.khumam.gbaduo.emu.SmoothingSettings
-        settings.setRate(this, settings.nextRate(settings.rate(this)))
-        settings.apply(this, smoothingViews(gameView))
+        val on = settings.enabled(this, Console.current)
+        val rate = settings.rate(this)
+        fun choose(enable: Boolean, newRate: Int) {
+            settings.setEnabled(this, Console.current, enable)
+            if (enable) settings.setRate(this, newRate)
+            settings.apply(this, smoothingViews(gameView))
+            singleScreen?.setSmoothingShown(enable)
+            done()
+        }
+        val rows = ArrayList<Pair<String, () -> Unit>>()
+        rows += (if (!on) "▶ Off" else "Off") to { choose(false, rate) }
+        for (r in settings.rates.sortedDescending()) {
+            val label = "On: $r fps"
+            rows += (if (on && r == rate) "▶ $label" else label) to { choose(true, r) }
+        }
+        val strength = settings.strength(this)
+        rows += "Motion matching: ${settings.strengths[strength]}" to {
+            settings.setStrength(this, (strength + 1) % settings.strengths.size)
+            settings.apply(this, smoothingViews(gameView))
+            showSmoothingMenu(done)
+        }
+        rows += "Back" to done
+        val focus = if (!on) 0 else 1 + settings.rates.sortedDescending().indexOf(rate).coerceAtLeast(0)
+        PixelMenuDialog(this, "Frame smoothing", rows, focusIndex = focus).apply { setOnCancelListener { done() } }.show()
     }
 
     /** Puts the companion over the game, hidden until the hotkey or the quick menu calls it up. */
