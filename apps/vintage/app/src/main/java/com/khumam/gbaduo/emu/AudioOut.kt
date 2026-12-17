@@ -171,7 +171,10 @@ class AudioOut(
             lastSpeed = speed
         }
         val frames = NativeCore.audio(scratch)
-        if (frames <= 0) return
+        if (frames <= 0) {
+            FrameStats.noAudio()
+            return
+        }
         if (speed <= 1) {
             val queuedBefore = queued()
             val underruns = runCatching { track.underrunCount }.getOrDefault(lastUnderruns)
@@ -181,8 +184,10 @@ class AudioOut(
             // Ran dry (a long stall on a slow device): put the slack back, or every later frame would crackle too.
             if (queuedBefore <= 0) prime(targetFrames / 2)
             // DS: never wait on the speaker: the game keeps its own time and the rate control keeps the buffer level.
+            val writeStart = System.nanoTime()
             val done = if (dsMode) track.write(scratch, 0, frames * 2, AudioTrack.WRITE_NON_BLOCKING)
             else track.write(scratch, 0, frames * 2)
+            FrameStats.audio(queuedBefore, targetFrames, sampleRate, ranDry, System.nanoTime() - writeStart)
             if (done > 0) written += done / 2
             steer()
             return

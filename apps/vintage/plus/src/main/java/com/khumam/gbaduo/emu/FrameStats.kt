@@ -1,16 +1,46 @@
 package com.khumam.gbaduo.emu
 
 /**
- * Where a frame's time goes, for the performance overlay (FPS + CPU): the emulated DS's own time (melonDS running one
- * frame) and the whole frame's work on the emu thread (the DS, sound, screens and companion), averaged over the last
- * second, and how many frames went over the time they had. Written on the emu thread, read on the main thread.
+ * Where a frame's time goes, for the performance overlay (FPS + CPU), averaged over the last second:
+ * - the emulated console's own time (the core running one frame) and the whole frame's work on the emu thread, and how
+ *   many frames went over the time they had;
+ * - the sound: how much is queued for the speaker against what it aims for, how often it ran dry, how long writes
+ *   waited on it, and how many frames gave no sound;
+ * - the screen: pictures drawn a second, refreshes missed (a gap of over 1.5 refreshes), the longest gap;
+ * - frame smoothing: new frames it got a second, and the GPU's time for finding the motion and for each picture.
+ * Written on the emu and GL threads, read on the main thread; a second's numbers may be a frame off, which is fine here.
  */
 object FrameStats {
+    @Volatile var label = "Core"
+
     @Volatile private var coreSum = 0L
     @Volatile private var coreCount = 0
     @Volatile private var workSum = 0L
     @Volatile private var workCount = 0
     @Volatile private var late = 0
+
+    @Volatile private var queuedSum = 0L
+    @Volatile private var queuedCount = 0
+    @Volatile private var queuedMin = Long.MAX_VALUE
+    @Volatile private var targetFrames = 0
+    @Volatile private var audioRate = 0
+    @Volatile private var dry = 0
+    @Volatile private var silent = 0
+    @Volatile private var waitSum = 0L
+    @Volatile private var waitMax = 0L
+
+    @Volatile private var draws = 0
+    @Volatile private var missed = 0
+    @Volatile private var gapMax = 0L
+    @Volatile private var lastDraw = 0L
+    @Volatile private var smoothing = false
+    @Volatile private var pushes = 0
+    @Volatile private var motionSum = 0L
+    @Volatile private var motionCount = 0
+    @Volatile private var motionMax = 0L
+    @Volatile private var pictureSum = 0L
+    @Volatile private var pictureCount = 0
+    @Volatile private var pictureMax = 0L
 
     fun core(nanos: Long) {
         coreSum += nanos
@@ -23,13 +53,81 @@ object FrameStats {
         if (nanos > budgetNanos) late++
     }
 
-    /** "DS 4.1 ms  frame 6.0 ms  late 0" since the last call, then starts over; null before any frame. */
+    /** One write to the speaker: [queued] frames were waiting before it, the aim is [target], [rate] frames a second. */
+    fun audio(queued: Long, target: Int, rate: Int, ranDry: Boolean, waitNanos: Long) {
+        queuedSum += queued
+        queuedCount++
+        if (queued < queuedMin) queuedMin = queued
+        targetFrames = target
+        audioRate = rate
+        if (ranDry) dry++
+        waitSum += waitNanos
+        if (waitNanos > waitMax) waitMax = waitNanos
+    }
+
+    /** A frame that gave the speaker no sound. */
+    fun noAudio() {
+        silent++
+    }
+
+    /** A picture drawn at [now] (System.nanoTime); [refreshNanos]: the time one screen refresh should take. */
+    fun draw(now: Long, refreshNanos: Long, smoothingOn: Boolean) {
+        val gap = now - lastDraw
+        if (lastDraw != 0L && gap < 1_000_000_000L) {
+            draws++
+            if (gap > refreshNanos * 3 / 2) missed++
+            if (gap > gapMax) gapMax = gap
+        }
+        lastDraw = now
+        smoothing = smoothingOn
+    }
+
+    fun smoothPush() {
+        pushes++
+    }
+
+    fun motionGpu(nanos: Long) {
+        motionSum += nanos
+        motionCount++
+        if (nanos > motionMax) motionMax = nanos
+    }
+
+    fun pictureGpu(nanos: Long) {
+        pictureSum += nanos
+        pictureCount++
+        if (nanos > pictureMax) pictureMax = nanos
+    }
+
+    /** The lines since the last call, then starts over; null before any frame. */
     fun line(): String? {
         val cc = coreCount
         val wc = workCount
         if (cc == 0 || wc == 0) return null
-        val text = "DS %.1f ms  frame %.1f ms  late %d".format(coreSum / cc / 1e6, workSum / wc / 1e6, late)
+        val ms = { nanos: Long -> nanos / 1e6 }
+        val lines = mutableListOf(
+            "%s %.1f ms  frame %.1f ms  late %d".format(label, ms(coreSum / cc), ms(workSum / wc), late),
+        )
+        val qc = queuedCount
+        if (qc > 0 && audioRate > 0) {
+            val toMs = { frames: Long -> frames * 1000.0 / audioRate }
+            lines += "Sound %.0f ms (low %.0f, aim %.0f)  dry %d  silent %d  wait %.1f/%.1f ms".format(
+                toMs(queuedSum / qc), toMs(queuedMin), toMs(targetFrames.toLong()), dry, silent,
+                ms(waitSum / qc), ms(waitMax),
+            )
+        }
+        if (draws > 0) {
+            var screen = "Screen %d/s  missed %d  gap %.0f ms".format(draws, missed, ms(gapMax))
+            if (smoothing) {
+                screen += "  smooth %d new/s".format(pushes)
+                if (motionCount > 0) screen += "  GPU motion %.1f/%.1f ms".format(ms(motionSum / motionCount), ms(motionMax))
+                if (pictureCount > 0) screen += "  picture %.1f/%.1f ms".format(ms(pictureSum / pictureCount), ms(pictureMax))
+            }
+            lines += screen
+        }
         coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0
-        return text
+        queuedSum = 0; queuedCount = 0; queuedMin = Long.MAX_VALUE; dry = 0; silent = 0; waitSum = 0; waitMax = 0
+        draws = 0; missed = 0; gapMax = 0; pushes = 0
+        motionSum = 0; motionCount = 0; motionMax = 0; pictureSum = 0; pictureCount = 0; pictureMax = 0
+        return lines.joinToString("\n")
     }
 }

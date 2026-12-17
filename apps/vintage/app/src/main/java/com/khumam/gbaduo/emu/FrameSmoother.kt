@@ -15,6 +15,10 @@ private const val WORK_SIDE = 160
 /** Levels of the motion search, each half the size of the one before (level 0 is the work size). */
 private const val LEVELS = 4
 
+/** GL_EXT_disjoint_timer_query's names (not in GLES30). */
+private const val TIME_ELAPSED = 0x88BF
+private const val GPU_DISJOINT = 0x8FBB
+
 /** The shortest gap between two frames that is smoothed, and the longest: longer is a pause, a load or a cut. */
 private const val MIN_INTERVAL = 1_000_000_000L / 125
 private const val MAX_INTERVAL = 1_000_000_000L / 6
@@ -168,6 +172,7 @@ uniform float uK;
 uniform vec4 uValid;
 out vec2 vSrc;
 out float vQ;
+out float vOut;
 """ + CODEC + """
 void main() {
     ivec2 c = ivec2(gl_VertexID % uSize.x, gl_VertexID / uSize.x);
@@ -175,7 +180,7 @@ void main() {
     vec2 h = decodeH(texelFetch(uField, c, 0));
     vSrc = p / uWork;
     vQ = texelFetch(uQual, c, 0).r;
-    if (any(lessThan(vSrc, uValid.xy)) || any(greaterThan(vSrc, uValid.zw))) vQ = 1.0;
+    vOut = any(lessThan(vSrc, uValid.xy)) || any(greaterThan(vSrc, uValid.zw)) ? 1.0 : 0.0;
     gl_Position = vec4(((p + uK * h) / uWork) * 2.0 - 1.0, 0.0, 1.0);
 }
 """
@@ -190,8 +195,12 @@ uniform vec2 uStretch;
 uniform vec2 uTrust;
 in vec2 vSrc;
 in float vQ;
+in float vOut;
 out vec4 o;
 void main() {
+    // A triangle reaching into the picture's black border (or past its edge) isn't drawn at all: dragged along, the
+    // border would smear into the picture. The other frame's view fills in there.
+    if (vOut > 0.0) discard;
     vec2 jx = dFdx(vSrc) * uFrameSize;
     vec2 jy = dFdy(vSrc) * uFrameSize;
     float area = abs(jx.x * jy.y - jx.y * jy.x);
@@ -289,6 +298,10 @@ class FrameSmoother {
     private var meshCount = 0
     private var out = 0
     private var outFbo = 0
+    // GPU time of finding the motion (0) and of one picture (1), for the performance overlay; where the GPU can say.
+    private var timing = false
+    private val queries = IntArray(2)
+    private val pending = BooleanArray(2)
 
     private var newerAt = 0L            // when the newer frame came
     private var interval = 0L           // the gap between the two frames; 0: don't smooth between them
@@ -313,6 +326,7 @@ class FrameSmoother {
         frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0)
         for (a in listOf(found, foundFbos, last, lastFbos, doubt, doubtFbos, moved, movedFbos)) a.fill(0)
         luma = 0; lumaFbo = 0; out = 0; outFbo = 0; linear = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
+        queries.fill(0); pending.fill(false); timing = false
         locations.clear()
         frameWidth = 0; frameHeight = 0; workWidth = 0; workHeight = 0
         failed = false
@@ -342,7 +356,12 @@ class FrameSmoother {
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
         newerAt = at
         have = (have + 1).coerceAtMost(2)
-        if (have == 2 && interval != 0L) withPlainState { findMotion() } else lastValid = false
+        collectTimes()
+        if (have == 2 && interval != 0L) {
+            val timed = startTimer(0)
+            withPlainState { findMotion() }
+            endTimer(0, timed)
+        } else lastValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         return true
     }
@@ -357,7 +376,10 @@ class FrameSmoother {
         val t = ((now - newerAt).toDouble() / interval).coerceIn(0.0, 1.0).toFloat()
         if (t >= 0.999f) return frames[1]
         if (t <= 0.001f) return frames[0]
+        collectTimes()
+        val timed = startTimer(1)
         withPlainState { draw(t) }
+        endTimer(1, timed)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         return out
     }
@@ -411,6 +433,36 @@ class FrameSmoother {
         valid[1].let { GLES20.glUniform4f(loc(c, "uValidB"), it[0], it[1], it[2], it[3]) }
         drawQuad(c)
         unbindSamplers()
+    }
+
+    private fun startTimer(k: Int): Boolean {
+        if (!timing || pending[k]) return false
+        GLES30.glBeginQuery(TIME_ELAPSED, queries[k])
+        return true
+    }
+
+    private fun endTimer(k: Int, started: Boolean) {
+        if (!started) return
+        GLES30.glEndQuery(TIME_ELAPSED)
+        pending[k] = true
+    }
+
+    /** Hands the overlay any GPU times that are in (never waits for one). */
+    private fun collectTimes() {
+        if (!timing) return
+        val value = IntArray(1)
+        for (k in 0..1) {
+            if (!pending[k]) continue
+            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT_AVAILABLE, value, 0)
+            if (value[0] == 0) continue
+            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT, value, 0)
+            pending[k] = false
+            val disjoint = IntArray(1)
+            GLES20.glGetIntegerv(GPU_DISJOINT, disjoint, 0)
+            if (disjoint[0] != 0) continue // the GPU's clock jumped: this time means nothing
+            val nanos = value[0].toLong() and 0xFFFFFFFFL
+            if (k == 0) FrameStats.motionGpu(nanos) else FrameStats.pictureGpu(nanos)
+        }
     }
 
     /** Runs [block] with blending and the scissor off (the screen's drawing may leave them on), then puts them back. */
@@ -548,6 +600,9 @@ class FrameSmoother {
         GLES30.glSamplerParameteri(linear, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES30.glSamplerParameteri(linear, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES30.glSamplerParameteri(linear, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        timing = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
+        if (timing) GLES30.glGenQueries(2, queries, 0)
+        pending.fill(false)
         if (lumaProgram == 0 || flowProgram == 0 || checkProgram == 0 || meshProgram == 0 || composeProgram == 0) {
             failed = true
             composeProgram = 0

@@ -532,6 +532,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            FrameStats.draw(System.nanoTime(), (1_000_000_000.0 / (if (smoothRequested) smoothRate else 60f)).toLong(), smoothRequested)
             updateShader()
 
             var videoWidth: Int
@@ -586,6 +587,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     smoothedSeq = glDistinctSeq
                     smoother.strength = smoothStrength
                     smoothActive = smoother.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                    FrameStats.smoothPush()
                 }
                 val now = drawClock.tick()
                 val smoothed = if (smoothActive) smoother.render(now) else 0
