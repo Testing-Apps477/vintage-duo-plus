@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Draws the pack's art into assets/ui: the leafy green backdrop of the game's preparation / status screens and the
-gold page arrows of its unit screen. Original pixel art in the palette sampled from art/ref/*.png; 1 px = 1ap.
+"""Draws the pack's art into assets/ui: the soft green backdrop of the game's unit / status screens (grass.png, 2 px a
+ap), and the gold arrows of its unit screen (right, left, down). Original art in colours sampled from the game.
 
     python3 art/ui.py
 """
 import os
 import random
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets", "ui")
@@ -48,7 +48,34 @@ def backdrop(w=248, h=216, seed=7):
     im.save(os.path.join(OUT, "leaves.png"))
 
 
-def arrow(name, flip):
+def grass(w=496, h=432, seed=3):
+    """The unit screen's backdrop: blurred light and dark greens, lighter toward the top left."""
+    rnd = random.Random(seed)
+    def noise(cw, ch, blur):
+        im = Image.new("L", (cw, ch))
+        im.putdata([rnd.randrange(256) for _ in range(cw * ch)])
+        return im.resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(blur))
+    a, b = noise(w // 8, h // 8, 9), noise(w // 2, h // 2, 2)
+    stops = [(0, (0x2a, 0x5e, 0x16)), (0.45, (0x44, 0x80, 0x1e)), (0.7, (0x6c, 0xa8, 0x30)), (1, (0xa4, 0xd8, 0x58))]
+    def col(t):
+        for (p, ca), (q, cb) in zip(stops, stops[1:]):
+            if t <= q:
+                u = (t - p) / (q - p)
+                return tuple(int(ca[i] + (cb[i] - ca[i]) * u) for i in range(3)) + (255,)
+        return stops[-1][1] + (255,)
+    pa, pb = a.load(), b.load()
+    lo = min(pa[x, y] for y in range(0, h, 4) for x in range(0, w, 4))
+    hi = max(pa[x, y] for y in range(0, h, 4) for x in range(0, w, 4))
+    out = Image.new("RGBA", (w, h))
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            t = 0.75 * (pa[x, y] - lo) / max(1, hi - lo) + 0.25 * pb[x, y] / 255 + 0.18 * (1 - (x + y) / (w + h)) - 0.08
+            px[x, y] = col(max(0.0, min(1.0, t)))
+    out.save(os.path.join(OUT, "grass.png"))
+
+
+def arrow(name, flip, down=False):
     # 7 x 11 gold chevron with a dark rim, like the "< Items >" arrows
     rows = ["...X...", "..XGX..", ".XGGX..", "XGGHX..", ".XGGX..", "..XGX..", "...X..."]
     rows = ["..X....", ".XGX...", "XGHGX..", "XGGHGX.", "XGGGGGX", "XGGHGX.", "XGHGX..", ".XGX...", "..X...."]
@@ -64,11 +91,14 @@ def arrow(name, flip):
                 px[x, y] = GOLD_HI
     if not flip:
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    if down:
+        im = im.transpose(Image.ROTATE_270)
     im.save(os.path.join(OUT, name))
 
 
 if __name__ == "__main__":
-    backdrop()
+    grass()
     arrow("arrow-r.png", True)
     arrow("arrow-l.png", False)
+    arrow("arrow-d.png", True, down=True)
     print("ok", sorted(os.listdir(OUT)))

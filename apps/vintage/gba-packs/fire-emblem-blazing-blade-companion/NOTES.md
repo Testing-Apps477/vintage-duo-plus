@@ -4,23 +4,34 @@ One pack from two: the pixel-art pages of khumam's **Fire Emblem Companion** 0.1
 ([gba-duo-companions](https://github.com/khumam/gba-duo-companions/tree/main/fire-emblem-companion)) and the Map page
 of the **GBA Duo Companion Builder**'s plain FE7 pack ([levi-soft/gba-duo-companion-builder](https://github.com/levi-soft/gba-duo-companion-builder), GPL-3.0),
 rebuilt on the pixel-art look. Fonts: Jersey 10 and Silkscreen (SIL Open Font License 1.1). The UI art in
-`assets/ui` is khumam's, drawn in code by `art/ui.py`. Portraits, names and icons are read from the player's ROM at
+`assets/ui` is drawn in code by `art/ui.py`. Portraits, names and icons are read from the player's ROM at
 run time; the pack ships none.
 
 Cartridges: USA (`AE7E`) and Europe (`AE7Y`), as the khumam pack. Not device-tested yet.
 
 ## Pages
 
+The look follows the game's own screens (1.3.0): the unit screen's soft green backdrop (`assets/ui/grass.png`, drawn by
+`art/ui.py`), its cream portrait frame and name plate, blue windows with a cream and gold rim, yellow labels and pale
+blue numbers, and "< Personal data > 1/3" page headers. Font: Jersey 10.
+
 | Tab | What |
 |---|---|
-| UNITS | Every recruited unit, 12 a page. Benched units are dimmed; a red badge counts the enemies that can reach a fielded unit. |
-| UNIT 1/2 | Follows the game's cursor: whichever unit it rests on (army, green or enemy) opens here; from another tab the change waits until UNIT is opened. Portrait, class, LV / E / HP, the 9 stats (Str Skl Spd / Lck Def Res / Mov Con Aid), the 5 items with Atk Hit Crt Avo Rng, Equip / Use / Supply, the danger chip. |
-| UNIT 2/2 | Weapon levels, and every support partner: level, points to the next stop, `+N` per turn, `TALK!` when a conversation is ready. |
-| MAP | Every unit on the map in three folding sections (Fielded open; Green and Enemies closed until tapped). Tap a row, or a unit on the map itself (pinch to zoom), and the game's cursor walks to it and UNIT opens it. The danger zone, what the cursor's tile is worth, side counts and turn. |
-| SUPPLY | The convoy by weapon type; tap an item, then Give to the unit open on UNIT. |
-| STATUS | Chapter, objective, turn, funds, sides, the lord, play time; CHAPTER NOTES opens what can be stolen or dropped, villages still to visit, closed chests, doors and shops on the map. |
-| enemy on UNIT | An enemy or green unit opens on UNIT like one of the army, without the game-change buttons; the item it drops is green, the ones a thief can take are gold. |
+| UNITS | The army as the game's unit list: name, class, LV, E, HP, max HP, 10 a page. Benched units are dimmed; a red badge counts the enemies that can reach a fielded unit. Tap a row to open it on UNIT. |
+| UNIT | The game's unit screen, three pages turned by the header arrows: **Personal data** (Str Skill Spd Luck Def Res with bars; Move Con Aid Trv Affin Cond), **Items** (the inventory, Equipment Rng / Atk / Crit / Hit / Avoid; Equip, Use, Give to the convoy, Take from it, which opens SUPPLY for this unit) and **Weapon level** (ranks and supports: level, points, TALK! when a conversation is ready). Portrait, class, LV / E / HP and the equipped weapon on the left. The strip at the bottom steps through the army and says how many enemies can reach the unit. |
+| enemy on UNIT | An enemy or green unit opens on UNIT like one of the army, on the same page, without the game-change buttons: its strip gives its weapon, what it drops (or what a thief can take) and which of the army it can reach this turn. |
+| MAP | Every unit on the map in three folding sections (Fielded and Enemies open, Green closed): mini portrait, name, HP and a short HP bar, a red danger badge. Tap a row, or a unit on the map itself (pinch to zoom), and the game's cursor walks to it; tap the same row again within about two thirds of a second to open it on UNIT. Below the map: what the cursor's tile is worth, the turn, side counts, the Danger toggle and, on fog maps, the Fog toggle. |
+| SUPPLY | The convoy by weapon type; **List** shows every item the army owns, convoy and units alike, with its holder (by item, the convoy's copy first). Tap a convoy item, then Give to the unit open on UNIT. |
+| STATUS | Chapter, goal, turn, funds, play time, and the chapter notes: the guide's hints (tap a line to show it) and what can be stolen or dropped, villages, chests, doors and shops on the map. |
 | gear | Game changes (ask again), danger zone on/off, UNIT follows the cursor on/off. |
+
+**UNIT follows the cursor.** When the game's cursor comes to rest on a unit (any side), that unit opens on UNIT on the
+page UNIT was last left on (`ui.usub`). From any tab but MAP the companion switches to UNIT by itself; from MAP the unit
+is only picked, for when UNIT is next opened.
+
+**Fog.** Enemies the fog hides (state `0x200`) are left out of the list, the map and the danger zone, as in the game.
+On a map with any, MAP shows a Fog toggle (`ui.fogShow`): on, they are listed with a FOG tag, drawn on the map and
+counted in the danger zone.
 
 While you move a unit on the map, a bar at the top of every page says how many enemies could attack the tile under
 the cursor ("Eliwood: 2 enemies can attack this tile"), so you can check before choosing Wait, Attack, Talk...
@@ -86,7 +97,7 @@ only RAM they may touch (`writes`): the player unit table and the convoy. They w
 
 ## Building
 
-    python3 art/layout.py && python3 art/css.py . && python3 art/readability.py .
+    python3 art/ui.py && python3 art/layout.py && python3 art/css.py . && python3 art/readability.py .
 
 Edit `art/layout.py` and `art/style.src.css`, not `layout.json` / `style.css`. `sample-snapshot.json` and
 `assets/_preview/map.png` come from the native harness's made-up chapter (`app/src/test/native/gba_packs_harness.c`)

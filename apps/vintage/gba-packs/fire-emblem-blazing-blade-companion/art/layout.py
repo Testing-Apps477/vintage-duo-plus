@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Writes layout.json: Fire Emblem's unit screen (Personal data 1/3, Items 2/3, Weapon and support level 3/3), the
-army list, the convoy (Supply) and the chapter Status, joined by left / right plates.
+"""Writes layout.json in the look of the game's own screens: the unit screen (Personal data 1/3, Items 2/3, Weapon level
+3/3), the unit list, the map, the convoy (Supply, with List) and the chapter Status, joined by a tab bar.
 Edit here, not layout.json:   python3 art/layout.py
 """
 import json
@@ -41,33 +41,26 @@ def button(cls, on, ch, **kw): return {"type": "button", "class": cls, "onClick"
 def lst(cls, items, tpl, **kw): return {"type": "list", "class": cls, "items": items, "template": tpl, **kw}
 
 
-PAGES = [("units", "Units"), ("unit", "Unit"), ("weapons", "Weapons"), ("map", "Map"),
-         ("supply", "Supply"), ("status", "Status")]
+# The tab bar: UNITS, UNIT (opens the unit screen on the page it was last left on: {usub}), MAP, SUPPLY, STATUS and
+# the gear for Settings. main.lua lights nav_<tab>.
+TABS = [("units", "UNITS", "units"), ("unit", "UNIT", "{usub}"), ("map", "MAP", "map"), ("supply", "SUPPLY", "supply"),
+        ("status", "STATUS", "status")]
 
 
-# The tab bar (ui-principle 2026-11-30): UNITS, UNIT (the game's unit screen: Personal 1/3, Items 2/3, Weapons 3/3, paged
-# by its own arrows), SUPPLY, STATUS and the gear for Settings. main.lua lights nav_<tab>.
-TABS = [("units", "UNITS"), ("unit", "UNIT"), ("map", "MAP"), ("supply", "SUPPLY"), ("status", "STATUS")]
+def tabbar():
+    return box("tabbar", [button("ntab", [{"navigate": go}], [text("ntab-t", label)], classIf={"on": "$nav_" + pid})
+                          for pid, label, go in TABS] +
+               [button("ntab ngear", [{"navigate": "settings"}], [img("ngear-i", "asset:ui/gear.png")],
+                       classIf={"on": "$nav_settings"})])
 
 
-def nav(i):
-    return [box("tabbar", [button("ntab", [{"navigate": pid}], [text("ntab-t", label)], classIf={"on": "$nav_" + pid})
-                           for pid, label in TABS] +
-                [button("ngear", [{"navigate": "settings"}], [img("ngear-i", "asset:ui/gear.png")], classIf={"on": "$nav_settings"})])]
+def page(name, children):
+    return box(f"page page-{name}", [img("bg", "asset:ui/grass.png")] + children + [tabbar()])
 
 
-def _old_nav(i):
-    prev, nxt = PAGES[(i - 1) % len(PAGES)], PAGES[(i + 1) % len(PAGES)]
-    return [
-        button("nbtn nbtn-l", [{"navigate": prev[0]}], [img("narrow narrow-l", "asset:ui/arrow-l.png"), text("nb", prev[1])]),
-        box("nmid", [text("ntitle", PAGES[i][1]),
-                     box("pips", [box("pip" + (" on" if k == i else ""), []) for k in range(len(PAGES))])]),
-        button("nbtn nbtn-r", [{"navigate": nxt[0]}], [text("nb", nxt[1]), img("narrow narrow-r", "asset:ui/arrow-r.png")]),
-    ]
-
-
-def page(name, children, i):
-    return box(f"page page-{name}", [img("leaves", "asset:ui/leaves.png")] + children + nav(i))
+def win(cls, ch=(), **kw):
+    """A window of the game's menus: blue body, cream rim, dark outline (two boxes: the engine draws one border)."""
+    return box("win " + cls, [box("win-in", list(ch))], **kw)
 
 
 # The portrait: six blocks of the ROM's 256 x 32 sheet make the 96 x 80 face (as the game's stat screen draws it).
@@ -83,139 +76,166 @@ def portrait_css():
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- the unit screen (Personal data 1/3, Items 2/3,
+# Weapon level 3/3), as the game's: portrait frame and name plate, class / LV / HP below, the page's window right.
 def left_column():
     face = box("pbg", [box(f"clip clip-{n}", [img(f"sheet sheet-{n}", "$u.sheet")]) for n, *_ in BLOCKS],
                visibleIf="$u.hasSheet")
     return [
-        box("pframe", [box("pbg-fill", []), face, text("pname", "{u.name}")]),
+        box("pframe", [box("pbg-fill", []), face, box("pplate", [text("pname", "{u.name}")])]),
         box("lvbox", [
             text("lv-cls", "{u.cls}"),
             text("lv-l lv-l1", "LV"), text("lv-v lv-v1", "{u.lv}"), text("lv-l lv-l2", "E"), text("lv-v lv-v2", "{u.exp}"),
-            text("lv-l lv-l3", "HP"), text("lv-v lv-v3", "{u.hp}"),
+            text("lv-l lv-l3", "HP"), text("lv-v lv-v3", "{u.hpv}"), text("lv-v lv-sl", "/"), text("lv-v lv-v4", "{u.mhp}"),
+            img("lv-wi", "$u.wpnIcon", visibleIf="$u.hasWpn"), text("lv-w", "{u.wpn}"),
         ]),
-        button("ubtn ubtn-p", [{"set": {"unit": "{prevUnit}", "slot": -1, "vid": 0}}], [text("ubtn-t", "^")]),
-        text("upos", "{u.pos}"),
-        button("ubtn ubtn-n", [{"set": {"unit": "{nextUnit}", "slot": -1, "vid": 0}}], [text("ubtn-t", "v")]),
+        box("foetag", [text("foetag-t", "{u.pos}")], visibleIf="$isFoe", classIf={"green": "$ud.safe"}),
     ]
 
 
-def header(title, num, prev, nxt):
+def header(title, num, prev, nxt, set_key="usub"):
+    def go(p):
+        return [{"set": {set_key: p}}, {"navigate": p}] if set_key == "usub" else [{"set": {set_key: p}}]
     return [
-        button("harrow harrow-l", [{"navigate": prev}], [img("harrow-i", "asset:ui/arrow-l.png")]),
-        text("htitle" + (" long" if len(title) > 14 else ""), title),
-        button("harrow harrow-r", [{"navigate": nxt}], [img("harrow-i", "asset:ui/arrow-r.png")]),
+        button("harrow harrow-l", go(prev), [img("harrow-i", "asset:ui/arrow-l.png")]),
+        text("htitle", title),
+        button("harrow harrow-r", go(nxt), [img("harrow-i", "asset:ui/arrow-r.png")]),
         text("hnum", num),
     ]
 
 
-def note():
-    return box("note", [text("note-t", "{note}")], visibleIf="$hasNote")
+def unit_strip():
+    """Under an army unit: step through the army, and how many enemies can reach it (or the last game change)."""
+    return win("strip", [
+        button("ustep ustep-l", [{"set": {"unit": "{prevUnit}", "slot": -1, "vid": 0}}], [img("harrow-i", "asset:ui/arrow-l.png")]),
+        text("upos", "{u.pos}"),
+        button("ustep ustep-r", [{"set": {"unit": "{nextUnit}", "slot": -1, "vid": 0}}], [img("harrow-i", "asset:ui/arrow-r.png")]),
+        text("ustep-c", "Army"),
+        box("sdiv", []),
+        text("ud-t", "{ud.text}", classIf={"hot": "$ud.hot", "safe": "$ud.safe"}),
+        text("ud-n", "{note}", visibleIf="$hasNote"),
+    ], visibleIf="$isArmy")
 
 
-# ---------------------------------------------------------------- pages
-units = page("units", [
-    box("plate plate-units", [text("plate-t", "Units"), text("plate-c", "{army.count}")]),
-    button("pg pg-l", [{"set": {"upage": "{army.prev}"}}], [img("pg-i", "asset:ui/arrow-l.png")]),
-    text("pg-n", "{army.page}"),
-    button("pg pg-r", [{"set": {"upage": "{army.next}"}}], [img("pg-i", "asset:ui/arrow-r.png")]),
-    box("win win-units", []),
-    lst("ugrid", "$army.rows", button("ucard", [{"set": {"unit": "{k}", "slot": -1, "vid": 0}}, {"navigate": "unit"}], [
-        box("umug", [img("umug-i", "$mini", visibleIf="$hasMini")]),
-        text("uname", "{name}"), text("ulv", "{lv}"), text("uhp", "HP {hp}"),
-        box("ubadge", [text("ubadge-t", "{danger}")], visibleIf="$hot"),
-    ], classIf={"sel": "$sel", "off": "$off"})),
-], 0)
-
-# One screen for the unit (stats and inventory together, as the player asked), with the weapon levels and supports
-# one arrow away (2/2).
-def danger_chip():
-    return box("dchip", [text("dchip-t", "{ud.text}")], classIf={"hot": "$ud.hot", "safe": "$ud.safe"})
+def foe_strip():
+    """Under an enemy or green unit: its weapon, what it drops (or can be stolen), and who it can reach this turn."""
+    return win("strip", [
+        text("fs-side", "{fs.side}", classIf={"hot": "$ud.hot", "safe": "$ud.safe"}), text("fs-w", "{fs.weapon}"),
+        box("sdiv", []),
+        text("fs-drop", "{fs.drop}", classIf={"drop": "$fs.hasDrop"}), text("fs-reach", "{fs.reach}"),
+    ], visibleIf="$isFoe")
 
 
-unit = page("unit", left_column() + header("Unit", "1/2", "weapons", "weapons") + [
-    box("win win-stats", []),
-    lst("sgrid", "$pd.grid", box("scell", [
-        text("sc-l", "{label}"), text("sc-v", "{value}", classIf={"max": "$max"}),
-        box("sc-bar", [box("sc-fill", [], bindStyle={"width": "{pct}"})], visibleIf="$bar"),
-    ])),
-    box("win win-items", []),
+STAT_LIST = lst("srows", "$pd.rows", box("srow", [
+    box("s-bar", [box("s-fill", [], bindStyle={"width": "{pct}"})]),
+    text("s-l", "{label}"), text("s-v", "{value}", classIf={"max": "$max"}),
+]))
+
+personal = page("unit", left_column() + header("Personal data", "1/3", "weapons", "items") + [
+    win("win-stats", []),
+    STAT_LIST,
+    text("r-l r-1", "Move"), text("r-v r-1", "{pd.move}"), text("r-b", "{pd.moveBonus}"),
+    text("r-l r-2", "Con"), text("r-v r-2", "{pd.con}"),
+    text("r-l r-3", "Aid"), text("r-v r-3", "{pd.aid}"),
+    text("r-l r-4", "Trv"), text("r-v r-4 small", "{pd.trv}"),
+    text("r-l r-5", "Affin"), img("r-aff", "$pd.affIcon", visibleIf="$pd.hasAff"),
+    text("r-v r-5", "---", visibleIf="$pd.noAff"),
+    text("r-l r-6", "Cond"), text("r-v r-6 small", "{pd.cond}"),
+    unit_strip(), foe_strip(),
+])
+
+items = page("items", left_column() + header("Items", "2/3", "unit", "weapons") + [
+    win("win-items", []),
     lst("irows", "$it.rows", button("irow", [{"set": {"slot": "{slot}"}}], [
         img("i-icon", "$icon"), text("i-name", "{name}"), text("i-uses", "{uses}"), text("i-eq", "E", visibleIf="$eq"),
+        box("i-tag drop", [text("i-tag-t", "DROP")], visibleIf="$drop"),
+        box("i-tag steal", [text("i-tag-t", "STEAL")], visibleIf="$steal"),
     ], classIf={"sel": "$sel", "drop": "$drop", "steal": "$steal"})),
     text("i-empty", "No items.", visibleIf="$it.empty"),
-    box("eqline", [
-        text("eq-l", "Atk"), text("eq-v", "{it.atk}"), text("eq-l", "Hit"), text("eq-v", "{it.hit}"),
-        text("eq-l", "Crt"), text("eq-v", "{it.crit}"), text("eq-l", "Avo"), text("eq-v", "{it.avoid}"),
-        text("eq-l", "Rng"), text("eq-v", "{it.rng}"),
-    ]),
-    box("acts acts-unit", [
-        text("act-n", "{it.selName}"),
-        button("abtn", [{"call": "equip", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Equip")], visibleIf="$it.canEquip"),
-        button("abtn", [{"call": "use", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Use")], visibleIf="$it.canUse"),
-        button("abtn", [{"call": "store", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Supply")], visibleIf="$it.hasSel"),
-    ]),
-    text("u-extra", "Cond {pd.cond}   Trv {pd.trv}   {it.source}"),
-    danger_chip(),
-    note(),
-], 1)
+    win("win-equip", []),
+    text("eq-h", "Equipment"), text("eq-l eq-a1", "Rng"), text("eq-v eq-b1", "{it.rng}"),
+    text("eq-l eq-a2", "Atk"), text("eq-v eq-b2", "{it.atk}"), text("eq-l eq-a3", "Crit"), text("eq-v eq-b3", "{it.crit}"),
+    text("eq-l eq-a4", "Hit"), text("eq-v eq-b4", "{it.hit}"), text("eq-l eq-a5", "Avoid"), text("eq-v eq-b5", "{it.avoid}"),
+    win("strip", [
+        text("act-n", "{it.selName}"), text("act-i", "{it.selInfo}", visibleIf="$noNote"), text("act-i note", "{note}", visibleIf="$hasNote"),
+        button("abtn ab-eq", [{"call": "equip", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Equip")], visibleIf="$it.canEquip"),
+        box("abtn ab-eq off", [text("abtn-t", "Equip")], visibleIf="$it.noEquip"),
+        button("abtn ab-use", [{"call": "use", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Use")], visibleIf="$it.canUse"),
+        box("abtn ab-use off", [text("abtn-t", "Use")], visibleIf="$it.noUse"),
+        button("abtn ab-give", [{"call": "store", "args": ["{u.k}", "{it.selSlot}"]}], [text("abtn-t", "Give")], visibleIf="$it.hasSel"),
+        box("abtn ab-give off", [text("abtn-t", "Give")], visibleIf="$it.noSel"),
+        button("abtn ab-take", [{"set": {"slist": "", "lsel": "", "cpage": 1}}, {"navigate": "supply"}], [text("abtn-t", "Take")],
+               visibleIf="$it.canTake"),
+        box("abtn ab-take off", [text("abtn-t", "Take")], visibleIf="$it.cantTake"),
+    ], visibleIf="$isArmy"),
+    foe_strip(),
+])
 
-weapons = page("weapons", left_column() + header("Weapon & support", "2/2", "unit", "unit") + [
-    box("win win-right win-tall", []),
+weapons = page("weapons", left_column() + header("Weapon level", "3/3", "items", "unit") + [
+    win("win-tall", []),
     lst("wgrid", "$wp.ranks", box("wcell", [
         img("w-icon", "$icon"), box("w-bar", [box("w-fill", [], bindStyle={"width": "{pct}"})]),
         text("w-l", "{letter}", classIf={"s": "$s"}),
     ], classIf={"none": "$none"})),
     box("wline", []),
-    text("sup-h", "Supports"), text("sup-hc", "{wp.supCount}"),
+    text("sup-h", "Support"),
     lst("suplist", "$wp.sups", box("sup", [
-        img("sup-a", "$aff", visibleIf="$hasAff"), text("sup-n", "{name}"),
-        text("sup-l", "{level}"),
-        box("sup-bar", [box("sup-fill", [], bindStyle={"width": "{pct}"})]),
-        text("sup-p", "{pts}"), text("sup-r", "TALK!"), text("sup-g", "{growth}"),
+        img("sup-a", "$aff", visibleIf="$hasAff"), text("sup-n", "{name}"), text("sup-l", "{level}"),
+        box("sup-bar", [box("sup-fill", [], bindStyle={"width": "{pct}"})], visibleIf="$notReady"),
+        box("sup-talk", [text("sup-talk-t", "TALK!")], visibleIf="$ready"),
+        text("sup-p", "{pts}"), text("sup-g", "{growth}"),
     ], classIf={"got": "$got", "unknown": "$unknown", "ready": "$ready"})),
     text("sup-none", "No support partners.", visibleIf="$wp.noSup"),
-    danger_chip(),
-], 2)
+    win("lstrip", [text("ls-1", "{wp.line1}"), text("ls-2", "{wp.line2}")], visibleIf="$isArmy"),
+    win("lstrip", [text("ls-1 fs-side", "{fs.side}", classIf={"hot": "$ud.hot", "safe": "$ud.safe"}),
+                   text("ls-2", "{fs.weapon}")], visibleIf="$isFoe"),
+])
 
-# The chapter map (from the plain pack): the fielded list on the left (tap one to bring the game's cursor to them),
-# the map on the right with the danger zone, what the cursor's tile is worth, and the side counts.
+# ---------------------------------------------------------------- UNITS: the game's unit list
+units = page("units", header("Units", "{army.page}", "{army.prev}", "{army.next}", set_key="upage") + [
+    win("win-full", []),
+    text("ul-h ul-name", "Name"), text("ul-h ul-cls", "Class"), text("ul-h ul-lv", "Lv"), text("ul-h ul-e", "E"),
+    text("ul-h ul-hp", "HP"), text("ul-h ul-mhp", "Max"),
+    lst("ulist", "$army.rows", button("urow", [{"set": {"unit": "{k}", "slot": -1, "vid": 0}}, {"navigate": "{usub}"}], [
+        box("ubadge", [text("ubadge-t", "{danger}")], visibleIf="$hot"),
+        text("u-name", "{name}"), text("u-cls", "{cls}"), text("u-lv", "{lvn}"), text("u-e", "{e}"),
+        text("u-hp", "{hpv}"), text("u-mhp", "{mhp}"),
+    ], classIf={"sel": "$sel", "off": "$off"})),
+])
+
+# ---------------------------------------------------------------- MAP: the list (mini portraits, HP, danger) beside the
+# map; tap a row or a unit on the map and the game's cursor walks to it; tap the same row again to open it on UNIT.
 def mrow():
     return button("mrow", [{"call": "focus", "args": ["{id}", "{k}"]}], [
         box("mmug", [img("mmug-i", "$mini", visibleIf="$hasMini")]),
         text("m-name", "{name}"),
+        text("m-hpl", "HP"), text("m-hp", "{hp}"),
         box("m-hpbar", [box("m-hpfill", [], bindStyle={"width": "{hpPct}"})], classIf={"low": "$low"}),
-        text("m-hp", "{hp}"),
-        text("m-w", "{weapon}"),
-        text("m-d", "{dangerText}", classIf={"hot": "$hot", "safe": "$safe"}),
-    ], classIf={"sel": "$sel", "acted": "$acted"})
+        box("m-badge", [text("m-badge-t", "{danger}")], visibleIf="$hot"),
+        box("m-fog", [text("m-fog-t", "FOG")], visibleIf="$fog"),
+    ], classIf={"sel": "$sel", "acted": "$acted", "fog": "$fog"})
 
 
-def msec(cls, label, key, n):
-    return button("msec " + cls, [{"set": {key[0]: "{mp.%s}" % key[1]}}], [
-        text("msec-a", "{mp.%s}" % key[2]), text("msec-t", label), text("msec-c", n)], classIf={"open": "$mp." + key[3]})
+def msec(cls, label, key, toggle, n, arrow):
+    return button("msec " + cls, [{"set": {key: "{mp.%s}" % toggle}}], [
+        img("msec-a", "$mp." + arrow),
+        text("msec-t", label), text("msec-c", n)])
 
 
-# The chapter map: every unit on it in three folding sections (Fielded open, Green and Enemies closed; tap a row to
-# bring the game's cursor there and open the unit on UNIT), the map on the right with the danger zone (pinch to zoom;
-# tap a unit on it for the same as its row), what the cursor's tile is worth, and the side counts.
 map_page = page("map", [
-    box("plate plate-mlist", [text("plate-t", "Units"), text("plate-c", "{mp.total}")]),
-    box("win win-mlist", []),
+    win("win-mlist", []),
     box("mlist", [
-        msec("msec-f", "FIELDED", ("fShut", "fToggle", "fArrow", "fOpen"), "{mp.fielded}"),
+        msec("msec-f", "Fielded", "fShut", "fToggle", "{mp.fielded}", "fArrow"),
         lst("mrows", "$mp.roster", mrow(), visibleIf="$mp.fOpen"),
         text("m-empty", "No one fielded yet.", visibleIf="$mp.fEmpty"),
-        msec("msec-g", "GREEN", ("gOpen", "gToggle", "gArrow", "gOpen"), "{mp.ally}"),
+        msec("msec-g", "Green", "gOpen", "gToggle", "{mp.ally}", "gArrow"),
         lst("mrows", "$mp.greens", mrow(), visibleIf="$mp.gOpen"),
         text("m-empty", "No green units.", visibleIf="$mp.gEmpty"),
-        msec("msec-e", "ENEMIES", ("eOpen", "eToggle", "eArrow", "eOpen"), "{mp.enemy}"),
+        msec("msec-e", "Enemies", "eShut", "eToggle", "{mp.enemyHead}", "eArrow"),
         lst("mrows", "$mp.foes", mrow(), visibleIf="$mp.eOpen"),
         text("m-empty", "No enemies in sight.", visibleIf="$mp.eEmpty"),
     ]),
-    box("plate plate-mtitle", [text("plate-t", "{mp.title}")]),
-    button("dbtn", [{"set": {"dangerOff": "{mp.dangerToggle}"}}], [text("dbtn-t", "DANGER {mp.dangerLabel}")],
-           classIf={"on": "$mp.dangerOn"}),
-    box("win win-map", []),
+    box("mapframe", []),
     box("mapzoom", [
         img("mapimg", "$mp.image", visibleIf="$mp.has",
             bindStyle={"left": "{mp.imgL}", "top": "{mp.imgT}", "width": "{mp.imgW}", "height": "{mp.imgH}"}),
@@ -224,109 +244,103 @@ map_page = page("map", [
                                         classIf={"sel": "$sel"})),
     ], zoom={"min": 1, "max": 4, "state": "mapZoom"}),
     text("map-none", "{mp.status}", visibleIf="$mp.none"),
-    box("mcur", [text("mcur-t", "{mp.cursorText}")], classIf={"hot": "$mp.cursorHot", "safe": "$mp.cursorSafe"}),
-    box("mcounts", [
-        box("mc mc-p", [text("mc-t", "{mp.player}")]), box("mc mc-e", [text("mc-t", "{mp.enemy}")]),
-        box("mc mc-a", [text("mc-t", "{mp.ally}")]), text("mc-turn", "TURN {mp.turn}"),
-    ]),
-], 3)
+    win("win-mfoot", []),
+    text("mcur", "{mp.cursorText}", classIf={"hot": "$mp.cursorHot", "safe": "$mp.cursorSafe"}),
+    text("mturn-l", "Turn"), text("mturn", "{mp.turn}"),
+    box("mc mc-p", []), text("mc-t mc-tp", "{mp.player}"),
+    box("mc mc-e", []), text("mc-t mc-te", "{mp.enemy}"),
+    box("mc mc-a", []), text("mc-t mc-ta", "{mp.ally}"),
+    button("tbtn tb-danger", [{"set": {"dangerOff": "{mp.dangerToggle}"}}], [box("tb-sw", []), text("tb-t", "Danger {mp.dangerLabel}")],
+           classIf={"on": "$mp.dangerOn"}),
+    button("tbtn tb-fog", [{"set": {"fogShow": "{mp.fogToggle}"}}], [box("tb-sw", []), text("tb-t", "Fog {mp.fogLabel}")],
+           classIf={"on": "$mp.fogOn"}, visibleIf="$mp.fogBtn"),
+])
 
-supply = page("supply", [
-    lst("tabs", "$sup.tabs", button("tab", [{"set": {"tab": "{i}", "cpage": 1, "cv": -1}}], [
-        img("tab-i", "$icon", visibleIf="$hasIcon"), text("tab-t", "{label}", visibleIf="$noIcon"),
+# ---------------------------------------------------------------- SUPPLY: the convoy, or List (every item and its holder)
+supply = page("supply", header("{sup.tabName}", "{sup.page}", "{sup.prev}", "{sup.next}", set_key="cpage") + [
+    win("win-stabs", []),
+    button("stab stab-list", [{"set": {"slist": "{sup.listToggle}", "cpage": 1, "lsel": ""}}], [text("stab-t", "List")],
+           classIf={"sel": "$sup.list"}),
+    lst("stabs", "$sup.tabs", button("stab", [{"set": {"tab": "{i}", "cpage": 1, "lsel": ""}}], [
+        img("stab-i", "$icon", visibleIf="$hasIcon"), text("stab-t", "{label}", visibleIf="$noIcon"),
     ], classIf={"sel": "$sel"})),
-    box("plate plate-sup", [text("plate-t", "{sup.tabName}"), text("plate-c", "{sup.count}")]),
-    box("win win-sup", []),
-    lst("cgrid", "$sup.rows", button("crow", [{"set": {"cv": "{ci}"}}], [
-        img("c-icon", "$icon"), text("c-name", "{name}"), text("c-uses", "{uses}"),
+    win("win-slist", []),
+    text("sl-h sl-name", "{sup.head}"), text("sl-h sl-hold", "Holder", visibleIf="$sup.list"),
+    text("sl-h sl-uses", "Uses"), text("sl-count", "{sup.count}", visibleIf="$sup.notList"),
+    lst("slist", "$sup.rows", button("srowi", [{"set": {"lsel": "{key}"}}], [
+        img("c-icon", "$icon"), text("c-name", "{name}"),
+        text("c-hold", "{holder}", visibleIf="$sup.list", classIf={"convoy": "$inConvoy"}), text("c-uses", "{uses}"),
     ], classIf={"sel": "$sel"})),
     text("c-empty", "Nothing here.", visibleIf="$sup.empty"),
-    button("pg pg-cl", [{"set": {"cpage": "{sup.prev}"}}], [img("pg-i", "asset:ui/arrow-l.png")]),
-    text("pg-cn", "{sup.page}"),
-    button("pg pg-cr", [{"set": {"cpage": "{sup.next}"}}], [img("pg-i", "asset:ui/arrow-r.png")]),
-    box("acts acts-sup", [
-        text("act-n", "{sup.selName}"),
-        button("abtn wide", [{"call": "give", "args": ["{sup.k}", "{sup.selCi}"]}], [text("abtn-t", "Give to {sup.unitName}")],
+    win("strip", [
+        text("act-n", "{sup.selName}"), text("act-i", "{sup.selWhere}", visibleIf="$noNote"),
+        text("act-i note", "{note}", visibleIf="$hasNote"),
+        button("abtn ab-givec", [{"call": "give", "args": ["{sup.k}", "{sup.selCi}"]}], [text("abtn-t", "Give to {sup.unitName}")],
                visibleIf="$sup.canGive"),
-        text("act-full", "{sup.unitName} is full", visibleIf="$sup.unitFull"),
+        text("act-full", "{sup.unitName} can't carry more", visibleIf="$sup.unitFull"),
+        button("abtn ab-back", "back", [text("abtn-t", "Back")]),
     ]),
-    note(),
-], 4)
+])
 
+# ---------------------------------------------------------------- STATUS: the chapter, and its notes
 status = page("status", [
-    box("plate plate-st", [text("st-title", "{st.title}")]),
-    box("st-left", []),
-    box("st-goal", [text("st-goal-h", "Objective"), text("st-goal-t", "{st.goal}")]),
+    text("st-title", "{st.title}"),
+    win("win-goal", []),
+    text("st-k st-goal-h", "Goal"), text("st-goal", "{st.goal}"), text("st-mode", "{st.mode}"),
+    win("win-tf", []),
     text("st-k st-k1", "Turn"), text("st-v st-v1", "{st.turn}"),
-    text("st-k st-k2", "Funds"), text("st-v st-v2", "{st.funds}G"),
-    box("st-side st-player", [text("st-side-h", "PLAYER"), text("st-side-v", "{st.player}")]),
-    box("st-side st-enemy", [text("st-side-h", "ENEMY"), text("st-side-v", "{st.enemy}")]),
-    box("st-lead", [
-        box("st-mug", [img("st-mug-i", "$st.leadMini", visibleIf="$st.hasLead")]),
-        text("st-lname", "{st.lead}"),
-        text("st-ll st-ll1", "LV"), text("st-lv st-lv1", "{st.leadLv}"),
-        text("st-ll st-ll2", "HP"), text("st-lv st-lv2", "{st.leadHp}"),
+    text("st-k st-k2", "Funds"), text("st-v st-v2", "{st.funds}"),
+    text("st-k st-k3", "Time"), text("st-v st-v3", "{st.time}"),
+    win("win-notes", []),
+    text("cn-h", "Chapter notes"), text("cn-hr", "tap a line to show it", visibleIf="$cn.hasHints"),
+    box("cnscroll", [
+        lst("cn-hints", "$cn.hints", button("cn-hint", [{"set": {"rv": "{flip}"}}], [
+            box("cn-hl", [text("cn-l", "{label}"), text("cn-s", "{short}"),
+                          img("cn-a", "asset:ui/arrow-r.png", visibleIf="$closed"),
+                          img("cn-a", "asset:ui/arrow-d.png", visibleIf="$open")]),
+            text("cn-d", "{detail}", visibleIf="$open"),
+        ], classIf={"open": "$open", "none": "$none"})),
+        text("cn-nohint", "No guide notes for this chapter.", visibleIf="$cn.noHints"),
+        box("cn-row", [text("cn-l", "Steal"), text("cn-v", "{cn.steal}")]),
+        box("cn-row", [text("cn-l", "Drops"), text("cn-v", "{cn.drops}")]),
+        box("cn-row", [text("cn-l", "Places"), text("cn-v", "{cn.places}")]),
+        box("cn-row", [text("cn-l", "Green"), text("cn-v", "{cn.greens}")], visibleIf="$cn.hasGreens"),
+        text("cn-fog", "{cn.fog}", visibleIf="$cn.hasFog"),
     ]),
-    box("st-time", [text("st-time-h", "PLAY TIME"), text("st-time-v", "{st.time}")]),
-    text("st-mode", "{st.mode}  -  {st.army} units"),
-    button("cnbtn", [{"set": {"notesOn": "1"}}], [text("cnbtn-t", "CHAPTER NOTES")]),
-    # what can be had on this map, read off the live map and the enemies (main.lua chapterNotes)
-    box("cnwin", [
-        text("cn-h", "Chapter notes"),
-        button("cn-x", [{"set": {"notesOn": ""}}], [text("cn-x-t", "CLOSE")]),
-        box("cnscroll", [
-            text("cn-sec", "HEADS UP  -  tap a line to show or hide it", visibleIf="$cn.hasHints"),
-            lst("cn-hints", "$cn.hints", button("cn-hint", [{"set": {"rv": "{flip}"}}], [
-                box("cn-hl", [text("cn-l", "{label}"),
-                              text("cn-tap", "SHOW", visibleIf="$closed"), text("cn-tap", "HIDE", visibleIf="$open")]),
-                text("cn-s", "{short}"),
-                text("cn-d", "{detail}", visibleIf="$open"),
-            ], classIf={"open": "$open", "none": "$none"})),
-            text("cn-nohint", "No guide notes for this chapter.", visibleIf="$cn.noHints"),
-            text("cn-sec", "ON THE MAP NOW"),
-            box("cn-row", [text("cn-l", "CAN BE STOLEN"), text("cn-v", "{cn.steal}")]),
-            box("cn-row", [text("cn-l", "DROPPED ON DEFEAT"), text("cn-v", "{cn.drops}")]),
-            box("cn-row", [text("cn-l", "PLACES"), text("cn-v", "{cn.places}")]),
-            box("cn-row", [text("cn-l", "GREEN UNITS"), text("cn-v", "{cn.greens}")], visibleIf="$cn.hasGreens"),
-            text("cn-fog", "{cn.fog}", visibleIf="$cn.hasFog"),
-            text("cn-foot", "Rest the cursor on an enemy: UNIT shows its whole inventory."),
-        ]),
-    ], visibleIf="$cnOn"),
-], 5)
+])
 
 waiting = box("page page-waiting", [
-    img("leaves", "asset:ui/leaves.png"),
-    box("wbox", [text("w-1", "FIRE EMBLEM"), text("w-2", "Blazing Blade companion"),
+    img("bg", "asset:ui/grass.png"),
+    win("wbox", [text("w-1", "FIRE EMBLEM"), text("w-2", "Blazing Blade companion"),
                  text("w-3", "Load a chapter to see your army."),
                  text("w-4", "This pack reads the European (AE7Y) and USA (AE7E) cartridges.", visibleIf="$wrongRom")]),
 ])
 
 settings = page("settings", [
-    box("setwin", [
+    win("setwin", [
         text("set-h", "Settings"),
         button("setrow", {"call": "writePermission", "args": ["toggle"]}, [
-            box("set-text", [text("set-l", "GAME CHANGES"),
+            box("set-text", [text("set-l", "Game changes"),
                              text("set-c", "Lets this pack equip weapons, use Vulneraries and move items to and from the convoy. A save state is made first.")]),
             text("set-v", "{_writePermLabel}")]),
         button("setrow", [{"set": {"dangerOff": "{mp.dangerToggle}"}}], [
-            box("set-text", [text("set-l", "DANGER ZONE ON THE MAP"),
-                             text("set-c", "Shades every tile an enemy can attack this turn (twice as dense where two or more can).")]),
+            box("set-text", [text("set-l", "Danger zone on the map"),
+                             text("set-c", "Shades every tile an enemy can attack this turn (denser where two or more can).")]),
             text("set-v", "{mp.dangerLabel}")]),
         button("setrow", [{"set": {"followOff": "{followToggle}"}}], [
-            box("set-text", [text("set-l", "UNIT FOLLOWS CURSOR"),
-                             text("set-c", "UNIT opens whichever unit the game's cursor rests on, enemies and green units too.")]),
+            box("set-text", [text("set-l", "UNIT follows the cursor"),
+                             text("set-c", "Resting the game's cursor on a unit opens it on UNIT, on the page you left UNIT on (from MAP it is only picked).")]),
             text("set-v", "{followLabel}")]),
-        box("set-text set-about", [text("set-l", "MOVE PREVIEW"),
-                                   text("set-c", "While you move a unit, the bar at the top says how many enemies could attack the tile under the cursor.")]),
     ]),
-], 6)
+])
 
-body = [(n, p) for n, p in zip([p[0] for p in PAGES], [units, unit, weapons, map_page, supply, status])] + [("settings", settings)]
+body = [("units", units), ("unit", personal), ("items", items), ("weapons", weapons), ("map", map_page),
+        ("supply", supply), ("status", status), ("settings", settings)]
 root = box("main", [
     box("waiting", [waiting], visibleIf="$waiting"),
     box("ready", [
         {"type": "pages", "class": "stage", "initial": "unit", "pages": [{"name": n, "child": c} for n, c in body]},
-        button("toast", [{"set": {"toastHide": "{toast.id}", "unit": "{toast.k}", "slot": -1, "vid": 0}}, {"navigate": "unit"}], [
+        button("toast", [{"set": {"toastHide": "{toast.id}", "unit": "{toast.k}", "slot": -1, "vid": 0}}, {"navigate": "{usub}"}], [
             box("toast-mug", [img("toast-mug-i", "$toast.mini", visibleIf="$toast.hasMini")]),
             text("toast-title", "{toast.title}"), text("toast-name", "{toast.name}"), text("toast-sub", "{toast.sub}"),
         ], visibleIf="$toastOn"),

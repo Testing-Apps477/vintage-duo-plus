@@ -34,6 +34,8 @@ local ICONS, ICONPAL, SYMPAL = REL.icons, REL.iconpal, REL.sympal   -- items / w
 local CHAPTERS = REL.chapters
 
 local HIDDEN = "?????????"
+local SUBPAGES = { unit = true, items = true, weapons = true }   -- UNIT's three pages, as the game's unit screen
+local MAPBOX_W, MAPBOX_H = 132, 140   -- the Map page's picture box, in ap (art/layout.py .mapzoom)
 local WTYPES = { "Sword", "Lance", "Axe", "Bow", "Staff", "Anima", "Light", "Dark" }
 local AFF = { "Fire", "Thunder", "Wind", "Ice", "Dark", "Light", "Anima" }
 local COND = { [0] = "---", "Poison", "Sleep", "Silence", "Berserk", "Attack", "Defense", "Critical", "Avoid",
@@ -206,6 +208,7 @@ end
 local seenLv, seenCid, primed = {}, {}, false
 local toast, tick, toastId = nil, 0, 0
 local lastHov, pendingHov = 0, nil   -- the unit under the game's cursor last update; one the Unit page has yet to show
+local lastUsub = "unit"              -- the UNIT page last shown (Personal data, Items or Weapon level)
 
 local function watch(list)
   local news
@@ -230,16 +233,31 @@ local function unitRow(u, sel)
   local p = portrait(u.pid)
   local d = u.danger or 0
   return { k = u.k, name = u.name, lv = "LV " .. u.lv, hp = u.hp .. "/" .. u.mhp, mini = p and p.mini or "",
-           hasMini = p and p.mini ~= nil, sel = u.k == sel, off = not u.deployed, hot = d > 0, danger = tostring(d) }
+           hasMini = p and p.mini ~= nil, sel = u.k == sel, off = not u.deployed, hot = d > 0, danger = tostring(d),
+           cls = u.cls, lvn = tostring(u.lv), e = u.exp == 255 and "--" or tostring(u.exp), hpv = tostring(u.hp),
+           mhp = tostring(u.mhp) }
 end
 
 -- ---------------------------------------------------------------- the map and the danger counts (map.lua)
 local function plural(n) return n == 1 and "1 enemy" or (n .. " enemies") end
 
-local function dangerText(n, counting)
+local function dangerText(n, counting, name)
   if counting then return "Checking enemies..." end
-  if n == 0 then return "Safe this turn" end
-  return plural(n) .. " can attack"
+  local who = name and (" reach " .. name .. " here") or " attack"
+  if n == 0 then return name and ("No enemy can" .. who) or "Safe this turn" end
+  return plural(n) .. " can" .. who
+end
+
+-- One row of the Map page's list: mini portrait, name, HP as numbers and a short bar, and (army) how many enemies can
+-- attack where the unit stands.
+local function mapRow(m, u, picked, n, counting)
+  local p = portrait(u.pid) or {}
+  return {
+    id = m.id, k = u.k or 0, name = u.name, mini = p.mini or "", hasMini = p.mini ~= nil,
+    hp = m.hp .. "/" .. m.mhp, hpPct = math.floor(m.hp * 100 / math.max(1, m.mhp)) .. "%", low = m.hp * 3 <= m.mhp,
+    danger = tostring(n or 0), hot = not counting and (n or 0) > 0, sel = m.id == picked,
+    acted = m.id < 64 and m.state & 0x2 ~= 0, fog = m.fog == true,
+  }
 end
 
 -- Reads the board once: the danger count of every fielded army unit (u.danger), and the Map page and move preview.
@@ -247,16 +265,30 @@ local function mapView(list, ui)
   local mp = { has = false, none = true, status = "The map shows here during a chapter.", roster = {}, noRoster = true,
                fielded = "0", title = "", image = "", dangerOn = ui.dangerOff ~= "1", cursorText = "", cursorHot = false,
                cursorSafe = false, player = "0", enemy = "0", ally = "0", turn = "-", hoverId = 0, greens = {}, foes = {},
-               taps = {}, total = "0", imgL = "0%", imgT = "0%", imgW = "100%", imgH = "100%" }
-  mp.fOpen, mp.gOpen, mp.eOpen = ui.fShut ~= "1", ui.gOpen == "1", ui.eOpen == "1"
-  mp.fToggle, mp.gToggle, mp.eToggle = mp.fOpen and "1" or "", mp.gOpen and "" or "1", mp.eOpen and "" or "1"
-  mp.fArrow, mp.gArrow, mp.eArrow = mp.fOpen and "-" or "+", mp.gOpen and "-" or "+", mp.eOpen and "-" or "+"
+               taps = {}, total = "0", imgL = "0%", imgT = "0%", imgW = "100%", imgH = "100%",
+               fogOn = ui.fogShow == "1", hasFog = false, fogBtn = ui.fogShow == "1", hidden = 0, hiddenText = "", enemyHead = "0" }
+  mp.fOpen, mp.gOpen, mp.eOpen = ui.fShut ~= "1", ui.gOpen == "1", ui.eShut ~= "1"
+  mp.fToggle, mp.gToggle, mp.eToggle = mp.fOpen and "1" or "", mp.gOpen and "" or "1", mp.eOpen and "1" or ""
   mp.dangerLabel = mp.dangerOn and "ON" or "OFF"
+  local function arrow(open) return open and "asset:ui/arrow-d.png" or "asset:ui/arrow-r.png" end
+  mp.fArrow, mp.gArrow, mp.eArrow = arrow(mp.fOpen), arrow(mp.gOpen), arrow(mp.eOpen)
   mp.dangerToggle = mp.dangerOn and "1" or ""
+  mp.fogLabel = mp.fogOn and "ON" or "OFF"
+  mp.fogToggle = mp.fogOn and "" or "1"
   local mv = { on = false, text = "", hot = false, safe = false }
   local b = MAP.board()
   if not b then return mp, mv end
-  local units, byId = MAP.units(b)
+  -- Fog: enemies the fog hides are counted always (so the toggle shows only on fog maps); listed, drawn and counted
+  -- in the danger zone only while the Fog toggle is on.
+  local all, allById = MAP.units(b, true)
+  local units, byId = {}, {}
+  for _, m in ipairs(all) do
+    if m.fog then mp.hidden = mp.hidden + 1 end
+    if mp.fogOn or not m.fog then units[#units + 1] = m; byId[m.id] = m end
+  end
+  mp.hasFog = mp.hidden > 0
+  mp.fogBtn = mp.hasFog or mp.fogOn
+  mp.hiddenText = mp.hidden > 0 and ("+" .. mp.hidden) or ""
   local counts, nEnemies = MAP.danger(b, units, item)
   local counting = counts == nil
   counts = counts or {}
@@ -265,7 +297,10 @@ local function mapView(list, ui)
   for _, m in ipairs(units) do
     if m.id < 64 then pl = pl + 1 elseif m.id < 128 then al = al + 1 else en = en + 1 end
   end
+  local seenEn = en
+  for _, m in ipairs(units) do if m.fog then seenEn = seenEn - 1 end end
   mp.player, mp.enemy, mp.ally = tostring(pl), tostring(en), tostring(al)
+  mp.enemyHead = (mp.fogOn and mp.hidden > 0) and (seenEn .. "+" .. mp.hidden) or tostring(en)
   mp.turn = tostring(math.max(1, mem.u16(MAP.TURN)))
 
   -- army unit <-> map id: a player unit's id is its slot in the unit table, plus one
@@ -277,41 +312,24 @@ local function mapView(list, ui)
     if m.id < 64 then
       local u = byAddr[m.addr]
       local n = counts[m.y * b.w + m.x] or 0
-      if u then u.danger = counting and 0 or n end
       if u then
-        local p = portrait(u.pid) or {}
-        local s, w = equipped(u)
-        roster[#roster + 1] = {
-          id = m.id, k = u.k, name = u.name, mini = p.mini or "", hasMini = p.mini ~= nil,
-          hp = m.hp .. "/" .. m.mhp, hpPct = math.floor(m.hp * 100 / math.max(1, m.mhp)) .. "%", low = m.hp * 3 <= m.mhp,
-          weapon = w and w.name or "No weapon", dangerText = counting and "Checking..." or n == 0 and "Safe" or (n .. " can attack"),
-          hot = not counting and n > 0,
-          safe = not counting and n == 0, sel = m.id == picked, acted = m.state & 0x2 ~= 0,
-        }
+        u.danger = counting and 0 or n
+        roster[#roster + 1] = mapRow(m, u, picked, n, counting)
       end
     end
   end
   mp.roster, mp.noRoster, mp.fielded = roster, #roster == 0, tostring(#roster)
 
-  -- The Map list's sections: Fielded starts open, Green and Enemies closed (ui.fShut / ui.gOpen / ui.eOpen), so the
-  -- list stays short. Green and enemy rows are only read while their section is open.
-  mp.fOpen, mp.gOpen, mp.eOpen = ui.fShut ~= "1", ui.gOpen == "1", ui.eOpen == "1"
-  mp.fToggle, mp.gToggle, mp.eToggle = mp.fOpen and "1" or "", mp.gOpen and "" or "1", mp.eOpen and "" or "1"
-  mp.fArrow, mp.gArrow, mp.eArrow = mp.fOpen and "-" or "+", mp.gOpen and "-" or "+", mp.eOpen and "-" or "+"
+  -- The list's sections: Fielded and Enemies start open, Green closed (ui.fShut / ui.gOpen / ui.eShut). Green and
+  -- enemy rows are only read while their section is open.
   mp.fEmpty = mp.fOpen and #roster == 0
   local greens, foes = {}, {}
   for _, m in ipairs(units) do
     if m.id >= 65 and ((m.id < 128 and mp.gOpen) or (m.id >= 128 and mp.eOpen)) then
       local u = readUnit(m.addr)
       if u then
-        local p = portrait(u.pid) or {}
-        local s, w = equipped(u)
-        local row = {
-          id = m.id, k = 0, name = u.name, mini = p.mini or "", hasMini = p.mini ~= nil,
-          hp = m.hp .. "/" .. m.mhp, hpPct = math.floor(m.hp * 100 / math.max(1, m.mhp)) .. "%", low = m.hp * 3 <= m.mhp,
-          weapon = w and w.name or "No weapon", dangerText = "LV " .. u.lv .. " " .. u.cls, hot = false, safe = false,
-          sel = m.id == picked, acted = false,
-        }
+        u.k = 0
+        local row = mapRow(m, u, picked, 0, true)
         if m.id < 128 then greens[#greens + 1] = row else foes[#foes + 1] = row end
       end
     end
@@ -323,7 +341,7 @@ local function mapView(list, ui)
   -- Tap targets over the map picture: one per unit, at its tile. The picture is fitted (centred) into the map box
   -- here, in percent of the box, so the targets line up whatever the box's size in pixels; a target is at least
   -- MINTAP of the box wide so small tiles stay tappable.
-  local BW, BH, MINTAP = 142, 118, 8
+  local BW, BH, MINTAP = MAPBOX_W, MAPBOX_H, 8
   local ts = math.min(BW / b.w, BH / b.h)
   local ox, oy = (BW - b.w * ts) / 2, (BH - b.h * ts) / 2
   local function pc(v, of) return string.format("%.3f%%", v * 100 / of) end
@@ -353,11 +371,10 @@ local function mapView(list, ui)
     local n = counts[cy * b.w + cx] or 0
     local occ = b.units[cy]:byte(cx + 1)
     local who = occ ~= 0 and byId[occ] or nil
-    local where = who and who.id >= 128 and "Enemy tile" or "Cursor tile"
     if who then mp.hoverId = who.id end
-    if counting then mp.cursorText = "Checking how far " .. plural(nEnemies) .. " can reach..."
+    if counting then mp.cursorText = "Checking " .. plural(nEnemies) .. "..."
     else
-      mp.cursorText = where .. ": " .. (n == 0 and "no enemy can attack here" or (plural(n) .. " can attack here"))
+      mp.cursorText = "Cursor: " .. (n == 0 and "safe from enemies" or (plural(n) .. " can attack"))
       mp.cursorHot, mp.cursorSafe = n > 0, n == 0
     end
     -- The move preview: a player unit is picked (the game hides its map sprite while you choose where it goes and
@@ -374,14 +391,19 @@ local function mapView(list, ui)
       end
     end
   end
-  return mp, mv
+  return mp, mv, { board = b, byId = byId, counting = counting, units = units }   -- for the Unit page's enemy reach
 end
 
 local function head(u, out)
   local p = portrait(u.pid) or {}
   out.u = { name = u.name, cls = u.cls, lv = tostring(u.lv), exp = u.exp == 255 and "--" or string.format("%02d", u.exp),
-            hp = u.hp .. "/" .. u.mhp, sheet = p.sheet or "", hasSheet = p.sheet ~= nil,
-            pos = u.k .. " / ", k = u.k }
+            hp = u.hp .. "/" .. u.mhp, hpv = tostring(u.hp), mhp = tostring(u.mhp), sheet = p.sheet or "",
+            hasSheet = p.sheet ~= nil, pos = u.k .. " / ", k = u.k }
+  -- the equipped weapon under LV / HP (the game shows it on the map's unit window)
+  local _, w = equipped(u)
+  out.u.wpn = w and w.name or "No weapon"
+  out.u.wpnIcon = w and icon(w.icon) or ""
+  out.u.hasWpn = w ~= nil
 end
 
 local STATROWS = { { "Str", "str", 2 }, { "Skill", "skl", 3 }, { "Spd", "spd", 4 }, { "Luck", "lck", 0 },
@@ -410,7 +432,7 @@ local function personal(u, list)
     rows = rows, grid = grid,
     move = tostring(u.movBase), moveBonus = u.movBonus > 0 and ("+" .. u.movBonus) or "", con = tostring(u.con),
     aid = tostring(aid(u)), trv = trv, affin = AFF[u.aff] or "---", affIcon = u.aff > 0 and icon(0x79 + u.aff) or "",
-    hasAff = u.aff > 0 and u.aff <= 7, cond = COND[u.cond] or "---",
+    hasAff = u.aff > 0 and u.aff <= 7, noAff = not (u.aff > 0 and u.aff <= 7), cond = COND[u.cond] or "---",
   }
 end
 
@@ -424,7 +446,8 @@ local function itemsPage(u, ui)
     rows[#rows + 1] = { slot = e.slot, name = it.name, icon = icon(it.icon),
                         uses = it.unbreakable and "--" or (e.left .. "/" .. it.uses), eq = s ~= nil and s.slot == e.slot,
                         sel = e.slot == sel, canEquip = it.weapon and not (s and s.slot == e.slot) and it.type <= 7 and u.ranks[it.type + 1] >= it.rank,
-                        canUse = healer and u.hp < u.mhp }
+                        canUse = healer and u.hp < u.mhp,
+                        info = it.weapon and ("Mt " .. it.mt .. " Hit " .. it.hit .. " Wt " .. it.wt) or (it.staff and "Staff" or "Item") }
   end
   local b = battleStats(u)
   local selRow
@@ -435,6 +458,9 @@ local function itemsPage(u, ui)
     source = b.fromGame and "As the game shows" or "Before support bonuses",
     selName = selRow and selRow.name or "Tap an item", hasSel = selRow ~= nil, selSlot = selRow and selRow.slot or -1,
     canEquip = selRow ~= nil and selRow.canEquip, canUse = selRow ~= nil and selRow.canUse,
+    noEquip = not (selRow ~= nil and selRow.canEquip), noUse = not (selRow ~= nil and selRow.canUse),
+    noSel = selRow == nil, canTake = #u.items < 5, cantTake = #u.items >= 5,
+    selInfo = selRow and selRow.info or "Tap an item",
   }
 end
 
@@ -476,6 +502,7 @@ local function weaponsPage(u, list)
       sups[#sups + 1] = {
         name = partner and partner.name or HIDDEN, level = s.level, known = partner ~= nil, unknown = partner == nil,
         pct = s.pct .. "%", pts = s.ptsText, growth = s.max and "" or ("+" .. growth), ready = s.ready and partner ~= nil,
+        notReady = not (s.ready and partner ~= nil),
         aff = (paff > 0 and paff <= 7) and icon(0x79 + paff) or "", hasAff = paff > 0 and paff <= 7, got = s.level ~= "-",
       }
     end
@@ -483,7 +510,11 @@ local function weaponsPage(u, list)
   local talk = 0
   for _, x in ipairs(sups) do if x.ready then talk = talk + 1 end end
   local supCount = #sups == 0 and "" or (got .. " formed" .. (talk > 0 and ("  " .. talk .. " ready to talk") or ""))
-  return { ranks = ranks, sups = sups, noSup = #sups == 0, supCount = supCount }
+  local readyNames = {}
+  for _, x in ipairs(sups) do if x.ready then readyNames[#readyNames + 1] = x.name end end
+  return { ranks = ranks, sups = sups, noSup = #sups == 0, supCount = supCount,
+           line1 = #sups == 0 and "No support partners" or (got == 1 and "1 support formed" or (got .. " supports formed")),
+           line2 = talk > 0 and ("Talk ready: " .. table.concat(readyNames, ", ")) or (#sups > 0 and "No talk ready yet" or "") }
 end
 
 -- ---------------------------------------------------------------- the enemy (or green unit) under the game's cursor
@@ -508,13 +539,45 @@ local function foeItems(u, it)
     if d then nDrop = nDrop + 1 end
     if st then nSteal = nSteal + 1 end
   end
-  it.canEquip, it.canUse, it.hasSel = false, false, false
+  it.canEquip, it.canUse, it.hasSel, it.canTake, it.cantTake = false, false, false, false, false
   it.selName = ""
   if nDrop > 0 and nSteal > 0 then it.source = "Green item drops, gold can be stolen"
   elseif nDrop > 0 then it.source = "Green item drops when defeated"
   elseif nSteal > 0 then it.source = "Gold items can be stolen"
   else it.source = "Nothing to steal or drop" end
   return it
+end
+
+-- The strip under an enemy or green unit on UNIT: its side and weapon, what it drops, and which of the army it can
+-- reach this turn (its move and weapon ranges, as the danger zone counts them).
+local function foeStrip(u, vid, board, list)
+  local s, w = equipped(u)
+  local fs = { side = vid >= 128 and "Enemy" or "Green unit", weapon = w and w.name or "No weapon", drop = "", hasDrop = false,
+               reach = "" }
+  if u.state & DROP_FLAG ~= 0 and #u.items > 0 then
+    fs.drop, fs.hasDrop = "Drops " .. item(u.items[#u.items].id).name .. " when defeated", true
+  else
+    local steal = {}
+    for _, e in ipairs(u.items) do local it = item(e.id); if stealable(it) then steal[#steal + 1] = it.name end end
+    fs.drop = #steal > 0 and ("A thief can steal " .. table.concat(steal, ", ")) or "Nothing to steal or drop"
+  end
+  if vid >= 128 and board and board.board then
+    local m = board.byId[vid]
+    local hits = m and MAP.threat(board.board, m, item, mem.u8(MAP.WEATHER)) or nil
+    if hits then
+      local names = {}
+      local byAddr = {}
+      for _, o in ipairs(list) do byAddr[o.addr] = o end
+      for _, x in ipairs(board.units) do
+        if x.id < 64 and hits[x.y * board.board.w + x.x] and byAddr[x.addr] then names[#names + 1] = byAddr[x.addr].name end
+      end
+      fs.reach = #names == 0 and "Can't reach anyone this turn" or ("Can reach " .. table.concat(names, ", ", 1, math.min(#names, 3))
+                 .. (#names > 3 and (" +" .. (#names - 3)) or ""))
+    else
+      fs.reach = "Stays put or has no weapon"
+    end
+  end
+  return fs
 end
 
 -- ---------------------------------------------------------------- chapter notes (Status): read off the live map
@@ -621,40 +684,67 @@ local function chapterNotes(ui, title)
 end
 
 local TABS = { "All", "Sword", "Lance", "Axe", "Bow", "Staff", "Anima", "Light", "Dark", "Item" }
-local PERPAGE = 12
+local PERPAGE = 8
 
-local function supplyPage(ui, u)
+-- SUPPLY: the convoy, or with List on (ui.slist = "1") every item the army owns, convoy and units alike, with who
+-- holds it, as the preparations' List does. Both filter by the weapon-type tabs. A row's key is "c<convoy slot>"
+-- or "u<army place>:<item slot>" (ui.lsel); only a convoy row can be given to the unit open on UNIT.
+local function supplyPage(ui, u, list)
   local tab = clamp(ui.tab, 1, #TABS)
+  local listMode = ui.slist == "1"
+  local function typeTab(it) return it.type <= 7 and it.type + 2 or 10 end
   local all, n = {}, 0
   for i = 0, NCONVOY - 1 do
     local v = mem.u16(CONVOY + i * 2)
     if v & 0xFF == 0 then break end
     n = n + 1
     local it = item(v & 0xFF)
-    local t = it.type <= 7 and it.type + 2 or 10
-    if tab == 1 or t == tab then
-      all[#all + 1] = { ci = i, name = it.name, icon = icon(it.icon), uses = it.unbreakable and "--" or ((v >> 8) .. "/" .. it.uses) }
+    if tab == 1 or typeTab(it) == tab then
+      all[#all + 1] = { key = "c" .. i, ci = i, id = it.id, name = it.name, icon = icon(it.icon), holder = "Convoy",
+                        inConvoy = true, uses = it.unbreakable and "--" or ((v >> 8) .. "/" .. it.uses) }
     end
+  end
+  if listMode then
+    for _, o in ipairs(list) do
+      for _, e in ipairs(o.items) do
+        local it = item(e.id)
+        if tab == 1 or typeTab(it) == tab then
+          all[#all + 1] = { key = "u" .. o.k .. ":" .. e.slot, ci = -1, id = it.id, name = it.name, icon = icon(it.icon),
+                            holder = o.name, inConvoy = false, uses = it.unbreakable and "--" or (e.left .. "/" .. it.uses) }
+        end
+      end
+    end
+    -- the game's order: by item, then the convoy's copies first
+    table.sort(all, function(a, b)
+      if a.id ~= b.id then return a.id < b.id end
+      if a.inConvoy ~= b.inConvoy then return a.inConvoy end
+      return a.key < b.key
+    end)
   end
   local pages = math.max(1, math.ceil(#all / PERPAGE))
   local pg = clamp(ui.cpage, 1, pages)
   local rows = {}
-  local sel = tonumber(ui.cv) or -1
-  local selName
-  for i = (pg - 1) * PERPAGE + 1, math.min(#all, pg * PERPAGE) do
-    local r = all[i]; r.sel = r.ci == sel
-    if r.sel then selName = r.name end
-    rows[#rows + 1] = r
+  local selKey = ui.lsel or ""
+  local selRow
+  for i, r in ipairs(all) do
+    r.sel = r.key == selKey
+    if r.sel then selRow = r end
+    if i > (pg - 1) * PERPAGE and i <= pg * PERPAGE then rows[#rows + 1] = r end
   end
   local tabs = {}
   for i, t in ipairs(TABS) do
     tabs[i] = { i = i, sel = i == tab, icon = (i >= 2 and i <= 9) and icon(0x6E + i) or "", hasIcon = i >= 2 and i <= 9,
                 noIcon = not (i >= 2 and i <= 9), label = t }
   end
-  return { rows = rows, tabs = tabs, tabName = TABS[tab], count = n .. "/" .. NCONVOY, page = pg .. "/" .. pages,
-           prev = math.max(1, pg - 1), next = math.min(pages, pg + 1), empty = #rows == 0,
-           selName = selName or "Tap an item to give it", selCi = sel, canGive = selName ~= nil and u ~= nil and #u.items < 5,
-           k = u and u.k or 1, unitName = u and u.name or "", unitFull = u ~= nil and #u.items >= 5 }
+  local full = u ~= nil and #u.items >= 5
+  return { rows = rows, tabs = tabs, tabName = listMode and "List" or "Supply",
+           head = tab == 1 and (listMode and "All items" or "Convoy") or TABS[tab], count = n .. "/" .. NCONVOY,
+           page = pg .. "/" .. pages, prev = pg > 1 and pg - 1 or pages, next = pg < pages and pg + 1 or 1,
+           empty = #rows == 0, list = listMode, notList = not listMode, listToggle = listMode and "" or "1",
+           selName = selRow and selRow.name or (listMode and "Tap an item" or "Tap an item to give it"),
+           selWhere = selRow and (selRow.inConvoy and "In the convoy" or ("Held by " .. selRow.holder)) or ("Convoy " .. n .. "/" .. NCONVOY),
+           selCi = selRow and selRow.ci or -1, canGive = selRow ~= nil and selRow.inConvoy and u ~= nil and not full,
+           k = u and u.k or 1, unitName = u and u.name or "", unitFull = selRow ~= nil and selRow.inConvoy and full }
 end
 
 local function statusPage(list)
@@ -702,20 +792,26 @@ function update(ui)
   watch(list)
 
   local out = { ready = true, waiting = false }
-  out.mp, out.mv = mapView(list, ui)
+  local board
+  out.mp, out.mv, board = mapView(list, ui)
 
-  -- The Unit page follows the game's cursor: when it comes to rest on another unit (any side), that unit opens on
-  -- UNIT. On another page the change waits until UNIT (or its 2/2) is opened. ui.vid is the map id of an enemy or
-  -- green unit on show (0: the army unit ui.unit); taps on the army list, arrows and the toast set it back to 0.
+  -- UNIT follows the game's cursor: when it comes to rest on another unit (any side), that unit opens on UNIT, on
+  -- the page UNIT was last left on (ui.usub: Personal data, Items or Weapon level). From any other tab the companion
+  -- switches to UNIT by itself, except from MAP, where the unit is only picked for when UNIT is next opened.
+  -- ui.vid is the map id of an enemy or green unit on show (0: the army unit ui.unit).
   local sel = clamp(ui.unit, 1, #list)
   local vid = tonumber(ui.vid) or 0
   local page = ui.page or "unit"
+  local usub = SUBPAGES[ui.usub] and ui.usub or "unit"
+  if SUBPAGES[page] then usub = page end
+  out.usub = usub
+  lastUsub = usub
   local hov = out.mp.hoverId or 0
   if hov ~= lastHov then lastHov = hov; if hov > 0 then pendingHov = hov end end
   out.followOff = ui.followOff == "1"
   out.followLabel = out.followOff and "OFF" or "ON"
   out.followToggle = out.followOff and "" or "1"
-  if pendingHov and (page == "unit" or page == "weapons") then
+  if pendingHov then
     if not out.followOff then
       local nsel, nvid = sel, pendingHov
       if pendingHov < 64 then
@@ -723,10 +819,12 @@ function update(ui)
         nvid = vid
         for i, x in ipairs(list) do if x.addr == a then nsel, nvid = i, 0 end end
       end
-      if nsel ~= sel or nvid ~= vid then
+      local switch = page ~= "map" and not SUBPAGES[page]
+      if nsel ~= sel or nvid ~= vid or switch then
         sel, vid = nsel, nvid
         ui = setmetatable({ slot = -1 }, { __index = ui })
         out.ui = { set = { unit = sel, vid = vid, slot = -1 } }
+        if switch then out.ui.navigate = usub end
       end
     end
     pendingHov = nil
@@ -740,22 +838,28 @@ function update(ui)
   out.ud = { text = "Not fielded", hot = false, safe = false }
   if u.deployed and out.mp.has then
     local n = u.danger or 0
-    out.ud = { text = counting and "Checking enemies..." or dangerText(n), hot = not counting and n > 0, safe = not counting and n == 0 }
+    out.ud = { text = counting and "Checking enemies..." or dangerText(n, false, u.name), hot = not counting and n > 0,
+               safe = not counting and n == 0 }
   elseif u.deployed then
     out.ud.text = "On the team"
   end
   out.note = ui.note or ""
   out.hasNote = out.note ~= ""
+  out.noNote = not out.hasNote
+  out.isFoe, out.isArmy = foe ~= nil, foe == nil
   if foe then
     out.ud = { text = vid >= 128 and "Enemy" or "Green unit", hot = vid >= 128, safe = vid < 128 }
+    out.fs = foeStrip(foe, vid, board, list)
+  else
+    out.fs = { side = "", weapon = "", drop = "", hasDrop = false, reach = "" }
   end
   head(u, out)
-  out.u.pos = foe and (vid >= 128 and "ENEMY" or "ALLY") or (sel .. " / " .. #list)
+  out.u.pos = foe and (vid >= 128 and "ENEMY" or "GREEN") or (sel .. " / " .. #list)
   out.prevUnit = sel > 1 and sel - 1 or #list
   out.nextUnit = sel < #list and sel + 1 or 1
 
-  -- army list, 16 per page like the game's paged unit list
-  local per = 12
+  -- UNITS: the army as the game's unit list (name, class, LV, E, HP), 10 a page
+  local per = 10
   local pages = math.max(1, math.ceil(#list / per))
   local up = clamp(ui.upage or math.ceil(sel / per), 1, pages)
   local rows = {}
@@ -767,7 +871,7 @@ function update(ui)
   out.it = itemsPage(u, ui)
   if foe then foeItems(u, out.it) end
   out.wp = weaponsPage(u, list)
-  out.sup = supplyPage(ui, list[sel])
+  out.sup = supplyPage(ui, list[sel], list)
   out.st = statusPage(list)
   out.cn = chapterNotes(ui, out.st.title)
   out.cnOn = ui.notesOn == "1"
@@ -880,18 +984,25 @@ function actions.give(k, ci)
       pos = pos + #chunk
     end
   end
-  return { set = { note = ok and (u.name .. " received " .. item(v & 0xFF).name .. ".") or ("Not changed: " .. tostring(why)), cv = -1 } }
+  return { set = { note = ok and (u.name .. " received " .. item(v & 0xFF).name .. ".") or ("Not changed: " .. tostring(why)), cv = -1, lsel = "" } }
 end
 
 -- Focus: tap a unit in the Map page's list or on the map itself. The app moves the game's own map cursor onto it with
 -- D-pad presses (only while the free map cursor is up on the player's turn; any button you press takes over), and
 -- the companion opens it on the Unit page: an army unit by its place in the army (k), an enemy or green unit by id.
+-- A second tap on the same row within about two thirds of a second (40 frames of play time; any time while the game
+-- is paused) opens UNIT on that unit, on the page UNIT was last left on.
+local lastFocus = { id = 0, t = -1000 }
 function actions.focus(id, k)
   id = tonumber(id) or 0
   k = tonumber(k) or 0
   if input and input.focusUnit and id >= 1 then pcall(input.focusUnit, id) end
   local set = { mapSel = id, slot = -1 }
   if id < 64 and k > 0 then set.unit, set.vid = k, 0 else set.vid = id end
+  local now = mem.u32(CHAP)
+  local double = id >= 1 and lastFocus.id == id and now >= lastFocus.t and now - lastFocus.t <= 40
+  lastFocus = { id = double and 0 or id, t = now }
+  if double then return { set = set, navigate = lastUsub } end
   return { set = set }
 end
 
@@ -949,7 +1060,7 @@ end
 -- ---- tab bar state (2026-11-30): the unit screen's three pages light UNIT; the gear lights on Settings ---------------
 do
   local realUpdate = update
-  local TAB = { unit = "unit", weapons = "unit" }
+  local TAB = { unit = "unit", items = "unit", weapons = "unit" }
   function update(ui)
     local out = realUpdate(ui)
     if type(out) == "table" then

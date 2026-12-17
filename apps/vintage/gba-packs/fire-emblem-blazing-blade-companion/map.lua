@@ -165,9 +165,9 @@ function M.threat(b, u, item, weather)
 end
 
 -- ---------------------------------------------------------------- units on the map
--- Every living unit the game has on this map, with what the map needs. Fogged enemies (0x200) are left out: the
--- player can't see them either.
-function M.units(b)
+-- Every living unit the game has on this map, with what the map needs. Fogged enemies (0x200) are left out, as the
+-- player can't see them either, unless [withFog] (the Map page's Fog toggle): then they come too, marked u.fog.
+function M.units(b, withFog)
   local list, byId = {}, {}
   local function add(id)
     local a = M.unitAddress(id)
@@ -176,9 +176,10 @@ function M.units(b)
     local st = mem.u32(a + 0xC)
     local hp = mem.u8(a + 0x13)
     if hp == 0 or st & 0x1000C ~= 0 then return end              -- dead, not deployed, or gone
-    if id >= 128 and st & 0x200 ~= 0 then return end              -- hidden by fog
+    local fog = id >= 128 and st & 0x200 ~= 0                       -- hidden by fog
+    if fog and not withFog then return end
     local u = { id = id, addr = a, pc = pc, pk = mem.u32(a + 4), state = st, x = mem.u8(a + 0x10), y = mem.u8(a + 0x11),
-                hp = hp, mhp = mem.u8(a + 0x12), status = mem.u8(a + 0x30) & 0x0F }
+                hp = hp, mhp = mem.u8(a + 0x12), status = mem.u8(a + 0x30) & 0x0F, fog = fog }
     if u.x >= b.w or u.y >= b.h then return end
     list[#list + 1] = u
     byId[id] = u
