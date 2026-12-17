@@ -38,6 +38,7 @@
 #include "core_api.h"
 #include "script.h"
 #include "wide.h"
+#include "vulkan.h"
 
 #define LOG_TAG "N64DuoCore"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -48,8 +49,8 @@
 #define FRAME_W GBADUO_FRAME_W
 #define FRAME_H GBADUO_FRAME_H
 /* The largest picture read back: N64 settings offer up to 1920x1440. */
-#define VIDEO_MAX_W 1920
-#define VIDEO_MAX_H 1440
+#define VIDEO_MAX_W 2560
+#define VIDEO_MAX_H 1920
 
 /* RDRAM: 4 MB, 8 MB with the Expansion Pak (which the core always fits). */
 #define RAM_MAX 0x800000u
@@ -123,6 +124,8 @@ struct CoreState {
     bool presented;               /* the last runFrame put a new picture in [video] */
     bool skipReadback;            /* the next frame isn't shown: don't read its picture back */
     bool readThisRun;             /* the last retro_run started a picture's copy back */
+    bool vulkan;                  /* ParaLLEl-RDP on Vulkan (as Gopher64), not GLideN64 on OpenGL ES */
+    const struct retro_hw_render_context_negotiation_interface_vulkan* negotiation;
 };
 
 static struct CoreState g;
@@ -200,9 +203,15 @@ static void set_fixed_option(const char* key, const char* value) {
     pthread_mutex_unlock(&g_optionsLock);
 }
 
+/* The renderer is the app's choice (N64Settings): ParaLLEl-RDP needs the RSP run as it is (LLE), GLideN64 the
+ * high-level one. GLideN64 unless the app asked for ParaLLEl. */
 static void set_fixed_options(void) {
-    set_fixed_option("mupen64plus-rdp-plugin", "gliden64");
-    set_fixed_option("mupen64plus-rsp-plugin", "hle");
+    pthread_mutex_lock(&g_optionsLock);
+    struct Option* rdp = find_option("mupen64plus-rdp-plugin");
+    bool parallel = rdp && rdp->overridden && strcmp(rdp->value, "parallel") == 0;
+    pthread_mutex_unlock(&g_optionsLock);
+    set_fixed_option("mupen64plus-rdp-plugin", parallel ? "parallel" : "gliden64");
+    set_fixed_option("mupen64plus-rsp-plugin", parallel ? "parallel" : "hle");
     set_fixed_option("mupen64plus-ThreadedRenderer", "False");
     set_fixed_option("mupen64plus-FrameDuping", "True");
     set_fixed_option("mupen64plus-cpucore", "dynamic_recompiler");
@@ -356,6 +365,15 @@ static void read_free(void) {
 /* The picture on its way, into [g.video]: the framebuffer has its first row at the bottom (the core asks for
  * bottom_left_origin), so rows are flipped on the way; alpha is made opaque. */
 static void take_pending(void) {
+    if (g.vulkan) {
+        unsigned w = 0, h = 0;
+        if (g.video && n64vk_take(g.video, VIDEO_MAX_W, VIDEO_MAX_H, &w, &h)) {
+            g.videoW = w;
+            g.videoH = h;
+            g.presented = true;
+        }
+        return;
+    }
     int i = g_read.pending;
     if (i < 0 || !g.video) return;
     g_read.pending = -1;
@@ -438,6 +456,12 @@ static bool environment(unsigned cmd, void* data) {
     case RETRO_ENVIRONMENT_SET_HW_RENDER: {
         struct retro_hw_render_callback* hw = data;
         if (!hw) return false;
+        if (hw->context_type == RETRO_HW_CONTEXT_VULKAN) {
+            g.hw = *hw;
+            g.hasHw = true;
+            g.vulkan = true;
+            return true;
+        }
         if (hw->context_type != RETRO_HW_CONTEXT_OPENGLES3 && hw->context_type != RETRO_HW_CONTEXT_OPENGLES2 &&
             hw->context_type != RETRO_HW_CONTEXT_OPENGLES_VERSION) {
             LOGE("the core asked for a renderer this app doesn't offer (%d)", hw->context_type);
@@ -447,6 +471,18 @@ static bool environment(unsigned cmd, void* data) {
         hw->get_proc_address = hw_proc_address;
         g.hw = *hw;
         g.hasHw = true;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+        const struct retro_hw_render_context_negotiation_interface* n = data;
+        if (!n || n->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) return false;
+        g.negotiation = data;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+        const struct retro_hw_render_interface_vulkan* vulkan = n64vk_interface();
+        if (!g.vulkan || !vulkan) return false;
+        *(const struct retro_hw_render_interface**) data = (const struct retro_hw_render_interface*) vulkan;
         return true;
     }
     case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
@@ -503,7 +539,16 @@ static bool environment(unsigned cmd, void* data) {
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     (void) pitch;
     if (!data || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
-    if (data != RETRO_HW_FRAME_BUFFER_VALID) return; /* only GLideN64 runs here */
+    if (data != RETRO_HW_FRAME_BUFFER_VALID) return; /* a hardware renderer only */
+    if (g.vulkan) {
+        /* The last picture's copy is done by now; this one's starts, and is taken next frame. */
+        take_pending();
+        bool copied = !g.skipReadback && n64vk_frame(width, height);
+        n64vk_advance(copied);
+        if (g.skipReadback) g.presented = true;
+        g.readThisRun = true;
+        return;
+    }
     if (g.skipReadback) {
         g.presented = true; /* not shown (fast-forward), but a picture all the same */
         return;
@@ -779,6 +824,7 @@ bool gbaduo_state_save(void* buffer, size_t size) {
 bool gbaduo_state_load(const void* buffer, size_t size) {
     /* The picture on its way is from before the load: the next one shown is the loaded state's. */
     g_read.pending = -1;
+    n64vk_drop_pending();
     return g.loaded && g.api.unserialize(buffer, size);
 }
 
@@ -866,6 +912,7 @@ static void copy_jstring(JNIEnv* env, jstring value, char* out, size_t size) {
 static void fail_load(bool coreInited) {
     if (coreInited) {
         g.api.deinit();
+        n64vk_down();
         dlclose(g.api.handle);
     }
     egl_down();
@@ -948,8 +995,15 @@ Java_com_khumam_gbaduo_emu_NativeCore_loadFile(JNIEnv* env, jobject thiz, jstrin
         fail_load(true);
         return JNI_FALSE;
     }
-    /* The context is ready: the core sets up GLideN64 and starts the machine now (RetroArch does the same once it
-     * has made the context, after load_game). */
+    /* ParaLLEl-RDP: the core makes its Vulkan device on an instance from here. */
+    if (g.vulkan && !n64vk_up(g.negotiation)) {
+        LOGE("Vulkan could not start for ParaLLEl-RDP");
+        g.api.unload_game();
+        fail_load(true);
+        return JNI_FALSE;
+    }
+    /* The context is ready: the core sets up its renderer and starts the machine now (RetroArch does the same once
+     * it has made the context, after load_game). */
     if (g.hw.context_reset) g.hw.context_reset();
 
     g.outRate = 48000.0;
@@ -1265,6 +1319,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_unload(JNIEnv* env, jobject thiz) {
     g.api.unload_game();
     if (g.hw.context_destroy) g.hw.context_destroy();
     g.api.deinit();
+    n64vk_down();
     dlclose(g.api.handle);
     egl_down();
     reset_state();

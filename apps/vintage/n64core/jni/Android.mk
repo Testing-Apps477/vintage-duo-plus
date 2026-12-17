@@ -1,5 +1,6 @@
-# Mupen64Plus-Next for the app: the core's own libretro/jni/Android.mk, for arm64 only, with GLideN64 on OpenGL ES 3
-# and the new dynarec. Left out: ParaLLEl RDP/RSP (Vulkan) and Angrylion (too slow on a phone).
+# Mupen64Plus-Next for the app: the core's own libretro/jni/Android.mk, for arm64 only, with GLideN64 on OpenGL ES 3,
+# ParaLLEl-RDP on Vulkan with the ParaLLEl RSP (the renderer Gopher64 uses) and the new dynarec. Left out: Angrylion
+# (too slow on a phone).
 # Builds libmupen64plus_next.so.
 LOCAL_PATH := $(call my-dir)
 
@@ -21,10 +22,10 @@ SOURCES_CXX  :=
 SOURCES_ASM  :=
 SOURCES_NASM :=
 ANDROID      := 1
-HAVE_PARALLEL_RSP := 0
-HAVE_PARALLEL_RDP := 0
+HAVE_PARALLEL_RSP := 1
+HAVE_PARALLEL_RDP := 1
 HAVE_THR_AL       := 0
-LLE               := 0
+LLE               := 1
 LOCAL_SHORT_COMMANDS := true
 WITH_DYNAREC := aarch64
 GLLIB := -lGLESv3
@@ -43,6 +44,12 @@ TR      ?= tr
 GENERATE_ASM_DEFINES := $(if $(wildcard $(STRINGS)),1,)
 
 COREFLAGS += -D__LIBRETRO__ -DOS_ANDROID -DUSE_FILE32API -DM64P_PLUGIN_API -DM64P_CORE_PROTOTYPES -D_ENDUSER_RELEASE -DSINC_LOWER_QUALITY -DMUPENPLUSAPI -DTXFILTER_LIB -D__VEC4_OPT $(INCFLAGS) $(GLFLAGS) $(DYNAFLAGS) -DANDROID -DEGL_EGLEXT_PROTOTYPES -DHAVE_POSIX_MEMALIGN=1
+ifeq ($(LLE), 1)
+COREFLAGS += -DHAVE_LLE
+endif
+ifeq ($(HAVE_PARALLEL_RSP), 1)
+COREFLAGS += -DHAVE_MMAP=1
+endif
 
 
 include $(CLEAR_VARS)
