@@ -9,8 +9,8 @@ import java.nio.FloatBuffer
 
 private const val TAG = "FrameSmoother"
 
-/** Longest side of the small grey copy the motion is searched in. */
-private const val WORK_SIDE = 400
+/** Longest side of the small grey copy the motion is searched in (kept small: the search shares the GPU with the game). */
+private const val WORK_SIDE = 160
 
 /** Levels of the motion search, each half the size of the one before (level 0 is the work size). */
 private const val LEVELS = 4
@@ -61,7 +61,7 @@ vec2 decodeH(vec4 e) {
 // in the newer one, (1, 0) a pixel of the newer frame and where it was in the older one. Each pixel starts from the
 // best of: what the coarser level (or this level's last pass) found for it and the pixels around it, no motion, and
 // what the last pair of frames found there (things in a game mostly keep moving the way they were). Then it tries
-// small steps around that. Matches are judged on a 5x5 patch of the brightness, with a slight pull toward the
+// small steps around that. Matches are judged on a 3x3 patch of the brightness, with a slight pull toward the
 // neighbours' motion so flat areas, which match anywhere, move with what is around them.
 private const val FLOW = """#version 300 es
 precision highp float;
@@ -84,13 +84,13 @@ out vec4 o;
 float cost(vec2 q, vec2 h) {
     float s = exp2(uLod);
     float sad = 0.0;
-    for (int j = -2; j <= 2; j++) {
-        for (int i = -2; i <= 2; i++) {
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
             vec2 p = q + vec2(float(i), float(j)) * s;
             sad += abs(textureLod(uLuma, (p + h * uKa) / uWork, uLod).r - textureLod(uLuma, (p + h * uKb) / uWork, uLod).g);
         }
     }
-    return sad / 25.0;
+    return sad / 9.0;
 }
 vec2 init(ivec2 c) { return decodeH(texelFetch(uInit, clamp(c, ivec2(0), uInitSize - 1), 0)); }
 void main() {
@@ -98,22 +98,18 @@ void main() {
     float s = exp2(uLod);
     vec2 q = (vec2(p) + 0.5) * s;
     ivec2 ip = ivec2(floor((vec2(p) + 0.5) * uInitScale));
-    vec2 c[11];
+    vec2 c[7];
     c[0] = init(ip);
     c[1] = init(ip + ivec2(1, 0));
     c[2] = init(ip - ivec2(1, 0));
     c[3] = init(ip + ivec2(0, 1));
     c[4] = init(ip - ivec2(0, 1));
-    c[5] = init(ip + ivec2(1, 1));
-    c[6] = init(ip - ivec2(1, 1));
-    c[7] = init(ip + ivec2(1, -1));
-    c[8] = init(ip + ivec2(-1, 1));
-    c[9] = vec2(0.0);
-    c[10] = uUsePrev == 1 ? decodeH(texelFetch(uPrev, clamp(ivec2(q), ivec2(0), uPrevSize - 1), 0)) : vec2(0.0);
+    c[5] = vec2(0.0);
+    c[6] = uUsePrev == 1 ? decodeH(texelFetch(uPrev, clamp(ivec2(q), ivec2(0), uPrevSize - 1), 0)) : vec2(0.0);
     vec2 anchor = (c[1] + c[2] + c[3] + c[4]) * 0.25;
     vec2 best = c[0];
     float bestCost = 1e9;
-    for (int k = 0; k < 11; k++) {
+    for (int k = 0; k < 7; k++) {
         float e = cost(q, c[k]) + uLambda * length(c[k] - anchor) / s;
         if (e < bestCost) { bestCost = e; best = c[k]; }
     }
@@ -444,27 +440,21 @@ class FrameSmoother {
         GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
 
         val guess = lastValid
+        val top = LEVELS - 1
         for (d in 0..1) {
             val ka = if (d == 0) 0f else 1f
-            // Coarsest (1/8 size): moves up to 32 work pixels around no motion and the last pair's, then twice more
-            // around what the neighbours found. Then each finer level starts from the one before.
-            val top = LEVELS - 1
-            if (guess) flow(d, ka, target = level(top, 0), lod = top, init = last[d], initW = workWidth, initH = workHeight, initScale = (1 shl top).toFloat(), step = 8f, radius = 4)
-            else flow(d, ka, target = level(top, 0), lod = top, init = zero, initW = 1, initH = 1, initScale = 0f, step = 8f, radius = 4)
-            flow(d, ka, level(top, 1), top, pyramid[top * 2], levelWidth[top], levelHeight[top], 1f, 4f, 1)
-            flow(d, ka, level(top, 0), top, pyramid[top * 2 + 1], levelWidth[top], levelHeight[top], 1f, 4f, 1)
-            var from = pyramid[top * 2]
+            // Coarsest (1/8 size): moves up to 16 work pixels around no motion and the last pair's, then once more
+            // around what the neighbours found. Then each finer level starts from the one before, and the finest
+            // gets a second, half-pixel pass.
+            if (guess) flow(d, ka, level(top, 0), top, last[d], workWidth, workHeight, (1 shl top).toFloat(), 4f, 4)
+            else flow(d, ka, level(top, 0), top, zero, 1, 1, 0f, 4f, 4)
+            flow(d, ka, level(top, 1), top, pyramid[top * 2], levelWidth[top], levelHeight[top], 1f, 2f, 1)
+            var from = pyramid[top * 2 + 1]
             for (l in top - 1 downTo 0) {
-                val step = (1 shl l).toFloat()
-                flow(d, ka, level(l, 0), l, from, levelWidth[l + 1], levelHeight[l + 1], 0.5f, step * 2f, 1)
-                if (l > 0) {
-                    flow(d, ka, level(l, 1), l, pyramid[l * 2], levelWidth[l], levelHeight[l], 1f, step, 1)
-                    from = pyramid[l * 2 + 1]
-                } else {
-                    flow(d, ka, level(0, 1), 0, pyramid[0], workWidth, workHeight, 1f, 0.5f, 1)
-                    flow(d, ka, foundFbos[d], 0, pyramid[1], workWidth, workHeight, 1f, 0.25f, 1)
-                }
+                flow(d, ka, level(l, 0), l, from, levelWidth[l + 1], levelHeight[l + 1], 0.5f, (1 shl l).toFloat(), 1)
+                from = pyramid[l * 2]
             }
+            flow(d, ka, foundFbos[d], 0, from, workWidth, workHeight, 1f, 0.5f, 1)
         }
         // How doubtful each direction's motion is, now that both are known.
         for (d in 0..1) {
