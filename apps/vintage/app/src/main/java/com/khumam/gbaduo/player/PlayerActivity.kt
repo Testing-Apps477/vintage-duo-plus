@@ -344,6 +344,7 @@ class PlayerActivity : Activity() {
         gameView.setIntegerScaling(ScaleSettings.integer(this))
         gameView.setAspectRatio(AspectSettings.default(this))
         gameView.setTiltShift(TiltShiftSettings.default(this))
+        com.khumam.gbaduo.emu.SmoothingSettings.game = crc32
         com.khumam.gbaduo.emu.SmoothingSettings.apply(this, smoothingViews(gameView))
         singleScreen?.setSmoothingShown(com.khumam.gbaduo.emu.SmoothingSettings.enabled(this, Console.current))
         dsScreens?.extras?.forEach { view ->
@@ -909,7 +910,8 @@ class PlayerActivity : Activity() {
 
     /**
      * Frame smoothing's own screen from the quick menu: off, or on at 60, 90 or 120 fps, each picked directly, and
-     * how bold the motion matching is. Applies at once; [done] when closed.
+     * the game type (Auto, 2D or 3D: which smoothing this game gets) and how bold the motion matching is. Applies at
+     * once; [done] when closed.
      */
     private fun showSmoothingMenu(done: () -> Unit) {
         val gameView = findViewById<GameView>(R.id.game_view) ?: return done()
@@ -930,6 +932,13 @@ class PlayerActivity : Activity() {
             rows += (if (on && r == rate) "▶ $label" else label) to { choose(true, r) }
         }
         val strength = settings.strength(this)
+        val mode = settings.mode(this)
+        val modeLabel = if (mode == 0) "Auto (${if (settings.sprites(this)) "2D" else "3D"})" else settings.modes[mode]
+        rows += "Game type: $modeLabel" to {
+            settings.setMode(this, (mode + 1) % settings.modes.size)
+            settings.apply(this, smoothingViews(gameView))
+            showSmoothingMenu(done)
+        }
         rows += "Motion matching: ${settings.strengths[strength]}" to {
             settings.setStrength(this, (strength + 1) % settings.strengths.size)
             settings.apply(this, smoothingViews(gameView))
