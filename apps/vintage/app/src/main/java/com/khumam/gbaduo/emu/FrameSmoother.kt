@@ -10,7 +10,7 @@ import java.nio.FloatBuffer
 private const val TAG = "FrameSmoother"
 
 /** Longest side of the small grey copy the motion is searched in (kept small: the search shares the GPU with the game). */
-private const val WORK_SIDE = 160
+private const val WORK_SIDE = 240
 
 /** Levels of the motion search, each half the size of the one before (level 0 is the work size). */
 private const val LEVELS = 4
@@ -91,7 +91,12 @@ float cost(vec2 q, vec2 h) {
     for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
             vec2 p = q + vec2(float(i), float(j)) * s;
-            sad += abs(textureLod(uLuma, (p + h * uKa) / uWork, uLod).r - textureLod(uLuma, (p + h * uKb) / uWork, uLod).g);
+            vec2 pa = p + h * uKa;
+            vec2 pb = p + h * uKb;
+            // Past the picture's edge nothing can be matched: what comes into view there counts as a fair match,
+            // so it keeps the motion around it instead of grabbing whatever looks a bit alike inside.
+            if (any(lessThan(min(pa, pb), vec2(0.0))) || any(greaterThan(max(pa, pb), uWork))) { sad += 0.12; continue; }
+            sad += abs(textureLod(uLuma, pa / uWork, uLod).r - textureLod(uLuma, pb / uWork, uLod).g);
         }
     }
     return sad / 9.0;
@@ -173,12 +178,14 @@ uniform vec4 uValid;
 out vec2 vSrc;
 out float vQ;
 out float vOut;
+out float vMove;
 """ + CODEC + """
 void main() {
     ivec2 c = ivec2(gl_VertexID % uSize.x, gl_VertexID / uSize.x);
     vec2 p = vec2(c) + 0.5;
     vec2 h = decodeH(texelFetch(uField, c, 0));
     vSrc = p / uWork;
+    vMove = length(h);
     vQ = texelFetch(uQual, c, 0).r;
     vOut = any(lessThan(vSrc, uValid.xy)) || any(greaterThan(vSrc, uValid.zw)) ? 1.0 : 0.0;
     gl_Position = vec4(((p + uK * h) / uWork) * 2.0 - 1.0, 0.0, 1.0);
@@ -190,12 +197,14 @@ void main() {
 private const val MESH = """#version 300 es
 precision highp float;
 uniform sampler2D uFrame;
+uniform sampler2D uOther;
 uniform vec2 uFrameSize;
 uniform vec2 uStretch;
 uniform vec2 uTrust;
 in vec2 vSrc;
 in float vQ;
 in float vOut;
+in float vMove;
 out vec4 o;
 void main() {
     // A triangle reaching into the picture's black border (or past its edge) isn't drawn at all: dragged along, the
@@ -205,8 +214,14 @@ void main() {
     vec2 jy = dFdy(vSrc) * uFrameSize;
     float area = abs(jx.x * jy.y - jx.y * jy.x);
     float bad = max(smoothstep(uTrust.x, uTrust.y, vQ), 1.0 - smoothstep(uStretch.x, uStretch.y, area));
+    // A pixel that is the same in both frames at the same spot didn't move (the HUD over a moving background):
+    // carried along with its neighbours' motion it would smear, so it goes to the back.
+    vec3 c = texture(uFrame, vSrc).rgb;
+    vec3 d = abs(c - texture(uOther, vSrc).rgb);
+    float stays = (1.0 - smoothstep(0.02, 0.05, max(d.r, max(d.g, d.b)))) * smoothstep(0.1, 0.3, vMove);
+    bad = max(bad, stays);
     gl_FragDepth = 0.01 + 0.98 * bad;
-    o = vec4(texture(uFrame, vSrc).rgb, 0.02 + 0.98 * (1.0 - bad));
+    o = vec4(c, 0.02 + 0.98 * (1.0 - bad));
 }
 """
 
@@ -236,11 +251,32 @@ void main() {
     float fa = (1.0 - uT) * ka;
     float fb = uT * kb;
     vec3 c;
-    if (fa + fb > 0.02) c = (wa.rgb * fa + wb.rgb * fb) / (fa + fb);
+    // Only one frame's view reaches here (what comes into view at the picture's edge): moved where it is sure,
+    // and where it isn't, shown as it is rather than smeared.
+    if (wa.a > 0.0 && wb.a <= 0.0) c = mix(a.rgb, wa.rgb, ka);
+    else if (wb.a > 0.0 && wa.a <= 0.0) c = mix(b.rgb, wb.rgb, kb);
+    else if (fa + fb > 0.02) c = (wa.rgb * fa + wb.rgb * fb) / (fa + fb);
     else if (wa.a > 0.0 && wb.a > 0.0) c = mix(wa.rgb, wb.rgb, uT);
-    else if (wa.a > 0.0) c = wa.rgb;
-    else if (wb.a > 0.0) c = wb.rgb;
     else c = plain.rgb;
+    // Something that stays put (the HUD, a still background) while what's around it moves can be dragged along by
+    // its neighbours' motion. Where the two frames are the same here but their moved views don't agree, it didn't move.
+    vec3 d = abs(a.rgb - b.rgb);
+    float still = max(d.r, max(d.g, d.b));
+    vec3 e = abs(wa.rgb - wb.rgb);
+    float apart = wa.a > 0.0 && wb.a > 0.0 ? max(e.r, max(e.g, e.b)) : 1.0;
+    float torn = 0.0;
+    vec2 px = 6.0 / vec2(textureSize(uA, 0));
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 q = vUv + vec2(float(i), float(j)) * px;
+        vec4 xa = texture(uWa, q);
+        vec4 xb = texture(uWb, q);
+        vec3 g = abs(xa.rgb - xb.rgb);
+        torn += xa.a > 0.0 && xb.a > 0.0 ? max(g.r, max(g.g, g.b)) : 0.0;
+    }
+    torn /= 9.0;
+    vec3 held = uT < 0.5 ? a.rgb : b.rgb;
+    c = mix(c, held, smoothstep(0.1, 0.2, torn));
+    c = mix(c, plain.rgb, (1.0 - smoothstep(0.02, 0.05, still)) * smoothstep(0.04, 0.12, apart - still));
     o = vec4(c, 1.0);
 }
 """
@@ -406,6 +442,7 @@ class FrameSmoother {
             bind(p, "uField", 0, last[k])
             bind(p, "uQual", 1, doubt[k])
             bind(p, "uFrame", 2, frames[k], smooth = true)
+            bind(p, "uOther", 3, frames[1 - k], smooth = true)
             GLES20.glUniform2i(loc(p, "uSize"), workWidth, workHeight)
             GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
             GLES20.glUniform1f(loc(p, "uK"), if (k == 0) t else 1f - t)
