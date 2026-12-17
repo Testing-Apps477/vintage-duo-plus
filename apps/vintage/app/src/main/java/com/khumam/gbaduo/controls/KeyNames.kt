@@ -32,7 +32,8 @@ object KeyNames {
      * with Y and L. With no game running (the settings pages) both uses are named.
      */
     fun gameButton(bit: Int, console: com.khumam.gbaduo.emu.Console? = null): String =
-        if (console == com.khumam.gbaduo.emu.Console.PSX) psxButton(bit) else when (bit) {
+        if (console == com.khumam.gbaduo.emu.Console.PSX) psxButton(bit)
+        else if (console == com.khumam.gbaduo.emu.Console.N64) n64Button(bit) else when (bit) {
         GbaKeys.A -> "A"
         GbaKeys.B -> "B"
         GbaKeys.X -> when (console) { com.khumam.gbaduo.emu.Console.NES -> "Turbo A"; null -> "X (NES turbo A)"; else -> "X" }
@@ -59,6 +60,16 @@ object KeyNames {
         GbaKeys.R2 -> "R2"
         GbaKeys.L3 -> "L3"
         GbaKeys.R3 -> "R3"
+        else -> gameButton(bit)
+    }
+
+    /** The N64 pad's buttons on the app's bits (see Console.N64). */
+    private fun n64Button(bit: Int): String = when (bit) {
+        GbaKeys.L2 -> "Z"
+        GbaKeys.X -> "C-Up"
+        GbaKeys.Y -> "C-Left"
+        GbaKeys.L3 -> "C-Down"
+        GbaKeys.R3 -> "C-Right"
         else -> gameButton(bit)
     }
 

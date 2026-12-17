@@ -3,7 +3,7 @@ project(vintageduo C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# One app, one native library per system (libvdp_gba.so, libvdp_snes.so, libvdp_nes.so).
+# One app, one native library per system (libvdp_gba.so, libvdp_snes.so, ..., libvdp_n64.so).
 # Each is built from its own folder; Lua, rcheevos and the shader chain are shared.
 get_filename_component(ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../engine" ABSOLUTE)
 
@@ -78,3 +78,4 @@ add_subdirectory(snes)
 add_subdirectory(nes)
 add_subdirectory(nds)
 add_subdirectory(psx)
+add_subdirectory(n64)

@@ -75,6 +75,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.NES -> Pixel.SCREEN
         Platform.NDS -> Pixel.SCREEN
         Platform.PSX -> Pixel.SCREEN
+        Platform.N64 -> Pixel.SCREEN
     }
 
     /** The label's header band: one of the brand accents, picked from the title so it's stable. */
@@ -88,6 +89,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.NES -> "NINTENDO"
         Platform.NDS -> "NINTENDO DS"
         Platform.PSX -> "PLAYSTATION"
+        Platform.N64 -> "NINTENDO 64"
     }
 
     override fun onDraw(canvas: Canvas) {

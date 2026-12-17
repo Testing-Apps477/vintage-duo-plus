@@ -18,3 +18,4 @@ dependencyResolutionManagement {
 rootProject.name = "Vintage-Duo-Plus"
 include(":app")
 include(":psxcore")
+include(":n64core")

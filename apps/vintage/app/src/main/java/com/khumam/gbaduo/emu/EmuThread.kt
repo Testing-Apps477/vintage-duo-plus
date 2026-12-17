@@ -344,7 +344,8 @@ class EmuThread(
             applyLighting()
             // DS fast-forward: only the last frame of the pass is shown, so the others skip the GPU read of their
             // picture (rewind keeps every frame's picture, so not while it records them).
-            val skipPictures = dsScreens && speed > 1 && rewinder?.pictures != true
+            // The N64's picture is read back from the GPU too.
+            val skipPictures = (dsScreens || console == Console.N64) && speed > 1 && rewinder?.pictures != true
             repeat(speed) { frameInPass ->
                 if (rewindNow && rewinder?.pictures == true) {
                     // DS: the picture one frame back; the game itself waits at the newest frame until let go.
@@ -361,7 +362,7 @@ class EmuThread(
                     // A PS1 game drawing at 30 fps shows a new picture every other frame. Loading a point and
                     // running one frame could land on the frame without one every time, and the picture froze
                     // for the whole rewind: run on to the frame that has it.
-                    if (console == Console.PSX) {
+                    if (console == Console.PSX || console == Console.N64) {
                         var extra = 0
                         while (!NativeCore.framePresented() && extra < PSX_REWIND_EXTRA_FRAMES) { NativeCore.runFrame(0); framesRun++; extra++ }
                     }

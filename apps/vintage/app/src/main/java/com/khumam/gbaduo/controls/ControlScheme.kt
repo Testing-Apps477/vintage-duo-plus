@@ -5,7 +5,7 @@ import com.khumam.gbaduo.emu.GbaKeys
 
 /** The things a hotkey can do, in the order the Hotkeys page lists them. */
 enum class HotkeyAction {
-    QUICK_MENU, CHEATS, COMPANION, FAST_FORWARD, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, EXIT;
+    QUICK_MENU, CHEATS, COMPANION, FAST_FORWARD, REWIND, QUICK_SAVE, QUICK_LOAD, NEXT_SLOT, PREV_SLOT, SMOOTHING, EXIT;
 
     /**
      * True for actions that only ever fire while the hotkey button is held. Their button may
@@ -167,9 +167,9 @@ data class ControlScheme(
     fun onlyButtonsOf(console: com.khumam.gbaduo.emu.Console): ControlScheme =
         copy(buttons = buttons.filterKeys { it and console.keyMask != 0 })
 
-    /** The game buttons a settings page lists, in order: the usual ones this scheme has, then the PS1's L2 and R2. */
+    /** The game buttons a settings page lists, in order: the usual ones this scheme has, then the PS1's L2 and R2 (the N64's Z), and the N64's C-down and C-right. */
     val listedButtons: List<Int>
-        get() = (GAME_BUTTONS + listOf(GbaKeys.L2, GbaKeys.R2)).filter { it in buttons }
+        get() = (GAME_BUTTONS + listOf(GbaKeys.L2, GbaKeys.R2, GbaKeys.L3, GbaKeys.R3)).filter { it in buttons }
 
     /**
      * The scheme as [console]'s game plays it; nothing is saved. The PS1 pad has L2 and R2 too: they go on the
@@ -177,8 +177,13 @@ data class ControlScheme(
      * those keys moves to the stick clicks, which the digital pad doesn't use.
      */
     fun forConsole(console: com.khumam.gbaduo.emu.Console): ControlScheme {
-        if (console != com.khumam.gbaduo.emu.Console.PSX) return this
-        val extra = mapOf(GbaKeys.L2 to KeyEvent.KEYCODE_BUTTON_L2, GbaKeys.R2 to KeyEvent.KEYCODE_BUTTON_R2)
+        // The N64's Z goes on L2 the same way (its C buttons are on the right stick, or X, Y and the stick clicks).
+        val wanted = when (console) {
+            com.khumam.gbaduo.emu.Console.PSX -> mapOf(GbaKeys.L2 to KeyEvent.KEYCODE_BUTTON_L2, GbaKeys.R2 to KeyEvent.KEYCODE_BUTTON_R2)
+            com.khumam.gbaduo.emu.Console.N64 -> mapOf(GbaKeys.L2 to KeyEvent.KEYCODE_BUTTON_L2)
+            else -> return this
+        }
+        val extra = wanted
             .filter { (bit, key) -> bit !in buttons && key !in buttons.values }
         if (extra.isEmpty()) return this
         val taken = extra.values.toSet()
