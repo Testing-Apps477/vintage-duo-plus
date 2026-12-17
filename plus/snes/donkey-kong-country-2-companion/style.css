@@ -1,92 +1,160 @@
-/* Donkey Kong Country 2 companion: pirate-ship wood and banana gold. */
+/* Donkey Kong Country 2 companion: the game's map screens. A dusk Crocodile Isle sky, the black rounded
+   boxes with a gold rim that hold the level name on the map, and chunky gold numbers with a dark drop shadow
+   like the coin counters. Icons: original art (art/ui.py). Fonts: Lilita One and Varela Round (SIL OFL,
+   assets/fonts/). */
+
+@font-face { font-family: "Lilita"; src: url("assets/fonts/LilitaOne-Regular.ttf"); }
+@font-face { font-family: "Varela"; src: url("assets/fonts/VarelaRound-Regular.ttf"); }
 
 :root {
-    --bg: #1a0f0a;
-    --wood: #3b2416;
-    --wood2: #4d2f1c;
-    --gold: #f5c542;
-    --red: #d9412b;
-    --muted: #b8997a;
-    background: linear-gradient(180deg, #2a160d, #120a06);
-    color: #fff4e0;
-    font-size: 13px;
+    --gold: #ffd23a;
+    --rim: #e8b43a;
+    --ink: #3a1406;
+    --muted: #c9b8d0;
+    --dim: #9c8ea4;
+    --off: #4a3c4e;
+    --green: #7fe05a;
+    --red: #ff8a7a;
+    background: #2b1846;
 }
 
-.screen { padding: 12px; }
-.game { gap: 8px; }
+text { color: #ffffff; white-space: nowrap; }
 
-.waiting { align-items: center; justify-content: center; gap: 8px; padding-top: 160px; }
-.waiting-title { font-size: 20px; font-weight: bold; color: var(--gold); letter-spacing: 2px; }
-.waiting-text { color: var(--muted); }
-
-.counters { gap: 6px; }
-.counter {
-    flex: 1;
-    align-items: center;
-    padding: 6px 4px;
-    border-radius: 8px;
-    background: var(--wood);
-    border-bottom: 3px solid var(--gold);
+.screen {
+    width: 100%; height: 100%; overflow: hidden; padding: 8px 10px 4px 10px;
+    background: linear-gradient(180deg, #2b1846 0%, #4a2552 45%, #7a3b3a 80%, #a8592f 100%);
+    font-family: "Varela"; font-size: 13px;
 }
-.counter.lives { border-bottom-color: var(--red); }
-.counter.krem { border-bottom-color: #7fc95a; }
-.counter.dk { border-bottom-color: #e0b13a; }
-.counter-value { font-size: 20px; font-weight: bold; }
-.counter-label { color: var(--muted); font-size: 9px; font-weight: bold; letter-spacing: 1px; }
+.game { flex: 1; gap: 4px; }
+.pages { flex: 1; min-height: 0; }
+.page { flex: 1; min-height: 0; gap: 6px; }
 
-.now { align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--wood2); }
-.now-label { color: var(--muted); font-size: 10px; font-weight: bold; letter-spacing: 1px; }
-.now-level { flex: 1 1 auto; font-weight: bold; }
+/* the map screen's level-name box */
+.box {
+    background: rgba(10, 6, 14, .84); border: 2px solid var(--rim); border-radius: 10px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .5);
+}
+
+/* waiting */
+.waiting { flex: 1; align-items: center; justify-content: center; }
+.wait-box { padding: 16px 30px; }
+.wait-col { align-items: center; gap: 8px; }
+.wait-title { font-family: "Lilita"; font-size: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.wait-text { color: var(--muted); }
+
+/* coin counters */
+.hud { flex-direction: row; gap: 6px; height: 34px; }
+.cnt { flex: 1; flex-direction: row; align-items: center; gap: 6px; padding: 0 8px; }
+.cnt-icon { width: 22px; height: 22px; }
+.lives .cnt-icon { width: 19px; height: 22px; }
+.cnt-n { font-family: "Lilita"; font-size: 22px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+
+/* world / level banner with the map's arrows */
+.banner { flex-direction: row; align-items: center; height: 42px; padding: 0 5px; gap: 6px; }
+.arrow {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--rim); color: var(--ink);
+    font-family: "Lilita"; font-size: 20px; text-align: center; line-height: 30px; box-shadow: 0 2px 0 #7a4a0a;
+}
+.arrow:pressed { transform: scale(.9); }
+.banner-mid { flex: 1; align-items: center; justify-content: center; }
+.banner-t { font-family: "Lilita"; font-size: 22px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink);
+    overflow: hidden; text-overflow: ellipsis; }
+.banner-sub { font-family: "Lilita"; font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+.banner-p { font-size: 11px; color: var(--muted); }
+
+/* the level you're in */
+.now { flex-direction: row; align-items: center; gap: 10px; padding: 3px 12px; height: 44px; }
+.now-l { flex: 1; }
+.now-lab { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+.now-lvl { font-family: "Lilita"; font-size: 18px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
 .kong { flex-direction: row; gap: 4px; }
-.letter {
-    width: 22px;
-    height: 22px;
-    border-radius: 4px;
-    text-align: center;
-    font-weight: bold;
-    font-size: 14px;
-    color: #6b4a33;
-    background: #2a1a10;
-}
-.letter.got { color: #3b2416; background: var(--gold); }
+.kl { width: 24px; font-family: "Lilita"; font-size: 21px; text-align: center; color: var(--off); }
+.kl.got { color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
 
-.totals { justify-content: space-between; padding: 0 2px; }
-.total { color: var(--gold); font-size: 10px; font-weight: bold; letter-spacing: 1px; }
+/* the world's levels */
+.levels { flex: 1; min-height: 0; padding: 3px 6px; overflow: auto; }
+.lv { flex-direction: row; align-items: center; gap: 8px; height: 30px; padding: 0 6px; border-radius: 6px;
+    border-bottom: 1px solid rgba(232, 180, 58, .18); }
+.lv:pressed { background: rgba(232, 180, 58, .12); }
+.ck { width: 16px; font-family: "Lilita"; font-size: 15px; color: transparent; }
+.lv.done .ck { color: var(--green); }
+.lv-name { flex: 1; font-size: 14px; color: var(--dim); }
+.lv.done .lv-name { color: #ffffff; }
+.lv.here { background: rgba(232, 180, 58, .22); }
+.lv.here .lv-name { color: var(--gold); }
+.lv.boss .lv-name { font-family: "Lilita"; letter-spacing: .5px; }
+.pips { flex-direction: row; gap: 3px; }
+.pip { width: 16px; height: 16px; }
+.tag { font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+.dkc { width: 24px; height: 24px; }
 
-.world-tabs { flex-direction: row; gap: 5px; }
-.world-tab {
-    flex: 1;
-    padding: 5px 0;
-    border-radius: 6px;
-    text-align: center;
-    font-weight: bold;
-    color: var(--muted);
-    background: var(--wood);
-}
-.world-tab.complete { color: var(--gold); }
-.world-tab.on { color: #2a160d; background: var(--gold); }
-.world-tab:pressed { transform: scale(.94); }
+/* guide */
+.guide { flex: 1; min-height: 0; padding: 2px 6px; }
+.note { font-size: 11px; color: var(--muted); text-align: center; padding: 4px 0 2px 0; white-space: normal; }
+.note.none { padding-top: 40px; font-size: 13px; }
+.glist { flex: 1; min-height: 0; overflow: auto; }
+.gl { flex-direction: row; align-items: center; gap: 10px; padding: 4px 8px; min-height: 38px;
+    border-bottom: 1px solid rgba(232, 180, 58, .18); }
+.gl:pressed { background: rgba(232, 180, 58, .12); }
+.gk { width: 30px; height: 30px; align-items: center; justify-content: center; }
+.gk-l { font-family: "Lilita"; font-size: 21px; color: var(--off); }
+.gl.got .gk-l { color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.gk-i { width: 24px; height: 24px; }
+.gb { flex: 1; gap: 2px; }
+.g-lab { font-family: "Lilita"; font-size: 15px; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); }
+.gl.got .g-lab { color: var(--dim); text-shadow: none; }
+.g-txt { font-size: 12px; color: #ffffff; line-height: 1.3; white-space: normal; }
+.got-txt { color: var(--muted); }
+.got-t { font-family: "Lilita"; font-size: 11px; color: var(--green); letter-spacing: 1px; }
+.barrel { width: 34px; height: 30px; border-radius: 9px; align-items: center; justify-content: center;
+    background: url("assets/ui/barrel.png"); background-size: 100% 100%; }
+.barrel.open { background: #2a1a12; border: 2px solid #b5702e; }
+.barrel-q { font-family: "Lilita"; font-size: 14px; color: #ffe08a; text-shadow: 1px 1px 0 var(--ink); }
+.note.back { color: var(--gold); padding: 6px 0 4px 0; }
+.note.back:pressed { transform: scale(.97); }
 
-.world-head { justify-content: space-between; align-items: center; padding: 0 2px; }
-.world-name { font-size: 15px; font-weight: bold; }
-.world-progress { color: var(--gold); font-weight: bold; }
+/* island */
+.colh { flex-direction: row; gap: 8px; padding: 0 12px; }
+.colh-sp { flex: 1; }
+.colh-t { width: 60px; text-align: right; font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+.worlds { flex: 1; min-height: 0; padding: 3px 4px; overflow: auto; }
+.wl { flex-direction: row; align-items: center; gap: 8px; height: 31px; padding: 0 10px; border-radius: 6px;
+    border-bottom: 1px solid rgba(232, 180, 58, .18); }
+.wl:pressed { background: rgba(232, 180, 58, .12); }
+.wl-no { width: 18px; font-family: "Lilita"; font-size: 15px; color: var(--rim); }
+.wl-name { flex: 1; font-size: 14px; }
+.wl-v { width: 60px; text-align: right; font-family: "Lilita"; font-size: 14px; }
+.wl.full .wl-v { color: var(--gold); }
+.wl.here { background: rgba(232, 180, 58, .22); }
+.wl.locked .wl-name, .wl.locked .wl-v { color: #6e6274; }
+.tip { font-size: 11px; color: #e9dcef; padding: 6px 10px; white-space: normal; }
 
-.levels { gap: 4px; }
-.level { align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; background: var(--wood); }
-.level:nth-child(even) { background: #34200f; }
-.check { width: 14px; color: transparent; font-weight: bold; }
-.level.done .check { color: #7fd35a; }
-.level-name { flex: 1 1 auto; color: var(--muted); }
-.level.done .level-name { color: #fff4e0; }
-.level.boss .level-name { color: #ff9a7a; font-weight: bold; }
-.bonus { color: #8a6a50; letter-spacing: 1px; font-size: 11px; }
-.bonus.all { color: #7fd35a; }
-.coin {
-    padding: 1px 5px;
-    border-radius: 999px;
-    font-size: 9px;
-    font-weight: bold;
-    color: #6b4a33;
-    border: 1px solid #6b4a33;
-}
-.coin.got { color: #3b2416; background: var(--gold); border-color: var(--gold); }
+/* missable */
+.card { padding: 10px 12px; gap: 4px; }
+.card.here { border-color: var(--red); }
+.card-row { flex-direction: row; align-items: center; gap: 8px; }
+.trophy { width: 22px; height: 22px; }
+.card-title { flex: 1; font-family: "Lilita"; font-size: 19px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.st { font-family: "Lilita"; font-size: 11px; letter-spacing: 1px; padding: 2px 8px; border-radius: 4px;
+    border: 2px solid var(--green); color: var(--green); }
+.st.here { border-color: var(--red); color: var(--red); }
+.card-desc { flex: 1; font-size: 12px; color: var(--muted); white-space: normal; }
+.card-where { font-size: 11px; color: var(--muted); }
+.card-hint { font-size: 13px; color: #ffffff; line-height: 1.35; white-space: normal; }
+.warn { flex-direction: row; align-items: center; gap: 10px; padding: 8px 12px; }
+.warn.here { border-color: var(--red); }
+.warn-col { flex: 1; gap: 2px; }
+.warn-t { font-family: "Lilita"; font-size: 15px; color: var(--gold); }
+.warn.here .warn-t { color: var(--red); }
+.warn-s { font-size: 12px; color: #ffffff; white-space: normal; }
+
+/* tabs: round buttons */
+.nav { flex-direction: row; justify-content: center; gap: 46px; height: 58px; align-items: flex-end; }
+.nb { width: 70px; align-items: center; gap: 1px; }
+.nb-c { width: 40px; height: 40px; border-radius: 20px; background: #1a0f1c; border: 2px solid #8a6a3a;
+    align-items: center; justify-content: center; }
+.nb-i { width: 26px; height: 26px; }
+.nb.on .nb-c { width: 44px; height: 44px; border-radius: 22px; border: 3px solid var(--gold); box-shadow: 0 0 8px #ffb02e; }
+.nb:pressed { transform: scale(.94); }
+.nb-l { font-family: "Lilita"; font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+.nb.on .nb-l { color: var(--gold); }
