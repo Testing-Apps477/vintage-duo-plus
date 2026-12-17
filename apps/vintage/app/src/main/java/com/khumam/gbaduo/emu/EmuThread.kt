@@ -252,6 +252,7 @@ class EmuThread(
 
         // Cache the platform before Wide view changes the GBA output width.
         NativeCore.frameRate().takeIf { it in 30.0..120.0 }?.let { frameNanos = (1_000_000_000.0 / it).toLong() }
+        FrameStats.label = Console.current.label
         debugPlatform = when (Console.current) {
             Console.GBA -> if (NativeCore.videoWidth() == WideView.FRAME_WIDTH) "gba" else "gb"
             else -> Console.current.id
