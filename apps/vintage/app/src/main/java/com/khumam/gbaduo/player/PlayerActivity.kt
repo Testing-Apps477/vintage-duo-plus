@@ -378,7 +378,16 @@ class PlayerActivity : Activity() {
             // PS1: the performance settings and BIOS choice, before the core first reads its options.
             Console.PSX -> { NativeLibs.load(Console.PSX); PsxSettings.apply(this) }
             // N64: the picture and performance settings, before the core first reads its options.
-            Console.N64 -> { NativeLibs.load(Console.N64); com.khumam.gbaduo.n64.N64Settings.apply(this) }
+            // If the last N64 start closed the app before the game got going, this one starts with safe settings.
+            Console.N64 -> {
+                NativeLibs.load(Console.N64)
+                if (com.khumam.gbaduo.n64.N64Settings.beginStart(this)) {
+                    Toast.makeText(this, "N64 closed last time, so this start uses safe settings (GLideN64, no auto-load)",
+                        Toast.LENGTH_LONG).show()
+                }
+                com.khumam.gbaduo.n64.N64Settings.apply(this)
+                window.decorView.postDelayed({ com.khumam.gbaduo.n64.N64Settings.started(this) }, N64_STARTED_MS)
+            }
             else -> Unit
         }
         emu = EmuThread(rom?.bytes, disc, storage.saveFile.absolutePath, gameView, audioOut, input, dsScreens?.second)
@@ -399,7 +408,8 @@ class PlayerActivity : Activity() {
             if (activeCheats.isNotEmpty()) emu.cheats.request(activeCheats)
         }
         if (AutoState.save(this)) emu.autoSavePath = storage.autoState.absolutePath
-        if (AutoState.load(this)) emu.autoLoadPath = storage.autoState.absolutePath
+        val safeN64 = Console.current == Console.N64 && com.khumam.gbaduo.n64.N64Settings.safeStart
+        if (AutoState.load(this) && !safeN64) emu.autoLoadPath = storage.autoState.absolutePath
         emu.wideMode = when (storage.settings.getString(GameSettingsKeys.WIDE)) {
             GameSettingsKeys.WIDE_ON -> WideMode.WIDE
             GameSettingsKeys.WIDE_EXTRA -> WideMode.EXTRA
@@ -1197,6 +1207,7 @@ class PlayerActivity : Activity() {
             emu.shutdown()
             emu.join(1000)
         }
+        if (Console.current == Console.N64) com.khumam.gbaduo.n64.N64Settings.started(this)
         if (::audioOut.isInitialized && (!BuildConfig.SINGLE_SCREEN || !::emu.isInitialized)) audioOut.release()
         if (!::emu.isInitialized || !emu.isAlive) { romMount?.close(); discMount?.close() }
         window.decorView.removeCallbacks(reclaimFocus)
@@ -1212,6 +1223,8 @@ class PlayerActivity : Activity() {
         /** The game's [Console] id, when the caller knows it (the library does); else the file name decides. */
         const val EXTRA_CONSOLE = "console"
         private const val FOCUS_CHECK_DELAY_MS = 400L
+        /** How long an N64 game must run before its start counts as good (see N64Settings.beginStart). */
+        private const val N64_STARTED_MS = 15_000L
         private const val REQUEST_PICK_CHEATS = 4107
         private const val TEXT_ENTRY_FOCUS_DELAY_MS = 250L
     }
