@@ -16,9 +16,9 @@ private const val WORK_SIDE = 400
 private const val CELL = 8
 private const val COARSE_CELL = 16
 
-/** Slowest and fastest new-picture rate the timing follows (an interval outside this is clamped). */
+/** The shortest gap between two frames that is smoothed, and the longest: longer is a pause, a load or a cut. */
 private const val MIN_INTERVAL = 1_000_000_000L / 125
-private const val MAX_INTERVAL = 1_000_000_000L / 8
+private const val MAX_INTERVAL = 1_000_000_000L / 6
 
 private const val VERTEX = """#version 300 es
 in vec2 position;
@@ -72,7 +72,7 @@ uniform float uSpacing;
 uniform float uCell;
 uniform float uPrevCell;
 uniform ivec2 uPrevSize;
-uniform int uHasPrev;
+uniform int uGuesses;
 out vec4 o;
 """ + CODEC + """
 vec2 prevAt(ivec2 c) {
@@ -98,7 +98,9 @@ void main() {
     int count = 1;
     guesses[0] = vec2(0.0);
     vec2 anchor = vec2(0.0);
-    if (uHasPrev != 0) {
+    if (uGuesses > 1) {
+        // The coarser field's guess here first (then, when asked, its four neighbours': an edge between two
+        // movements can take either side's).
         ivec2 p = ivec2(center / uPrevCell);
         anchor = prevAt(p);
         guesses[1] = anchor;
@@ -106,7 +108,7 @@ void main() {
         guesses[3] = prevAt(p - ivec2(1, 0));
         guesses[4] = prevAt(p + ivec2(0, 1));
         guesses[5] = prevAt(p - ivec2(0, 1));
-        count = 6;
+        count = min(uGuesses, 6);
     }
     float best = 1e9;
     vec2 bestH = vec2(0.0);
@@ -167,17 +169,33 @@ out vec4 o;
 """ + CODEC + """
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec2 at(ivec2 c) { return decodeH(texelFetch(uField, clamp(c, ivec2(0), uSize - 1), 0)); }
+// One way the pixel could have moved: the two frames' colours along it, and how far apart they are.
+float tryMove(vec2 h, inout vec4 bestA, inout vec4 bestB, float best) {
+    vec2 hu = h / uWork;
+    vec4 a = texture(uA, vUv - 2.0 * uT * hu);
+    vec4 b = texture(uB, vUv + 2.0 * (1.0 - uT) * hu);
+    vec3 d = abs(a.rgb - b.rgb);
+    float e = max(d.r, max(d.g, d.b));
+    if (e < best) { bestA = a; bestB = b; return e; }
+    return best;
+}
 void main() {
     vec2 f = vUv * uWork / uCell - 0.5;
     ivec2 i = ivec2(floor(f));
     vec2 r = f - floor(f);
     vec2 h = mix(mix(at(i), at(i + ivec2(1, 0)), r.x), mix(at(i + ivec2(0, 1)), at(i + ivec2(1, 1)), r.x), r.y);
-    vec2 hu = h / uWork;
-    vec4 a = texture(uA, vUv - 2.0 * uT * hu);
-    vec4 b = texture(uB, vUv + 2.0 * (1.0 - uT) * hu);
+    // Per pixel, the smoothed motion, its own cell's, or none (a HUD, a still edge beside a moving one): whichever
+    // the two frames agree on best. Block edges and overlays stop dragging along with what moves next to them.
+    vec4 a = vec4(0.0);
+    vec4 b = vec4(0.0);
+    // A move has to beat standing still by a little, so flat areas that match anywhere don't shimmer.
+    float best = tryMove(vec2(0.0), a, b, 1e9) - 0.006;
+    best = tryMove(h, a, b, best);
+    best = tryMove(at(ivec2(floor(f + 0.5))), a, b, best);
+    best = max(best, 0.0);
     vec4 blend = mix(a, b, uT);
     vec4 near = uT < 0.5 ? texture(uA, vUv) : texture(uB, vUv);
-    float bad = smoothstep(uTrust.x, uTrust.y, abs(luma(a.rgb) - luma(b.rgb)));
+    float bad = smoothstep(uTrust.x, uTrust.y, best);
     o = mix(blend, near, bad);
 }
 """
@@ -214,7 +232,7 @@ class FrameSmoother {
     private var outFbo = 0
 
     private var newerAt = 0L            // when the newer frame came
-    private var interval = 1_000_000_000L / 30
+    private var interval = 0L           // the gap between the two frames; 0: don't smooth between them
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
@@ -222,7 +240,7 @@ class FrameSmoother {
     var strength = 1
 
     /** True when nothing new has come for a while (a pause, a menu): the newer frame is up and stays. */
-    fun idle(now: Long): Boolean = have < 2 || now - newerAt > interval * 2 + 150_000_000L
+    fun idle(now: Long): Boolean = have < 2 || now - newerAt > maxOf(interval, MIN_INTERVAL) * 2 + 150_000_000L
 
     /** Forget both frames: a new GL context, a size change, or smoothing turned off. */
     fun reset() {
@@ -249,11 +267,10 @@ class FrameSmoother {
         if (width != frameWidth || height != frameHeight) {
             if (!allocate(width, height)) { failed = true; return false }
         }
+        // The pair is shown over the time between them: [at] comes from a steadied clock, so a 20 fps game's frames
+        // are a steady 50 ms apart and a game that switches between 20 and 30 fps is followed frame by frame.
         val gap = at - newerAt
-        if (have >= 1 && gap > 0) {
-            // Follow the game's rate smoothly; a long gap (a pause, a load) doesn't count.
-            if (gap < MAX_INTERVAL * 2) interval = (interval * 3 + gap.coerceIn(MIN_INTERVAL, MAX_INTERVAL)) / 4
-        }
+        interval = if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gap else 0L
         val older = frames[0]
         frames[0] = frames[1]
         frames[1] = older
@@ -273,7 +290,7 @@ class FrameSmoother {
      */
     fun render(now: Long): Int {
         if (failed || have == 0) return 0
-        if (have == 1) return frames[1]
+        if (have == 1 || interval == 0L) return frames[1]
         val t = ((now - newerAt).toDouble() / interval).coerceIn(0.0, 1.0).toFloat()
         if (t >= 0.999f) return frames[1]
         if (t <= 0.001f) return frames[0]
@@ -313,9 +330,10 @@ class FrameSmoother {
 
         // Coarse: 1/8 size, half-moves up to 32 work pixels. Then at 1/2 size around those guesses, then at full size
         // in half-pixel steps, then a median to drop strays.
-        search(0, COARSE_CELL, lod = 3f, step = 8f, radius = 4, window = 4, spacing = 8f, prev = -1, prevCell = 1)
-        search(1, CELL, lod = 1f, step = 2f, radius = 3, window = 6, spacing = 2f, prev = 0, prevCell = COARSE_CELL)
-        search(2, CELL, lod = 0f, step = 0.5f, radius = 2, window = 8, spacing = 1f, prev = 1, prevCell = CELL)
+        // Kept light: this runs in the same screen refresh as a picture, and a slow one would drop that refresh.
+        search(0, COARSE_CELL, lod = 3f, step = 8f, radius = 4, window = 4, spacing = 8f, prev = -1, prevCell = 1, guesses = 1)
+        search(1, CELL, lod = 1f, step = 2f, radius = 2, window = 5, spacing = 2f, prev = 0, prevCell = COARSE_CELL, guesses = 6)
+        search(2, CELL, lod = 0f, step = 0.5f, radius = 2, window = 6, spacing = 1.25f, prev = 1, prevCell = CELL, guesses = 2)
         val (w, h) = cells(CELL)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fieldFbos[3])
         GLES20.glViewport(0, 0, w, h)
@@ -327,6 +345,7 @@ class FrameSmoother {
 
     private fun search(
         target: Int, cell: Int, lod: Float, step: Float, radius: Int, window: Int, spacing: Float, prev: Int, prevCell: Int,
+        guesses: Int,
     ) {
         val (w, h) = cells(cell)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fieldFbos[target])
@@ -345,7 +364,7 @@ class FrameSmoother {
         GLES20.glUniform1f(loc(p, "uPrevCell"), prevCell.toFloat())
         val (pw, ph) = cells(prevCell)
         GLES20.glUniform2i(loc(p, "uPrevSize"), pw, ph)
-        GLES20.glUniform1i(loc(p, "uHasPrev"), if (prev >= 0) 1 else 0)
+        GLES20.glUniform1i(loc(p, "uGuesses"), if (prev >= 0) guesses else 1)
         draw(p)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     }

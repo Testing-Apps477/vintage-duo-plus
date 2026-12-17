@@ -548,6 +548,8 @@ class PlayerActivity : Activity() {
                             }
                         },
                         smoothing = Pair({ smoothingLabel() }, { toggleSmoothing(notice = false) }),
+                        smoothingRate = Pair({ "Smoothing frame rate: ${com.khumam.gbaduo.emu.SmoothingSettings.rate(this@PlayerActivity)} fps" },
+                            { nextSmoothingRate() }),
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -866,7 +868,7 @@ class PlayerActivity : Activity() {
 
     private fun smoothingLabel(): String {
         val settings = com.khumam.gbaduo.emu.SmoothingSettings
-        return if (settings.enabled(this, Console.current)) "Frame smoothing: On (up to ${settings.rate(this)} fps)"
+        return if (settings.enabled(this, Console.current)) "Frame smoothing: On (${settings.rate(this)} fps)"
         else "Frame smoothing: Off"
     }
 
@@ -882,6 +884,14 @@ class PlayerActivity : Activity() {
         settings.apply(this, smoothingViews(gameView))
         singleScreen?.setSmoothingShown(on)
         if (notice && settings.notice(this)) playerNotes?.show(if (on) "Frame smoothing on" else "Frame smoothing off")
+    }
+
+    /** Steps the smoothing frame rate (120, 90, 60) and applies it at once. */
+    private fun nextSmoothingRate() {
+        val gameView = findViewById<GameView>(R.id.game_view) ?: return
+        val settings = com.khumam.gbaduo.emu.SmoothingSettings
+        settings.setRate(this, settings.nextRate(settings.rate(this)))
+        settings.apply(this, smoothingViews(gameView))
     }
 
     /** Puts the companion over the game, hidden until the hotkey or the quick menu calls it up. */

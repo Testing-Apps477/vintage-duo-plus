@@ -112,6 +112,28 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private val modeLock = Any()
     private val fingerprint = IntArray(FINGERPRINT_SAMPLES)
     private var fingerprintInts = 0
+    private val postClock = SteadyClock()
+
+    /**
+     * A steadied clock for something that happens at a regular rate (the emulator's frames, the screen's refreshes):
+     * each [tick] gives the time it should have happened at, so a thread woken a few milliseconds late doesn't make
+     * the smoothed motion speed up and slow down. A gap far off the rate (a pause) starts it again.
+     */
+    class SteadyClock {
+        private var last = 0L
+        private var period = 16_666_667L
+        private var clock = 0L
+
+        fun tick(now: Long = System.nanoTime()): Long {
+            val gap = now - last
+            if (last != 0L && gap in 2_000_000L..100_000_000L) period += (gap - period) / 16
+            last = now
+            val predicted = clock + period
+            val error = now - predicted
+            clock = if (clock == 0L || error > period * 3 || error < -period * 3) now else predicted + error / 8
+            return clock
+        }
+    }
 
     /**
      * Frame smoothing on or off, at once and mid-game. While on, in-between pictures are drawn at up to [rate]
@@ -195,7 +217,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             source.clear()
             val smooth = smoothing
             val distinct = !smooth || differs(copy, bytes)
-            val now = System.nanoTime()
+            val now = postClock.tick()
             synchronized(frameLock) {
                 back = ready
                 ready = copy
@@ -338,6 +360,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         private var smoothKey = -2L     // counts down per smoothed picture, so the library chain filters each one
         private var glDistinctSeq = 0L
         private var glDistinctNanos = 0L
+        private val drawClock = SteadyClock()
 
         // Size of the frame onDrawFrame last uploaded (GL thread only).
         private var frameWidth = 0
@@ -564,7 +587,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     smoother.strength = smoothStrength
                     smoothActive = smoother.push(buffer, textureWidth, textureHeight, glDistinctNanos)
                 }
-                val now = System.nanoTime()
+                val now = drawClock.tick()
                 val smoothed = if (smoothActive) smoother.render(now) else 0
                 if (smoothed != 0) {
                     texture = smoothed
