@@ -384,6 +384,10 @@ class SpriteSmoother {
 
     private var newerAt = 0L
     private var interval = 0L
+    // The last few gaps between new frames: the typical one paces the in-betweens. (The last gap alone made an uneven
+    // game, one that skips a frame now and then, stutter: every in-between after a long gap ran too slow.)
+    private val gaps = LongArray(7)
+    private var gapCount = 0
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
@@ -397,6 +401,7 @@ class SpriteSmoother {
     fun reset() {
         have = 0
         lastValid = false
+        gapCount = 0
     }
 
     /** A new GL context: every object of the old one is gone. */
@@ -423,7 +428,10 @@ class SpriteSmoother {
             if (!allocate(width, height)) { failed = true; return false }
         }
         val gap = at - newerAt
-        interval = if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gap else 0L
+        if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gaps[gapCount++ % gaps.size] = gap
+        // After a pause (the map standing still, then a scroll starting) the first new frame used to show at once, a
+        // jump: now it eases in over the usual gap, or a 60 Hz frame's when there is none yet.
+        interval = if (have == 0) 0L else typicalGap()
         for (a in listOf(frames, halves, halfFbos, quarters, quarterFbos)) a[0] = a[1].also { a[1] = a[0] }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
         pixels.clear()
@@ -439,6 +447,14 @@ class SpriteSmoother {
         } else lastValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         return true
+    }
+
+    /** The middle of the last few gaps between new frames (one frame of the game at 60 Hz before there are any). */
+    private fun typicalGap(): Long {
+        val n = minOf(gapCount, gaps.size)
+        if (n == 0) return 1_000_000_000L / 60
+        val sorted = gaps.copyOf(n).apply { sort() }
+        return sorted[n / 2]
     }
 
     /** The picture to show at [now]: a texture the frame's size, or 0 when there is nothing to smooth yet. */
