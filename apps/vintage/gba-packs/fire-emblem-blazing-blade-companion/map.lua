@@ -194,7 +194,8 @@ end
 -- Counting every enemy at once can be slow on a big map: the work is spread over updates (DANGER_STEP enemies each),
 -- and the counts are only published once every enemy has been counted, never half done.
 local DANGER_STEP = 8
-local danger = { key = nil, counts = {}, nextEnemy = 1, ready = false }
+-- One cache per zone: "all" (the enemies the Map page counts) and "hidden" (only the enemies the fog hides).
+local zones = {}
 
 local function boardKey(b, enemies, weather)
   local parts = { string.char(b.w, b.h, weather & 0xFF) }
@@ -203,13 +204,16 @@ local function boardKey(b, enemies, weather)
   return table.concat(parts)
 end
 
-function M.danger(b, units, item)
+function M.danger(b, units, item, zone)
+  zone = zone or "all"
+  local danger = zones[zone] or { key = nil }
   local weather = mem.u8(M.WEATHER)
   local enemies = {}
   for _, u in ipairs(units) do if u.id >= 128 then enemies[#enemies + 1] = u end end
   local key = boardKey(b, enemies, weather)
   if key ~= danger.key then
     danger = { key = key, counts = {}, nextEnemy = 1, ready = #enemies == 0, pending = {} }
+    zones[zone] = danger
   end
   if not danger.ready then
     local stop = math.min(#enemies, danger.nextEnemy + DANGER_STEP - 1)
@@ -256,7 +260,7 @@ end
 local TERRAIN_COLORS = { "000000", "7bc65a", "5aa54a", "d6c694", "b5a573", "317b39", "1e5229", "a57b4a", "6b4a29",
                          "4a8cde", "94c6f7", "8c8c9c", "5a5a6b", "e7dec6", "c65a39", "f7f7f7" }
 -- Overlay banks: 1 danger (red), 2-4 units (player blue, enemy red, ally green; 5 = cursor white, 4 = outline),
--- 5-7 the same with the picked unit's corners in gold, 8 a player unit that has already acted (grey).
+-- 5-7 the same with the picked unit's corners in gold, 8 a player unit that has already acted (grey), 10 a hidden enemy.
 local OVERLAY = {
   [1] = { "000000", "e83850", "8c1830" },
   [2] = { "000000", "3a6cf7", "a5c6ff", "000000", "101831", "ffffff" },
@@ -267,6 +271,9 @@ local OVERLAY = {
   [7] = { "000000", "3ab55a", "b5f7a5", "000000", "101831", "ffd631" },
   [8] = { "000000", "8c8c94", "c6c6ce", "000000", "101831", "ffffff" },
   [9] = { "000000", "8c8c94", "c6c6ce", "000000", "101831", "ffd631" },
+  -- 10-11 an enemy the fog hides: dark red with a white rim (11 when picked, gold corners)
+  [10] = { "000000", "6b2131", "c66b7b", "000000", "f7f7f7", "ffffff" },
+  [11] = { "000000", "6b2131", "c66b7b", "000000", "f7f7f7", "ffd631" },
 }
 
 local TILES = {
@@ -305,7 +312,7 @@ local TILESTR = table.concat(TILES, "", 0, #TILES)
 local PALETTE
 do
   local banks = { bank(TERRAIN_COLORS) }
-  for i = 1, 9 do banks[#banks + 1] = bank(OVERLAY[i]) end
+  for i = 1, 11 do banks[#banks + 1] = bank(OVERLAY[i]) end
   PALETTE = table.concat(banks)
 end
 
@@ -349,7 +356,8 @@ function M.picture(b, opts)
       local entry = 0
       if u then
         local b0 = id < 64 and ((u.state & 0x2 ~= 0) and 8 or 2) or id < 128 and 4 or 3
-        if isPicked then b0 = b0 == 8 and 9 or b0 + 3 end
+        if u.fog then b0 = 10 end
+        if isPicked then b0 = (b0 == 8 or b0 == 10) and b0 + 1 or b0 + 3 end
         entry = ((isCursor or isPicked) and UNIT_CORNERS or UNIT) | (b0 << 12)
       elseif isCursor then
         entry = CORNERS | (2 << 12)

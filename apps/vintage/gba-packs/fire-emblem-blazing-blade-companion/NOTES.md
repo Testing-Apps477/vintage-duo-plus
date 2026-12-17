@@ -20,7 +20,7 @@ blue numbers, and "< Personal data > 1/3" page headers. Font: Jersey 10.
 | UNITS | The army as the game's unit list: name, class, LV, E, HP, max HP, 10 a page. Benched units are dimmed; a red badge counts the enemies that can reach a fielded unit. Tap a row to open it on UNIT. |
 | UNIT | The game's unit screen, three pages turned by the header arrows: **Personal data** (Str Skill Spd Luck Def Res with bars; Move Con Aid Trv Affin Cond), **Items** (the inventory, Equipment Rng / Atk / Crit / Hit / Avoid; Equip, Use, Give to the convoy, Take from it, which opens SUPPLY for this unit) and **Weapon level** (ranks and supports: level, points, TALK! when a conversation is ready). Portrait, class, LV / E / HP and the equipped weapon on the left. The strip at the bottom steps through the army and says how many enemies can reach the unit. |
 | enemy on UNIT | An enemy or green unit opens on UNIT like one of the army, on the same page, without the game-change buttons: its strip gives its weapon, what it drops (or what a thief can take) and which of the army it can reach this turn. |
-| MAP | Every unit on the map in three folding sections (Fielded and Enemies open, Green closed): mini portrait, name, HP and a short HP bar, a red danger badge. Tap a row, or a unit on the map itself (pinch to zoom), and the game's cursor walks to it; tap the same row again within about two thirds of a second to open it on UNIT. Below the map: what the cursor's tile is worth, the turn, side counts, the Danger toggle and, on fog maps, the Fog toggle. |
+| MAP | Every unit on the map in three folding sections (Fielded and Enemies open, Green closed): mini portrait, name, HP and a short HP bar, a red danger badge. Tap a row, or a unit on the map itself (pinch to zoom), and the game's cursor walks to it; tap the same row again within about two thirds of a second to open it on UNIT. Below the map: what the cursor's tile is worth, the turn, side counts, the Danger toggle (ON, HIDDEN on fog maps, OFF) and, on fog maps, the Fog toggle. |
 | SUPPLY | The convoy by weapon type; **List** shows every item the army owns, convoy and units alike, with its holder (by item, the convoy's copy first). Tap a convoy item, then Give to the unit open on UNIT. |
 | STATUS | Chapter, goal, turn, funds, play time, and the chapter notes: the guide's hints (tap a line to show it) and what can be stolen or dropped, villages, chests, doors and shops on the map. |
 | gear | Game changes (ask again), danger zone on/off, UNIT follows the cursor on/off. |
@@ -30,8 +30,16 @@ page UNIT was last left on (`ui.usub`). From any tab but MAP the companion switc
 is only picked, for when UNIT is next opened.
 
 **Fog.** Enemies the fog hides (state `0x200`) are left out of the list, the map and the danger zone, as in the game.
-On a map with any, MAP shows a Fog toggle (`ui.fogShow`): on, they are listed with a FOG tag, drawn on the map and
-counted in the danger zone.
+On a map with any, MAP shows a Fog toggle (`ui.fogShow`). "Fog ON" (the default) keeps them hidden; "Fog OFF" lists
+them with a FOG tag, draws them on the map as dark-red markers and counts them in the danger zone. Tapping a hidden
+enemy only picks it: the game's cursor isn't sent there (no map tap target, and `focus` skips `input.focusUnit`).
+
+**Danger** cycles ON, HIDDEN (fog maps only), OFF (`ui.dangerOff`, `ui.dangerHid`). HIDDEN draws only the zone of the
+enemies the fog hides, from its own cache in map.lua, and marks them on the map. It changes only the picture: the
+numbers (row badges, cursor line, UNIT) always count the enemies the Fog toggle shows.
+
+**Portraits.** Enemy and green rows show their mini portrait; generic units (no portrait of their own) take their
+class's (class `+0x8`). With no mini portrait, the row shows the middle of the big portrait sheet instead.
 
 While you move a unit on the map, a bar at the top of every page says how many enemies could attack the tile under
 the cursor ("Eliwood: 2 enemies can attack this tile"), so you can check before choosing Wait, Attack, Talk...

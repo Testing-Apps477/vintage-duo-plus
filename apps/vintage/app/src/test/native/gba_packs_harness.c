@@ -188,6 +188,7 @@ static void reads(void) {
     poke32(unit_addr(1) + 0xC, 0);
 
     // Danger off: the counts stay, the picture drops the stipple.
+    CHECK("{ page = 'map', dangerHid = '1' }", 1, "eq(r.mp.dangerLabel, 'ON', 'no fog: no hidden mode'); eq(r.mp.dangerToggle, '1', 'on -> off')");
     CHECK("{ page = 'map', dangerOff = '1' }", 1, "eq(r.mp.dangerOn, false, 'off'); eq(r.mp.dangerLabel, 'OFF', 'label'); eq(r.mp.dangerToggle, '', 'toggle')");
 
     // The unit page: stats 3 x 3 and the items on one screen, and the danger chip.
@@ -270,8 +271,17 @@ static void reads(void) {
     CHECK("{ page = 'map' }", 1,
         "local m = r.mp; eq(m.hasFog, true, 'fog map'); eq(m.hidden, 1, 'one hidden'); eq(#m.foes, 2, 'not listed'); eq(m.enemy, '2', 'count')");
     CHECK("{ page = 'map', fogShow = '1' }", 1,
-        "local m = r.mp; eq(#m.foes, 3, 'revealed'); eq(m.foes[3].fog, true, 'tagged'); eq(m.enemyHead, '2+1', 'head'); eq(m.fogLabel, 'ON', 'on')\n"
-        "eq(#m.taps, 5, 'on the map too')");
+        "local m = r.mp; eq(#m.foes, 3, 'revealed'); eq(m.foes[3].fog, true, 'tagged'); eq(m.enemyHead, '2+1', 'head'); eq(m.fogLabel, 'OFF', 'fog off')\n"
+        "eq(#m.taps, 4, 'hidden: no cursor target'); eq(m.foes[3].fogArg, '1', 'row only picks'); eq(m.dangerToggle, '', 'next: hidden')\n"
+        "eq(m.dangerHidToggle, '1', 'hidden next')");
+    // Danger HIDDEN: only drawn; the counts stay those of the enemies the Fog toggle shows. The archer (the one that
+    // reaches Lyn) hides too here: Lyn stays at 0 with Fog ON and goes to 1 only when Fog OFF reveals it.
+    poke32(unit_addr(130) + 0xC, 0x200);
+    CHECK("{ page = 'map', fogShow = '1', dangerHid = '1' }", 1, "eq(r.mp.roster[2].danger, '1', 'revealed archer counts')");
+    CHECK("{ page = 'map', dangerHid = '1' }", 1,
+        "local m = r.mp; eq(m.dangerLabel, 'HIDDEN', 'hidden'); eq(m.dangerHidOn, true, 'mode'); eq(m.roster[2].danger, '0', 'lyn unchanged')\n"
+        "eq(m.dangerToggle, '1', 'next: off'); eq(m.dangerHidToggle, '', 'off clears hidden'); eq(m.fogLabel, 'ON', 'fog on')");
+    poke32(unit_addr(130) + 0xC, 0);
     poke32(unit_addr(131) + 0xC, 0);
     CHECK("{ page = 'weapons', unit = 1, followOff = '1' }", 1,
         "local s = r.wp.sups; eq(#s, 2, 'supports'); eq(s[1].name, 'Lyn', 'partner'); eq(s[1].pts, '80/80', 'pts'); eq(s[1].ready, true, 'ready')\n"

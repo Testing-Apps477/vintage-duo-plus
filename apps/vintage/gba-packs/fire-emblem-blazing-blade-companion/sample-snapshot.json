@@ -194,9 +194,11 @@
   "cursorHot": true,
   "cursorSafe": false,
   "cursorText": "Cursor: 1 enemy can attack",
+  "dangerHidOn": false,
+  "dangerHidToggle": "1",
   "dangerLabel": "ON",
   "dangerOn": true,
-  "dangerToggle": "1",
+  "dangerToggle": "",
   "eArrow": "asset:ui/arrow-d.png",
   "eEmpty": false,
   "eOpen": true,
@@ -212,7 +214,9 @@
    {
     "acted": false,
     "danger": "0",
+    "faceOnly": false,
     "fog": false,
+    "fogArg": "",
     "hasMini": false,
     "hot": false,
     "hp": "25/30",
@@ -222,12 +226,15 @@
     "low": false,
     "mini": "",
     "name": "Batta",
-    "sel": false
+    "sel": false,
+    "sheet": ""
    },
    {
     "acted": false,
     "danger": "0",
+    "faceOnly": false,
     "fog": false,
+    "fogArg": "",
     "hasMini": false,
     "hot": false,
     "hp": "22/30",
@@ -237,12 +244,15 @@
     "low": false,
     "mini": "",
     "name": "Groznyi",
-    "sel": false
+    "sel": false,
+    "sheet": ""
    },
    {
     "acted": false,
     "danger": "0",
+    "faceOnly": false,
     "fog": true,
+    "fogArg": "1",
     "hasMini": false,
     "hot": false,
     "hp": "22/30",
@@ -252,11 +262,13 @@
     "low": false,
     "mini": "",
     "name": "Groznyi",
-    "sel": false
+    "sel": false,
+    "sheet": ""
    }
   ],
   "fogBtn": true,
-  "fogLabel": "ON",
+  "fogHiding": false,
+  "fogLabel": "OFF",
   "fogOn": true,
   "fogToggle": "",
   "gArrow": "asset:ui/arrow-r.png",
@@ -281,7 +293,9 @@
    {
     "acted": false,
     "danger": "1",
+    "faceOnly": false,
     "fog": false,
+    "fogArg": "",
     "hasMini": false,
     "hot": true,
     "hp": "20/30",
@@ -291,12 +305,15 @@
     "low": false,
     "mini": "",
     "name": "Eliwood",
-    "sel": true
+    "sel": true,
+    "sheet": ""
    },
    {
     "acted": false,
     "danger": "1",
+    "faceOnly": false,
     "fog": false,
+    "fogArg": "",
     "hasMini": false,
     "hot": true,
     "hp": "21/30",
@@ -306,7 +323,8 @@
     "low": false,
     "mini": "",
     "name": "Lyn",
-    "sel": false
+    "sel": false,
+    "sheet": ""
    }
   ],
   "status": "The map shows here during a chapter.",
@@ -345,15 +363,6 @@
     "l": "80.000%",
     "sel": false,
     "t": "56.286%",
-    "w": "6.667%"
-   },
-   {
-    "h": "6.286%",
-    "id": 131,
-    "k": 0,
-    "l": "6.667%",
-    "sel": false,
-    "t": "75.143%",
     "w": "6.667%"
    }
   ],

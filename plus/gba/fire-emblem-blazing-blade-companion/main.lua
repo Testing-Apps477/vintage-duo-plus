@@ -152,6 +152,7 @@ local function readUnit(a)
   u.cond = mem.u8(a + 0x30) & 0x0F
   u.aff = mem.u8(pc + 9)
   u.pid = mem.u16(pc + 6)
+  if u.pid == 0 and rom(pk) then u.pid = mem.u16(pk + 8) end   -- generic soldiers: their class's portrait
   u.ab = (rom(pk) and mem.u32(pk + 0x28) or 0) | mem.u32(pc + 0x28)
   u.caps = rom(pk) and { mem.u8(pk + 0x13), mem.u8(pk + 0x14), mem.u8(pk + 0x15), mem.u8(pk + 0x16), mem.u8(pk + 0x17),
                          mem.u8(pk + 0x18) } or { 60, 20, 20, 20, 20, 20 }
@@ -254,6 +255,7 @@ local function mapRow(m, u, picked, n, counting)
   local p = portrait(u.pid) or {}
   return {
     id = m.id, k = u.k or 0, name = u.name, mini = p.mini or "", hasMini = p.mini ~= nil,
+    sheet = p.sheet or "", faceOnly = p.mini == nil and p.sheet ~= nil, fogArg = m.fog and "1" or "",
     hp = m.hp .. "/" .. m.mhp, hpPct = math.floor(m.hp * 100 / math.max(1, m.mhp)) .. "%", low = m.hp * 3 <= m.mhp,
     danger = tostring(n or 0), hot = not counting and (n or 0) > 0, sel = m.id == picked,
     acted = m.id < 64 and m.state & 0x2 ~= 0, fog = m.fog == true,
@@ -267,13 +269,14 @@ local function mapView(list, ui)
                cursorSafe = false, player = "0", enemy = "0", ally = "0", turn = "-", hoverId = 0, greens = {}, foes = {},
                taps = {}, total = "0", imgL = "0%", imgT = "0%", imgW = "100%", imgH = "100%",
                fogOn = ui.fogShow == "1", hasFog = false, fogBtn = ui.fogShow == "1", hidden = 0, hiddenText = "", enemyHead = "0" }
+  mp.dangerLabel, mp.dangerToggle, mp.dangerHidToggle, mp.dangerHidOn = mp.dangerOn and "ON" or "OFF", mp.dangerOn and "1" or "", "", false
   mp.fOpen, mp.gOpen, mp.eOpen = ui.fShut ~= "1", ui.gOpen == "1", ui.eShut ~= "1"
   mp.fToggle, mp.gToggle, mp.eToggle = mp.fOpen and "1" or "", mp.gOpen and "" or "1", mp.eOpen and "1" or ""
-  mp.dangerLabel = mp.dangerOn and "ON" or "OFF"
   local function arrow(open) return open and "asset:ui/arrow-d.png" or "asset:ui/arrow-r.png" end
   mp.fArrow, mp.gArrow, mp.eArrow = arrow(mp.fOpen), arrow(mp.gOpen), arrow(mp.eOpen)
-  mp.dangerToggle = mp.dangerOn and "1" or ""
-  mp.fogLabel = mp.fogOn and "ON" or "OFF"
+  -- "Fog ON" while the fog hides enemies, "Fog OFF" once they are revealed (ui.fogShow)
+  mp.fogLabel = mp.fogOn and "OFF" or "ON"
+  mp.fogHiding = not mp.fogOn
   mp.fogToggle = mp.fogOn and "" or "1"
   local mv = { on = false, text = "", hot = false, safe = false }
   local b = MAP.board()
@@ -289,9 +292,25 @@ local function mapView(list, ui)
   mp.hasFog = mp.hidden > 0
   mp.fogBtn = mp.hasFog or mp.fogOn
   mp.hiddenText = mp.hidden > 0 and ("+" .. mp.hidden) or ""
+  -- Danger cycles ON -> HIDDEN (fog maps only: the zone of the hidden enemies alone) -> OFF. It only changes what is
+  -- drawn: the counts (rows, cursor, UNIT) always come from the enemies the Fog toggle shows.
+  local dmode = ui.dangerOff == "1" and "off" or (ui.dangerHid == "1" and mp.hasFog) and "hidden" or "on"
+  mp.dangerOn, mp.dangerHidOn = dmode == "on", dmode == "hidden"
+  mp.dangerLabel = dmode == "on" and "ON" or dmode == "hidden" and "HIDDEN" or "OFF"
+  local nextMode = dmode == "on" and (mp.hasFog and "hidden" or "off") or dmode == "hidden" and "off" or "on"
+  mp.dangerToggle = nextMode == "off" and "1" or ""
+  mp.dangerHidToggle = nextMode == "hidden" and "1" or ""
   local counts, nEnemies = MAP.danger(b, units, item)
   local counting = counts == nil
   counts = counts or {}
+  -- what the picture shows: the counted zone, or (HIDDEN) the zone of the hidden enemies, drawn with their markers
+  local drawCounts, drawById = counts, byId
+  if mp.dangerHidOn then
+    local hid = {}
+    drawById = setmetatable({}, { __index = byId })
+    for _, m in ipairs(all) do if m.fog then hid[#hid + 1] = m; drawById[m.id] = m end end
+    drawCounts = MAP.danger(b, hid, item, "hidden")
+  end
 
   local pl, en, al = 0, 0, 0
   for _, m in ipairs(units) do
@@ -349,10 +368,12 @@ local function mapView(list, ui)
   local tw = math.max(ts, MINTAP)
   local taps = {}
   for _, m in ipairs(units) do
+    if m.fog then goto skip end                -- the game's cursor can't be sent to a unit the fog hides
     local u = m.id < 64 and byAddr[m.addr] or nil
     local cx, cy = ox + (m.x + 0.5) * ts, oy + (m.y + 0.5) * ts
     taps[#taps + 1] = { id = m.id, k = u and u.k or 0, sel = m.id == picked,
                         l = pc(cx - tw / 2, BW), t = pc(cy - tw / 2, BH), w = pc(tw, BW), h = pc(tw, BH) }
+    ::skip::
   end
   mp.taps = taps
 
@@ -362,7 +383,7 @@ local function mapView(list, ui)
 
   local cx, cy = mem.u16(MAP.CURSOR), mem.u16(MAP.CURSOR + 2)
   local onMap = cx < b.w and cy < b.h
-  local img, why = MAP.picture(b, { counts = counts, showDanger = mp.dangerOn and not counting, byId = byId,
+  local img, why = MAP.picture(b, { counts = drawCounts or {}, showDanger = dmode ~= "off" and drawCounts ~= nil and not counting, byId = drawById,
                                     cursor = onMap and { x = cx, y = cy } or nil, picked = picked })
   mp.has, mp.none, mp.image = img ~= nil, img == nil, img or ""
   if not img then mp.status = "Map picture unavailable: " .. tostring(why) end
@@ -993,10 +1014,11 @@ end
 -- A second tap on the same row within about two thirds of a second (40 frames of play time; any time while the game
 -- is paused) opens UNIT on that unit, on the page UNIT was last left on.
 local lastFocus = { id = 0, t = -1000 }
-function actions.focus(id, k)
+function actions.focus(id, k, fog)
   id = tonumber(id) or 0
   k = tonumber(k) or 0
-  if input and input.focusUnit and id >= 1 then pcall(input.focusUnit, id) end
+  -- a unit the fog hides is only picked: the game's cursor isn't sent there
+  if input and input.focusUnit and id >= 1 and fog ~= "1" then pcall(input.focusUnit, id) end
   local set = { mapSel = id, slot = -1 }
   if id < 64 and k > 0 then set.unit, set.vid = k, 0 else set.vid = id end
   local now = mem.u32(CHAP)

@@ -205,6 +205,11 @@ text { white-space: nowrap; color: var(--white); text-shadow: 2.168px 2.168px 0 
 .mrow.fog .m-name { color: var(--dim); }
 .mmug { position: absolute; left: 2.168px; top: 2.168px; width: 45.528px; height: 45.528px; background-color: #a8a8c8; border: 2.168px solid var(--gold); overflow: hidden; }
 .mmug-i { width: 41.192px; height: 41.192px; }
+/* the face cut from the 256 x 32 sheet at 19/32 scale: face x 32-64, y 8-32 from block a, y 32-40 from block b */
+.mclip { position: absolute; left: 0; width: 41.192px; overflow: hidden; }
+.mclip-a { top: 0; height: 30.894px; } .mclip-b { top: 30.894px; height: 10.298px; }
+.msheet { position: absolute; width: 329.536px; height: 41.192px; }
+.msheet-a { left: -20.596px; top: -10.298px; } .msheet-b { left: -102.98px; top: 0; }
 .m-name { position: absolute; left: 54.2px; top: 0; }
 .m-hpl { position: absolute; left: 54.2px; top: 23.848px; font-size: 21.68px; }
 .m-hp { position: absolute; left: 78.048px; top: 23.848px; width: 73.712px; text-align: right; }
@@ -234,10 +239,11 @@ text { white-space: nowrap; color: var(--white); text-shadow: 2.168px 2.168px 0 
 .tbtn { position: absolute; top: 394.576px; height: 28.184px; flex-direction: row; gap: 6.504px; padding: 0 6.504px; margin: 0; justify-content: flex-start; align-items: center;
         background: linear-gradient(180deg, #7078d8, #5050b0); border: 2.168px solid var(--cream); border-radius: 2.168px; }
 .tbtn:pressed { background: linear-gradient(180deg, #9cb0f0, #7088e0); }
-.tb-danger { left: 238.48px; width: 134.416px; } .tb-fog { left: 381.568px; width: 143.088px; }
+.tb-danger { left: 238.48px; width: 173.44px; } .tb-fog { left: 418.424px; width: 106.232px; }
 .tb-sw { width: 15.176px; height: 15.176px; border: 2.168px solid var(--white); background-color: #50506a; }
 .tb-danger.on .tb-sw { background-color: #e84030; }
-.tb-fog.on .tb-sw { background-color: #a8d0ff; }
+.tb-danger.hid .tb-sw { background-color: #6b2131; }
+.tb-fog.on .tb-sw { background-color: #a8b0c8; }
 .tb-t { font-size: 21.68px; }
 
 /* SUPPLY */
