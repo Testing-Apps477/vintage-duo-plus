@@ -10,11 +10,11 @@ endif()
 set(LIBRETRO_INCLUDE "${M64P_DIR}/libretro-common/include")
 
 add_library(vdp_n64 SHARED core.c script.c memwrite.c wide.c achievements.c
-    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c)
+    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c vulkan.c)
 
 target_include_directories(vdp_n64 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${LIBRETRO_INCLUDE}"
     "${LUA_DIR}/src")
 
-target_link_libraries(vdp_n64 lua rcheevos vdp_slang slang_toolchain GLESv3 EGL z android log dl)
+target_link_libraries(vdp_n64 lua rcheevos vdp_slang slang_toolchain GLESv3 EGL vulkan z android log dl)

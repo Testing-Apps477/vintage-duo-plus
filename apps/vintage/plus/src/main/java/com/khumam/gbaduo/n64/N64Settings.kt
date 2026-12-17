@@ -19,7 +19,24 @@ object N64Settings {
 
     private const val P = "mupen64plus-"
 
-    val RESOLUTION = Setting("resolution", "Resolution",
+    val RENDERER = Setting("renderer", "Renderer",
+        "ParaLLEl-RDP (on Vulkan, as Gopher64) draws as the N64 did, fast on a modern GPU. GLideN64 can load " +
+            "texture packs. Applies when the game starts again.",
+        listOf(
+            Choice("parallel", "ParaLLEl-RDP (as Gopher64)", mapOf(P + "rdp-plugin" to "parallel", P + "rsp-plugin" to "parallel")),
+            Choice("gliden64", "GLideN64 (texture packs)", mapOf(P + "rdp-plugin" to "gliden64", P + "rsp-plugin" to "hle")),
+        ), lighter = "parallel", better = "parallel")
+
+    val UPSCALE = Setting("upscale", "Upscaling (ParaLLEl-RDP)",
+        "How many times the N64's own resolution ParaLLEl-RDP draws at. Higher is sharper and needs more GPU. " +
+            "Applies when the game starts again.",
+        listOf(
+            Choice("2x", "2x", mapOf(P + "parallel-rdp-upscaling" to "2x")),
+            Choice("1x", "1x (N64's own)", mapOf(P + "parallel-rdp-upscaling" to "1x")),
+            Choice("4x", "4x", mapOf(P + "parallel-rdp-upscaling" to "4x")),
+        ), lighter = "1x", better = "4x")
+
+    val RESOLUTION = Setting("resolution", "Resolution (GLideN64)",
         "How sharp the 3D is drawn. Higher needs a faster tablet. Applies when the game starts again.",
         listOf(
             Choice("640", "640x480 (2x)", mapOf(P + "43screensize" to "640x480")),
@@ -76,7 +93,7 @@ object N64Settings {
         ), lighter = "on", better = "on")
 
     /** In the order Settings and the quick menu list them. */
-    val ALL = listOf(RESOLUTION, FILTERING, AA, FRAMEBUFFER, TEXTURES, STICK, PAK)
+    val ALL = listOf(RENDERER, UPSCALE, RESOLUTION, FILTERING, AA, FRAMEBUFFER, TEXTURES, STICK, PAK)
 
     private fun prefs(context: Context) = context.getSharedPreferences("n64_performance", Context.MODE_PRIVATE)
 
@@ -109,7 +126,8 @@ object N64Settings {
     }
 
     fun summary(context: Context): String =
-        "${current(context, RESOLUTION).label} · ${current(context, FILTERING).label.lowercase()} filtering"
+        if (current(context, RENDERER).id == "parallel") "ParaLLEl-RDP · ${current(context, UPSCALE).label}"
+        else "${current(context, RESOLUTION).label} · ${current(context, FILTERING).label.lowercase()} filtering"
 
     fun showMenu(context: Context, onClosed: () -> Unit = {}) {
         val rows = ArrayList<Pair<String, () -> Unit>>()
