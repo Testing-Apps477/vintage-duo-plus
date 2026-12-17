@@ -225,6 +225,29 @@ void main() {
 }
 """
 
+// How far apart the two moved frames are around each work pixel (red, 0 to 1): a 13x13 picture-pixel patch's mean
+// difference, where both reach. Where it is high the motion tore (a character's limbs), and the nearer real frame is
+// shown instead. Worked out once at the work size, not for every picture pixel.
+private const val TORN = """#version 300 es
+precision highp float;
+uniform sampler2D uWa;
+uniform sampler2D uWb;
+in vec2 vUv;
+out vec4 o;
+void main() {
+    vec2 px = 6.0 / vec2(textureSize(uWa, 0));
+    float torn = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 q = vUv + vec2(float(i), float(j)) * px;
+        vec4 xa = texture(uWa, q);
+        vec4 xb = texture(uWb, q);
+        vec3 g = abs(xa.rgb - xb.rgb);
+        torn += xa.a > 0.0 && xb.a > 0.0 ? max(g.r, max(g.g, g.b)) : 0.0;
+    }
+    o = vec4(torn / 9.0, 0.0, 0.0, 1.0);
+}
+"""
+
 // The in-between picture at time uT: the two moved frames mixed by time and by how sure each is. Where neither is
 // there at all (the picture's own black border) the frames are mixed as they are.
 private const val COMPOSE = """#version 300 es
@@ -233,6 +256,7 @@ uniform sampler2D uA;
 uniform sampler2D uB;
 uniform sampler2D uWa;
 uniform sampler2D uWb;
+uniform sampler2D uTorn;
 uniform float uT;
 uniform vec4 uValidA;
 uniform vec4 uValidB;
@@ -264,16 +288,7 @@ void main() {
     float still = max(d.r, max(d.g, d.b));
     vec3 e = abs(wa.rgb - wb.rgb);
     float apart = wa.a > 0.0 && wb.a > 0.0 ? max(e.r, max(e.g, e.b)) : 1.0;
-    float torn = 0.0;
-    vec2 px = 6.0 / vec2(textureSize(uA, 0));
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        vec2 q = vUv + vec2(float(i), float(j)) * px;
-        vec4 xa = texture(uWa, q);
-        vec4 xb = texture(uWb, q);
-        vec3 g = abs(xa.rgb - xb.rgb);
-        torn += xa.a > 0.0 && xb.a > 0.0 ? max(g.r, max(g.g, g.b)) : 0.0;
-    }
-    torn /= 9.0;
+    float torn = texture(uTorn, vUv).r;
     vec3 held = uT < 0.5 ? a.rgb : b.rgb;
     c = mix(c, held, smoothstep(0.1, 0.2, torn));
     c = mix(c, plain.rgb, (1.0 - smoothstep(0.02, 0.05, still)) * smoothstep(0.04, 0.12, apart - still));
@@ -298,6 +313,7 @@ class FrameSmoother {
     private var checkProgram = 0
     private var meshProgram = 0
     private var composeProgram = 0
+    private var tornProgram = 0
     // Where each frame's picture really is (u0, v0, u1, v1), inside any black border the game draws around it.
     private val valid = arrayOf(floatArrayOf(0f, 0f, 1f, 1f), floatArrayOf(0f, 0f, 1f, 1f))
     private var failed = false
@@ -328,6 +344,8 @@ class FrameSmoother {
     private var zero = 0                // 1x1: no motion
     private val moved = IntArray(2)     // each frame moved to the time shown
     private val movedFbos = IntArray(2)
+    private var torn = 0                // how torn the motion is (see TORN), at the work size
+    private var tornFbo = 0
     private var depth = 0
     private var mesh = 0                // vertex array with the grid's index buffer
     private var meshIndices = 0
@@ -358,10 +376,10 @@ class FrameSmoother {
 
     /** A new GL context: every object of the old one is gone. */
     fun contextLost() {
-        lumaProgram = 0; flowProgram = 0; checkProgram = 0; meshProgram = 0; composeProgram = 0
+        lumaProgram = 0; flowProgram = 0; checkProgram = 0; meshProgram = 0; composeProgram = 0; tornProgram = 0
         frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0)
         for (a in listOf(found, foundFbos, last, lastFbos, doubt, doubtFbos, moved, movedFbos)) a.fill(0)
-        luma = 0; lumaFbo = 0; out = 0; outFbo = 0; linear = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
+        luma = 0; lumaFbo = 0; out = 0; outFbo = 0; torn = 0; tornFbo = 0; linear = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
         queries.fill(0); pending.fill(false); timing = false
         locations.clear()
         frameWidth = 0; frameHeight = 0; workWidth = 0; workHeight = 0
@@ -457,6 +475,14 @@ class FrameSmoother {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glClearColor(clear[0], clear[1], clear[2], clear[3])
 
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, tornFbo)
+        GLES20.glViewport(0, 0, workWidth, workHeight)
+        val tp = tornProgram
+        GLES20.glUseProgram(tp)
+        bind(tp, "uWa", 0, moved[0], smooth = true)
+        bind(tp, "uWb", 1, moved[1], smooth = true)
+        drawQuad(tp)
+
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, outFbo)
         GLES20.glViewport(0, 0, frameWidth, frameHeight)
         val c = composeProgram
@@ -465,6 +491,7 @@ class FrameSmoother {
         bind(c, "uB", 1, frames[1], smooth = true)
         bind(c, "uWa", 2, moved[0])
         bind(c, "uWb", 3, moved[1])
+        bind(c, "uTorn", 4, torn, smooth = true)
         GLES20.glUniform1f(loc(c, "uT"), t)
         valid[0].let { GLES20.glUniform4f(loc(c, "uValidA"), it[0], it[1], it[2], it[3]) }
         valid[1].let { GLES20.glUniform4f(loc(c, "uValidB"), it[0], it[1], it[2], it[3]) }
@@ -629,6 +656,7 @@ class FrameSmoother {
         flowProgram = build(FLOW, "flow")
         checkProgram = build(CHECK, "check")
         meshProgram = build(MESH, "mesh", MESH_VERTEX)
+        tornProgram = build(TORN, "torn")
         composeProgram = build(COMPOSE, "compose")
         val samplers = IntArray(1)
         GLES30.glGenSamplers(1, samplers, 0)
@@ -640,7 +668,7 @@ class FrameSmoother {
         timing = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
         if (timing) GLES30.glGenQueries(2, queries, 0)
         pending.fill(false)
-        if (lumaProgram == 0 || flowProgram == 0 || checkProgram == 0 || meshProgram == 0 || composeProgram == 0) {
+        if (lumaProgram == 0 || flowProgram == 0 || checkProgram == 0 || meshProgram == 0 || tornProgram == 0 || composeProgram == 0) {
             failed = true
             composeProgram = 0
             return false
@@ -660,7 +688,7 @@ class FrameSmoother {
             levelHeight[l] = (workHeight shr l).coerceAtLeast(1)
         }
 
-        val count = 4 + LEVELS * 2 + 6 + 1 + 2
+        val count = 4 + LEVELS * 2 + 6 + 1 + 2 + 1
         val ids = IntArray(count)
         GLES20.glGenTextures(count, ids, 0)
         var n = 0
@@ -669,11 +697,13 @@ class FrameSmoother {
         for (d in 0..1) { found[d] = ids[n++]; last[d] = ids[n++]; doubt[d] = ids[n++] }
         zero = ids[n++]
         moved[0] = ids[n++]; moved[1] = ids[n++]
+        torn = ids[n++]
         // Nearest, like the game's own texture, since either frame may be shown as it is; the passes read them
         // through [linear].
         for (f in frames) texture(f, width, height)
         texture(out, width, height)
         for (m in moved) texture(m, width, height)
+        texture(torn, workWidth, workHeight)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, luma)
         GLES30.glTexStorage2D(GLES20.GL_TEXTURE_2D, LEVELS, GLES30.GL_RG8, workWidth, workHeight)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_NEAREST)
@@ -695,7 +725,7 @@ class FrameSmoother {
         GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, width, height)
         GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, 0)
 
-        val fboCount = 2 + LEVELS * 2 + 6 + 2
+        val fboCount = 2 + LEVELS * 2 + 6 + 2 + 1
         val fbos = IntArray(fboCount)
         GLES20.glGenFramebuffers(fboCount, fbos, 0)
         n = 0
@@ -703,10 +733,12 @@ class FrameSmoother {
         for (k in pyramidFbos.indices) pyramidFbos[k] = fbos[n++]
         for (d in 0..1) { foundFbos[d] = fbos[n++]; lastFbos[d] = fbos[n++]; doubtFbos[d] = fbos[n++] }
         movedFbos[0] = fbos[n++]; movedFbos[1] = fbos[n++]
+        tornFbo = fbos[n++]
         var ok = attach(lumaFbo, luma) && attach(outFbo, out)
         for (k in pyramid.indices) ok = ok && attach(pyramidFbos[k], pyramid[k])
         for (d in 0..1) ok = ok && attach(foundFbos[d], found[d]) && attach(lastFbos[d], last[d]) && attach(doubtFbos[d], doubt[d])
         for (k in 0..1) ok = ok && attach(movedFbos[k], moved[k], depth)
+        ok = ok && attach(tornFbo, torn)
 
         // The mesh: a corner at every work pixel, two triangles per square of four.
         meshCount = (workWidth - 1) * (workHeight - 1) * 6
@@ -736,10 +768,10 @@ class FrameSmoother {
     }
 
     private fun release() {
-        val textures = (intArrayOf(frames[0], frames[1], luma, out, zero) + pyramid + found + last + doubt + moved)
+        val textures = (intArrayOf(frames[0], frames[1], luma, out, zero, torn) + pyramid + found + last + doubt + moved)
             .filter { it != 0 }
         if (textures.isNotEmpty()) GLES20.glDeleteTextures(textures.size, textures.toIntArray(), 0)
-        val fbos = (intArrayOf(lumaFbo, outFbo) + pyramidFbos + foundFbos + lastFbos + doubtFbos + movedFbos)
+        val fbos = (intArrayOf(lumaFbo, outFbo, tornFbo) + pyramidFbos + foundFbos + lastFbos + doubtFbos + movedFbos)
             .filter { it != 0 }
         if (fbos.isNotEmpty()) GLES20.glDeleteFramebuffers(fbos.size, fbos.toIntArray(), 0)
         if (depth != 0) GLES20.glDeleteRenderbuffers(1, intArrayOf(depth), 0)
@@ -747,7 +779,7 @@ class FrameSmoother {
         if (meshIndices != 0) GLES20.glDeleteBuffers(1, intArrayOf(meshIndices), 0)
         frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0)
         for (a in listOf(found, foundFbos, last, lastFbos, doubt, doubtFbos, moved, movedFbos)) a.fill(0)
-        luma = 0; out = 0; lumaFbo = 0; outFbo = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
+        luma = 0; out = 0; lumaFbo = 0; outFbo = 0; torn = 0; tornFbo = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
     }
 
     private fun texture(id: Int, width: Int, height: Int) {
@@ -778,7 +810,7 @@ class FrameSmoother {
     }
 
     private fun unbindSamplers() {
-        for (unit in 0..3) GLES30.glBindSampler(unit, 0)
+        for (unit in 0..4) GLES30.glBindSampler(unit, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     }
 
