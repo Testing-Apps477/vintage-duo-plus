@@ -120,8 +120,9 @@ struct CoreState {
     double sampleRate;
     double fps;
     double outRate;
-    bool presented;               /* the last retro_run drew a new picture (not a duplicate) */
+    bool presented;               /* the last runFrame put a new picture in [video] */
     bool skipReadback;            /* the next frame isn't shown: don't read its picture back */
+    bool readThisRun;             /* the last retro_run started a picture's copy back */
 };
 
 static struct CoreState g;
@@ -295,9 +296,14 @@ static bool fbo_up(int width, int height) {
     return true;
 }
 
+static void read_free(void);
+
 static void egl_down(void) {
     if (g.gl.display == EGL_NO_DISPLAY) return;
-    if (g.gl.context != EGL_NO_CONTEXT) fbo_free();
+    if (g.gl.context != EGL_NO_CONTEXT) {
+        read_free();
+        fbo_free();
+    }
     eglMakeCurrent(g.gl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     if (g.gl.surface != EGL_NO_SURFACE) eglDestroySurface(g.gl.display, g.gl.surface);
     if (g.gl.context != EGL_NO_CONTEXT) eglDestroyContext(g.gl.display, g.gl.context);
@@ -322,36 +328,88 @@ static retro_proc_address_t hw_proc_address(const char* name) {
 }
 
 /*
- * The frame the core just drew, from the framebuffer into [g.video]: the framebuffer has its first row at the
- * bottom (the core asks for bottom_left_origin), so rows are flipped on the way; alpha is made opaque.
+ * The pictures come back from the GPU without the emu thread waiting on it: each new frame is copied into one of two
+ * pixel buffers on the GPU's own time, and the previous one is taken into [g.video] (by then long done). The core
+ * runs on while the GPU draws, as Gopher64 does; the picture shows one game frame later. Waiting for each frame
+ * (glReadPixels into memory) used to hold the emu thread for the whole of the GPU's drawing, every frame.
  */
+#define READ_SLOTS 2
+static struct {
+    GLuint pbo[READ_SLOTS];
+    size_t size[READ_SLOTS];
+    GLsync fence[READ_SLOTS];
+    unsigned w[READ_SLOTS], h[READ_SLOTS];
+    int next;
+    int pending;                  /* the slot whose picture is on its way, or -1 */
+} g_read = {.pending = -1};
+
+static void read_free(void) {
+    for (int i = 0; i < READ_SLOTS; i++) {
+        if (g_read.fence[i]) glDeleteSync(g_read.fence[i]);
+        g_read.fence[i] = 0;
+    }
+    glDeleteBuffers(READ_SLOTS, g_read.pbo);
+    memset(&g_read, 0, sizeof(g_read));
+    g_read.pending = -1;
+}
+
+/* The picture on its way, into [g.video]: the framebuffer has its first row at the bottom (the core asks for
+ * bottom_left_origin), so rows are flipped on the way; alpha is made opaque. */
+static void take_pending(void) {
+    int i = g_read.pending;
+    if (i < 0 || !g.video) return;
+    g_read.pending = -1;
+    unsigned width = g_read.w[i], height = g_read.h[i];
+    if (g_read.fence[i]) {
+        glClientWaitSync(g_read.fence[i], GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull);
+        glDeleteSync(g_read.fence[i]);
+        g_read.fence[i] = 0;
+    }
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g_read.pbo[i]);
+    const uint32_t* in = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) width * height * 4, GL_MAP_READ_BIT);
+    if (in) {
+        for (unsigned y = 0; y < height; y++) {
+            const uint32_t* row = in + (size_t) (height - 1 - y) * width;
+            uint32_t* out = g.video + (size_t) y * width;
+            for (unsigned x = 0; x < width; x++) out[x] = row[x] | 0xFF000000u;
+        }
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        g.videoW = width;
+        g.videoH = height;
+        g.presented = true;
+    }
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+}
+
+/* The frame the core just drew: starts its copy back from the GPU, and takes the one before it. */
 static void read_frame(unsigned width, unsigned height) {
     if (!g.gl.fbo || !g.video) return;
     if (width > (unsigned) g.gl.fboW) width = (unsigned) g.gl.fboW;
     if (height > (unsigned) g.gl.fboH) height = (unsigned) g.gl.fboH;
     if (width == 0 || height == 0) return;
-    static uint32_t* scratch;
-    static size_t scratchSize;
-    size_t need = (size_t) width * height;
-    if (need > scratchSize) {
-        free(scratch);
-        scratch = malloc(need * 4);
-        scratchSize = scratch ? need : 0;
-        if (!scratch) return;
+    take_pending();
+    int i = g_read.next;
+    g_read.next = (i + 1) % READ_SLOTS;
+    size_t need = (size_t) width * height * 4;
+    if (!g_read.pbo[i]) glGenBuffers(1, &g_read.pbo[i]);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g_read.pbo[i]);
+    if (g_read.size[i] < need) {
+        glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr) need, NULL, GL_STREAM_READ);
+        g_read.size[i] = need;
     }
     GLint previous = 0;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, g.gl.fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
-    glReadPixels(0, 0, (GLsizei) width, (GLsizei) height, GL_RGBA, GL_UNSIGNED_BYTE, scratch);
+    glReadPixels(0, 0, (GLsizei) width, (GLsizei) height, GL_RGBA, GL_UNSIGNED_BYTE, 0);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint) previous);
-    for (unsigned y = 0; y < height; y++) {
-        const uint32_t* in = scratch + (size_t) (height - 1 - y) * width;
-        uint32_t* out = g.video + (size_t) y * width;
-        for (unsigned x = 0; x < width; x++) out[x] = in[x] | 0xFF000000u;
-    }
-    g.videoW = width;
-    g.videoH = height;
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    if (g_read.fence[i]) glDeleteSync(g_read.fence[i]);
+    g_read.fence[i] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    glFlush();
+    g_read.w[i] = width;
+    g_read.h[i] = height;
+    g_read.pending = i;
 }
 
 /* ---- libretro callbacks -------------------------------------------------------------------- */
@@ -445,9 +503,12 @@ static bool environment(unsigned cmd, void* data) {
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     (void) pitch;
     if (!data || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
-    g.presented = true;
     if (data != RETRO_HW_FRAME_BUFFER_VALID) return; /* only GLideN64 runs here */
-    if (g.skipReadback) return;
+    if (g.skipReadback) {
+        g.presented = true; /* not shown (fast-forward), but a picture all the same */
+        return;
+    }
+    g.readThisRun = true;
     read_frame(width, height);
 }
 
@@ -716,6 +777,8 @@ bool gbaduo_state_save(void* buffer, size_t size) {
 }
 
 bool gbaduo_state_load(const void* buffer, size_t size) {
+    /* The picture on its way is from before the load: the next one shown is the loaded state's. */
+    g_read.pending = -1;
     return g.loaded && g.api.unserialize(buffer, size);
 }
 
@@ -902,8 +965,11 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     if (!g.loaded) return;
     g.keys = (uint32_t) keys;
     g.presented = false;
+    g.readThisRun = false;
     glBindFramebuffer(GL_FRAMEBUFFER, g.gl.fbo);
     g.api.run();
+    /* A frame with no new picture: the one on its way is ready by now, show it. */
+    if (!g.readThisRun) take_pending();
     g.skipReadback = false;
     g.frameCounter++;
     if (++g.framesSinceFlush >= SAVE_FLUSH_FRAMES) {
