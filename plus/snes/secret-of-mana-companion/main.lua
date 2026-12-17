@@ -7,6 +7,7 @@
 -- Crystal's Secret of Mana RAM map and Moppleton's Secret of Mana Randomizer. See NOTES.md.
 
 local PLACES = pack.require("places")
+local QUEST = pack.require("quest")
 
 local W = 0x7E0000
 local function u8(a) return mem.u8(W + a) end
@@ -31,6 +32,15 @@ local CONSUMABLES = 0xCC48 -- 11 slots: count << 5 | item, 0xFF ends the list
 local FORGE = 0xCC54 -- one byte per weapon type, glove first: forged level 0-8
 local GRID = 0xCC7A -- one byte per hero (boy, girl, sprite): action grid cell 0-15
 local SEEDS = 0xCF90 -- 8 bytes, non-zero once the seed is in hand
+local FLAGS = 0xCF00 -- event flags, one byte each (the randomizer's EventFlags.cs names them)
+local F_GIRL, F_SPRITE = 0x0D, 0x0E -- girl / sprite in the party
+local F_PANDORA_RUINS = 0x12 -- 9 once Wall Face is dead
+local F_WITCHFOREST_GIRL = 0x16 -- counts up when the girl is saved from the werewolves
+local F_GOBLIN = 0x2E -- 1 once the goblins have caught you, 2 after the girl joins
+local F_SPIRIT = { gnome = 0xA8, undine = 0xA9, salamando = 0xAA, sylphid = 0xAB, lumina = 0xAC, shade = 0xAD,
+  luna = 0xAE, dryad = 0xAF }
+local F_FIRE_SEED = 0x93
+local function flag(n) return u8(FLAGS + n) end
 
 local HEROES = {
   [0x80] = { name = "Boy", role = "Sword", color = "#d9634c" },
@@ -48,6 +58,23 @@ local KNOWS = {
 }
 
 local HERO_INDEX = { [0x80] = 0, [0x81] = 1, [0x82] = 2 }
+local SPIRIT_COLOR = { Gnome = "#c08040", Undine = "#40a0ff", Salamando = "#ff5a30", Sylphid = "#80f0a0",
+  Luna = "#c0c8ff", Dryad = "#40c040", Shade = "#8040c0", Wisp = "#fff3a0" }
+local SEED_COLOR = { Water = "#40a0ff", Earth = "#c08040", Wind = "#80f0a0", Fire = "#ff5a30", Light = "#fff3a0",
+  Dark = "#a060e0", Moon = "#c0c8ff", Tree = "#40c040" }
+local WEAPON_ICON = { "glove", "sword", "axe", "spear", "whip", "bow", "boomerang", "javelin" }
+local ITEM_ICON = { [0] = "candy", "chocolate", "jam", "walnut", "herb", "cup", "rope", "drum", "belt", "mallet",
+  "barrel" }
+local SLOT_ICON = { head = "helm", body = "vest", arms = "wrist" }
+local function icon(name) return "asset:ui/" .. name .. ".png" end
+local function px(v) return string.format("%dpx", math.floor(v + 0.5)) end
+
+-- Places a ring of [n] icons on an ellipse (centre cx, cy; radii rx, ry), the chosen one [sel] at the front
+-- (bottom), like the game's ring menu. Returns left / top for an icon [size] wide.
+local function ringSpot(i, n, sel, cx, cy, rx, ry, size)
+  local a = math.pi / 2 + (i - sel) * 2 * math.pi / n
+  return px(cx + rx * math.cos(a) - size / 2), px(cy + ry * math.sin(a) - size / 2)
+end
 
 -- Armor ids: headgear 0x01-0x14, body armor 0x16-0x29, armwear 0x2B-0x3E (0x00, 0x15, 0x2A: nothing worn).
 local HEADGEAR = { "Bandanna", "Hair Ribbon", "Rabite Cap", "Head Gear", "Quill Cap", "Steel Cap", "Golden Tiara",
@@ -151,7 +178,8 @@ local function detail(h)
     local skill = u8(b + WEAPON_SKILL + i - 1)
     weapons[#weapons + 1] = {
       name = name, level = level, skill = skill,
-      text = string.format("Lv %d · %d%%", level, math.min(skill, 99)),
+      text = string.format("%d:%02d%%", level, math.min(skill, 99)),
+      icon = "asset:ui/" .. WEAPONS[i]:lower() .. ".png",
       equipped = (i - 1) == equipped,
     }
   end
@@ -162,8 +190,8 @@ local function detail(h)
       if knows[name] ~= false then
         local level = nibbles(b + MAGIC_LEVELS, 8, i)
         local skill = u8(b + MAGIC_SKILL + i - 1)
-        magic[#magic + 1] = { name = name, level = level, skill = skill,
-          text = string.format("Lv %d · %d%%", level, math.min(skill, 99)) }
+        magic[#magic + 1] = { name = name, level = level, skill = skill, color = SPIRIT_COLOR[name],
+          text = string.format("%d:%02d%%", level, math.min(skill, 99)) }
       end
     end
   end
@@ -175,10 +203,11 @@ local function detail(h)
     hp = h.hp, maxHp = h.maxHp, mp = h.mp, maxMp = h.maxMp, hasMp = h.hasMp,
     exp = h.exp,
     weapon = forged <= 8 and FORMS[weaponType + 1][forged + 1] or WEAPONS[weaponType + 1],
+    weaponIcon = icon(WEAPON_ICON[weaponType + 1]),
     gear = {
-      { slot = "Head", key = "head", name = armorName(u8(b + HEAD)) or "--" },
-      { slot = "Body", key = "body", name = armorName(u8(b + BODY)) or "--" },
-      { slot = "Arms", key = "arms", name = armorName(u8(b + ARMS)) or "--" },
+      { slot = "Head", key = "head", icon = icon("helm"), name = armorName(u8(b + HEAD)) or "--" },
+      { slot = "Body", key = "body", icon = icon("vest"), name = armorName(u8(b + BODY)) or "--" },
+      { slot = "Arms", key = "arms", icon = icon("wrist"), name = armorName(u8(b + ARMS)) or "--" },
     },
     grid = grid(gridCell),
     graphic = h.graphic,
@@ -192,7 +221,7 @@ local function detail(h)
     combat = {
       { name = "Attack", value = u16(b + ATTACK) },
       { name = "Defense", value = u16(b + DEFENSE) },
-      { name = "Magic def.", value = u16(b + MDEFENSE) },
+      { name = "M.Def", value = u16(b + MDEFENSE) },
       { name = "Hit", value = u8(b + HIT) .. "%" },
       { name = "Evade", value = u8(b + EVADE) .. "%" },
     },
@@ -218,10 +247,14 @@ local function gearList(base, names)
     local name = armorName(v & 0x3F)
     if name then
       local who = v >> 6
-      out[#out + 1] = { name = name, worn = who ~= 0, who = ({ "", "Boy", "Girl", "Sprite" })[who + 1] }
+      local whoName = ({ "", "Boy", "Girl", "Sprite" })[who + 1]
+      out[#out + 1] = { name = name, worn = who ~= 0, spare = who == 0, who = whoName,
+        whoText = who ~= 0 and ("worn by " .. whoName) or "spare",
+        color = who ~= 0 and HEROES[0x7F + who].color or "#8c98c8" }
     end
   end
-  if #out == 0 then out[1] = { name = "Nothing yet", worn = false, who = "" } end
+  if #out == 0 then out[1] = { name = "Nothing yet", worn = false, spare = false, who = "", whoText = "",
+    color = "#8c98c8" } end
   return out
 end
 
@@ -241,6 +274,14 @@ local function weaponList(party)
       level = owned and ("Lv " .. forged) or "",
       owned = owned, missing = not owned,
       who = holders[t] or "",
+      held = holders[t] ~= nil,
+      whoText = holders[t] and ("in " .. holders[t] .. "'s hand") or "",
+      icon = icon(WEAPON_ICON[t + 1]),
+      orbs = (function()
+        local o = {}
+        for j = 0, 8 do o[#o + 1] = { on = owned and j <= forged } end
+        return o
+      end)(),
     }
   end
   return out
@@ -252,13 +293,14 @@ local function inventory()
     local v = u8(CONSUMABLES + i)
     if v == 0xFF then break end
     local name = ITEM_NAMES[v & 0x1F]
-    if name then items[#items + 1] = { name = name, count = v >> 5, none = v >> 5 == 0 } end
+    if name then items[#items + 1] = { name = name, count = v >> 5, none = v >> 5 == 0,
+      icon = icon(ITEM_ICON[v & 0x1F]), id = v & 0x1F } end
   end
   local seeds, count = {}, 0
   for i, name in ipairs(SEED_NAMES) do
     local has = u8(SEEDS + i - 1) ~= 0
     if has then count = count + 1 end
-    seeds[#seeds + 1] = { name = name, has = has }
+    seeds[#seeds + 1] = { name = name, has = has, color = has and SEED_COLOR[name] or "#1a2260" }
   end
   return items, seeds, count
 end
@@ -363,6 +405,139 @@ function actions.grid(graphic, cell)
   return nil
 end
 
+-- ---- Quest, missable achievements, warnings ------------------------------------------------------------
+
+local function between(v, a, b) return v >= a and v <= b end
+local function weaponFound(t) return (u8(FORGE + t) & 0x3F) <= 8 end
+
+-- The facts the quest and the missables are read from (see NOTES.md for each flag).
+local function story(party)
+  local girl, sprite = flag(F_GIRL) ~= 0, flag(F_SPRITE) ~= 0
+  for _, h in ipairs(party) do
+    if h.graphic == 0x81 then girl = true elseif h.graphic == 0x82 then sprite = true end
+  end
+  local sp = {}
+  for k, f in pairs(F_SPIRIT) do sp[k] = flag(f) ~= 0 end
+  return {
+    sword = weaponFound(1), spear = weaponFound(3), girl = girl, sprite = sprite,
+    undine = sp.undine, gnome = sp.gnome, sylphid = sp.sylphid, salamando = sp.salamando,
+    fireSeed = flag(F_FIRE_SEED) ~= 0, lightDark = sp.lumina and sp.shade, luna = sp.luna, dryad = sp.dryad,
+    never = false,
+    girlInParty = flag(F_GIRL) ~= 0,
+    goblin = flag(F_GOBLIN), wallDead = flag(F_PANDORA_RUINS) >= 9, werewolfGirl = flag(F_WITCHFOREST_GIRL) >= 1,
+  }
+end
+
+local function questData(st, openChapter)
+  local current = #QUEST
+  for i, ch in ipairs(QUEST) do
+    if not st[ch.done] then current = i break end
+  end
+  local list = {}
+  for i, ch in ipairs(QUEST) do
+    local state = i < current and "done" or (i == current and "now" or "next")
+    list[#list + 1] = { n = i, goal = ch.goal, place = ch.place, done = state == "done", now = state == "now",
+      later = state == "next", mark = state == "done" and "v" or (state == "now" and ">" or "-") }
+  end
+  local show = tonumber(openChapter) or current
+  if show < 1 or show > #QUEST then show = current end
+  local ch = QUEST[show]
+  local steps = {}
+  for _, s in ipairs(ch.steps) do
+    steps[#steps + 1] = { text = s[1], place = s[2], hint = s[3], hasHint = s[3] ~= "" }
+  end
+  -- Keep the list short: the chapters just before and after the current one.
+  local from = math.max(1, current - 2)
+  local short = {}
+  for i = from, math.min(#list, from + 6) do short[#short + 1] = list[i] end
+  return {
+    chapter = { n = show, goal = ch.goal, place = ch.place, steps = steps,
+      label = show == current and "NOW" or (show < current and "DONE" or "LATER"), isNow = show == current },
+    list = short, count = string.format("%d of %d", current - 1, #QUEST), current = current,
+  }
+end
+
+-- Missable achievements of the RetroAchievements set (game 400). Status: got, open, risk, lost, passed (the moment
+-- is over and the pack can't tell whether it popped).
+local triffids = nil -- "got" / "lost": seen live when the sprite joined
+local lastSprite = nil
+
+local function missables(st, map)
+  if lastSprite == false and st.sprite then triffids = st.girlInParty and "lost" or "got" end
+  lastSprite = st.sprite
+  local inDwarf = between(map, 287, 297) or map == 25 or map == 27 or map == 290
+  local inRuins = between(map, 160, 167)
+  local list = {}
+  local function add(id, title, desc, place, status, hint)
+    local tags = { got = "GOT IT", open = "STILL OPEN", risk = "AT RISK", lost = "LOST", passed = "CHECK RA" }
+    list[#list + 1] = { id = id, title = title, desc = desc, place = place, status = status, tag = tags[status],
+      hint = hint, hasHint = hint ~= "", got = status == "got", risk = status == "risk", lost = status == "lost",
+      passed = status == "passed", open = status == "open" }
+  end
+  -- Main Dish of the Day
+  local s
+  if st.goblin >= 1 then s = "got" elseif st.girl or st.sprite then s = "lost" elseif st.spear then s = "risk" else s = "open" end
+  add("dish", "Main Dish of the Day", "Get caught by the goblins south of the Water Palace", "Water Palace",
+    s, (s == "got" or s == "lost") and "" or "Talk to every soldier near the Water Palace and don't read the goblin sign, then head south.")
+  -- Damsel in Distress
+  if st.werewolfGirl and st.girl then s = "got" elseif st.sprite then s = "lost" else s = "open" end
+  add("damsel", "Damsel in Distress", "Save the girl from the werewolves", "Haunted Forest", s,
+    (s == "got" or s == "lost") and "" or "If she joined early in Pandora, she leaves at Gaia's Navel; rejoin her in the Haunted Forest.")
+  -- The Night of the Triffids
+  if triffids then s = triffids elseif st.sprite then s = "passed" elseif st.girlInParty then s = "risk" else s = "open" end
+  add("triffids", "The Night of the Triffids", "Defeat Tropicallo with no one else in your party", "Dwarf Village", s,
+    (s == "risk" or s == "open") and "The girl must not be with you for the fight: players got it by letting her leave at Gaia's Navel and going on alone." or "")
+  -- Visionless Wall
+  if st.wallDead then s = "passed" elseif inRuins then s = "risk" else s = "open" end
+  add("wall", "Visionless Wall", "Break Wall Face's eyes before its core", "Pandora Ruins", s,
+    s == "passed" and "" or "Hit both eyes first. The boss can't be fought again.")
+  -- Top Secret For Your Eyes Only
+  add("book", "Top Secret For Your Eyes Only", "See a Mystic Book's secret page", "Ice Palace", "open",
+    "Keep only 1 to 3 enemies on screen and wait for a book to turn to its secret page. Books in later palaces count too.")
+  local risky = 0
+  for _, m in ipairs(list) do if m.risk then risky = risky + 1 end end
+  -- Warnings, shown once each just before a point of no return.
+  local warn = nil
+  if list[1].risk and (between(map, 135, 142) or map == 19) then
+    warn = { id = "dish", title = "Before you head south", text = "For Main Dish of the Day, talk to the soldiers near the palace and skip the goblin sign before going south." }
+  elseif list[3].risk and inDwarf then
+    warn = { id = "triffids", title = "Point of no return ahead", text = "Tropicallo is near. For The Night of the Triffids, fight it with no one else in your party." }
+  elseif list[4].risk then
+    warn = { id = "wall", title = "Point of no return ahead", text = "Wall Face waits in these ruins. For Visionless Wall, break both eyes before the core." }
+  end
+  return list, risky, warn
+end
+
+-- ---- Idle: back to the Party page after 20 seconds without a tap ----------------------------------------
+local IDLE_TICKS = 20 * 4 -- tickHz is 4
+local idle, lastUi = 0, nil
+local dismissed = {}
+
+function actions.dismiss(id)
+  dismissed[tostring(id)] = true
+  idle = 0
+  return nil
+end
+
+function actions.touch()
+  idle = 0
+  return nil
+end
+
+local function uiKey(ui)
+  return table.concat({ tostring(ui.page), tostring(ui.selected), tostring(ui.picking), tostring(ui.pick),
+    tostring(ui.questMiss), tostring(ui.chapter), tostring(ui.item) }, "|")
+end
+
+local TABS = {
+  { name = "PARTY", page = "party", icon = "party" },
+  { name = "GEAR", page = "gear", icon = "helm" },
+  { name = "WEAPONS", page = "weapons", icon = "sword" },
+  { name = "ITEMS", page = "items", icon = "candy" },
+  { name = "QUEST", page = "quest", icon = "quest" },
+}
+local TAB_X, TAB_Y = { 54, 162, 269, 376, 484 }, { 12, 4, 0, 4, 12 }
+
 function update(ui)
   ui = ui or {}
   local party = {}
@@ -375,24 +550,43 @@ function update(ui)
   end
 
   local page = ui.page or "party"
+  local key = uiKey(ui)
+  if key ~= lastUi then idle, lastUi = 0, key else idle = idle + 1 end
+
+  local map = u16(MAP_NUMBER)
+  local st = story(party)
+  local missList, risky, warn = missables(st, map)
+
   local out = {
     ready = true,
     money = u24(MONEY),
+    moneyText = tostring(u24(MONEY)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""),
     place = placeName(),
     party = {},
-    tabs = {
-      { name = "PARTY", page = "party", on = page == "party" or page == "hero" or page == "equip" },
-      { name = "GEAR", page = "gear", on = page == "gear" },
-      { name = "WEAPONS", page = "weapons", on = page == "weapons" },
-      { name = "ITEMS", page = "items", on = page == "items" },
-    },
+    tabs = {},
+    risky = risky > 0, riskText = risky > 0 and (risky .. " at risk") or "",
   }
+  for i, t in ipairs(TABS) do
+    local on = page == t.page or (t.page == "party" and (page == "hero" or page == "equip"))
+    out.tabs[i] = { name = t.name, page = t.page, on = on, icon = icon(t.icon),
+      x = px(TAB_X[i] - 45), y = px(TAB_Y[i] - (on and 4 or 0)),
+      alert = t.page == "quest" and risky > 0 }
+  end
   for i, h in ipairs(party) do
+    local forged = u8(FORGE + (u8(h.b + WEAPON_TYPE) & 7)) & 0x3F
     out.party[i] = {
       name = h.name, role = h.role, color = h.color, level = h.level,
-      hp = h.hp, maxHp = h.maxHp, mp = h.mp, maxMp = h.maxMp, hasMp = h.hasMp,
+      hp = h.hp, maxHp = h.maxHp, mp = h.mp, maxMp = h.maxMp, hasMp = h.hasMp, noMp = not h.hasMp,
       exp = h.exp, down = h.down, low = h.low,
+      weaponIcon = icon(WEAPON_ICON[(u8(h.b + WEAPON_TYPE) & 7) + 1]),
     }
+  end
+
+  if warn and not dismissed[warn.id] then
+    out.warn = warn
+    out.showWarn = true
+  else
+    out.showWarn = false
   end
 
   out.notice = notice or ""
@@ -411,7 +605,7 @@ function update(ui)
         if name then
           local who = v >> 6
           list[#list + 1] = {
-            index = i, name = name, graphic = h.graphic, slot = slot,
+            index = i, name = name, graphic = h.graphic, slot = slot, icon = icon(SLOT_ICON[slot]),
             def = armorDefense(v & 0x3F) and ("DEF " .. armorDefense(v & 0x3F)) or "DEF ?",
             mine = who == code, other = who ~= 0 and who ~= code, free = who == 0,
             who = who ~= 0 and ({ "Boy", "Girl", "Sprite" })[who] or "",
@@ -419,29 +613,66 @@ function update(ui)
         end
       end
       local pick = tonumber(ui.pick)
-      local chosen = nil
-      for _, it in ipairs(list) do
+      local chosen, worn, sel = nil, nil, 1
+      for n, it in ipairs(list) do
         it.picked = it.index == pick
-        if it.picked then chosen = it end
+        if it.picked then chosen, sel = it, n end
+        if it.mine then worn = it end
       end
+      if not chosen and worn then
+        for n, it in ipairs(list) do if it == worn then sel = n end end
+      end
+      for n, it in ipairs(list) do
+        local front = n == sel
+        local size = front and 54 or 42
+        it.front = front
+        it.x, it.y = ringSpot(n, #list, sel, 257, 118, 150, 70, size)
+      end
+      local shown = chosen or worn
       out.picker = {
-        slot = slot:upper(), items = list, empty = #list == 0, graphic = h.graphic, key = slot,
+        slot = slot:upper(), slotName = slot:sub(1, 1):upper() .. slot:sub(2), items = list, empty = #list == 0,
+        graphic = h.graphic, key = slot,
         chosen = chosen ~= nil and not chosen.other, index = chosen and chosen.index or -1,
+        title = shown and shown.name or "Nothing owned", def = shown and shown.def or "",
+        wearing = worn and ("Now wearing " .. worn.name .. " " .. worn.def) or "Nothing worn",
         question = chosen and (chosen.other and (chosen.name .. " is worn by the " .. chosen.who:lower())
           or ("Put " .. chosen.name .. " on the " .. h.name:lower() .. "?")) or "Tap a piece to put it on",
       }
     end
   elseif page == "gear" then
     out.gear = {
-      { title = "HEAD", items = gearList(GEAR.head) },
-      { title = "BODY", items = gearList(GEAR.body) },
-      { title = "ARMS", items = gearList(GEAR.arms) },
+      { title = "Head", icon = icon("helm"), items = gearList(GEAR.head) },
+      { title = "Body", icon = icon("vest"), items = gearList(GEAR.body) },
+      { title = "Arms", icon = icon("wrist"), items = gearList(GEAR.arms) },
     }
   elseif page == "weapons" then
     out.weapons = weaponList(party)
   elseif page == "items" then
     out.items, out.seeds, out.seedCount = inventory()
     out.seedText = out.seedCount .. "/8"
+    local sel = 1
+    for n in ipairs(out.items) do if tonumber(ui.item) == n - 1 then sel = n end end
+    for n, it in ipairs(out.items) do
+      local front = n == sel
+      local size = front and 50 or 40
+      it.front = front
+      it.x, it.y = ringSpot(n, #out.items, sel, 257, 112, 172, 74, size)
+      it.countText = it.none and "0" or ("x" .. it.count)
+    end
+    local f = out.items[sel]
+    out.ringName = f and f.name or "No items"
+    out.ringCount = f and (f.none and "None left" or (f.count .. " carried")) or ""
+  elseif page == "quest" then
+    out.quest = questData(st, ui.chapter)
+    out.miss = missList
+    out.questMiss = ui.questMiss == true or ui.questMiss == "true" or ui.questMiss == 1
+    out.questObj = not out.questMiss
+  end
+
+  -- 20 seconds on another page without a tap: back to Party (the main screen).
+  if idle >= IDLE_TICKS and page ~= "party" then
+    idle = 0
+    out.ui = { set = { picking = "", pick = "", chapter = "" }, navigate = "party" }
   end
   return out
 end

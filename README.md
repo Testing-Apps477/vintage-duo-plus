@@ -15,7 +15,7 @@ lives in [`apps/`](apps/).
 | Pack | Platform | Version | Games |
 |---|---|---|---|
 | [Fire Emblem: Blazing Blade Companion](plus/gba/) | GBA | 1.2.0 | Fire Emblem (USA `AE7E`, Europe `AE7Y`) |
-| [Secret of Mana Companion](plus/snes/) | SNES | 1.2.0 | Secret of Mana (USA, USA Virtual Console) |
+| [Secret of Mana Companion](plus/snes/) | SNES | 1.3.0 | Secret of Mana (USA, USA Virtual Console) |
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
 | [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.0.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
@@ -119,8 +119,8 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
 - **Secret of Mana:** RAM notes from the [Secret of Mana Randomizer](https://github.com/Moppu/SecretOfManaRandomizer)
   (Moppu), the [SoM Web Tracker](https://github.com/Sacko-AuSdL/SoM-Web-Tracker),
   the [SFC Development Wiki](https://wiki.superfamicom.org/seiken-densetsu-2) and
-  [Data Crystal](https://datacrystal.tcrf.net/wiki/Secret_of_Mana/RAM_map). Menu frames from Kenney's
-  [Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0). Font: Pixelify Sans (SIL OFL 1.1).
+  [Data Crystal](https://datacrystal.tcrf.net/wiki/Secret_of_Mana/RAM_map); missable achievements from [RetroAchievements](https://retroachievements.org/game/400).
+  Original icon art. Font: Pixelify Sans (SIL OFL 1.1).
 - **Super Metroid:** RAM addresses from [Data Crystal](https://datacrystal.tcrf.net/wiki/Super_Metroid),
   [P.JBoy's RAM map](https://patrickjohnston.org/bank/7E) and the
   [LiveSplit autosplitter](https://github.com/UNHchabo/AutoSplitters/blob/master/SuperMetroid/LiveSplit.SuperMetroid.asl).
