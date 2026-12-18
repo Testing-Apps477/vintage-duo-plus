@@ -1,0 +1,16 @@
+{
+  "id": "a-link-to-the-past-companion",
+  "name": "A Link to the Past",
+  "version": "1.0.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 3,
+  "match": {
+    "crc32": ["777AAC2F"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua",
+  "permissions": ["memory-write"],
+  "writes": ["7E0202", "7E0303"]
+}
