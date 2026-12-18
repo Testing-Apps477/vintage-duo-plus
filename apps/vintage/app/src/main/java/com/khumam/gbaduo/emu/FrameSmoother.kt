@@ -258,6 +258,7 @@ uniform sampler2D uWa;
 uniform sampler2D uWb;
 uniform sampler2D uTorn;
 uniform float uT;
+uniform float uCrisp;
 uniform vec4 uValidA;
 uniform vec4 uValidB;
 in vec2 vUv;
@@ -290,7 +291,9 @@ void main() {
     float apart = wa.a > 0.0 && wb.a > 0.0 ? max(e.r, max(e.g, e.b)) : 1.0;
     float torn = texture(uTorn, vUv).r;
     vec3 held = uT < 0.5 ? a.rgb : b.rgb;
-    c = mix(c, held, smoothstep(0.1, 0.2, torn));
+    // Crisp: torn sooner, and wherever neither moved frame is sure of its motion, the nearer real frame too.
+    float unsure = uCrisp * (1.0 - smoothstep(0.05, 0.25, 2.0 * max(fa, fb)));
+    c = mix(c, held, max(smoothstep(mix(0.1, 0.05, uCrisp), mix(0.2, 0.12, uCrisp), torn), unsure));
     c = mix(c, plain.rgb, (1.0 - smoothstep(0.02, 0.05, still)) * smoothstep(0.04, 0.12, apart - still));
     o = vec4(c, 1.0);
 }
@@ -364,6 +367,9 @@ class FrameSmoother {
 
     /** How sure a motion must look before it is used: 0 careful (more plain mixing) to 2 bold. */
     var strength = 1
+
+    /** Crisp look: the nearer real frame wherever the in-between guess is unsure, instead of the guess. */
+    var crisp = false
 
     /** True when nothing new has come for a while (a pause, a menu): the newer frame is up and stays. */
     fun idle(now: Long): Boolean = have < 2 || now - newerAt > maxOf(interval, MIN_INTERVAL) * 2 + 150_000_000L
@@ -493,6 +499,7 @@ class FrameSmoother {
         bind(c, "uWb", 3, moved[1])
         bind(c, "uTorn", 4, torn, smooth = true)
         GLES20.glUniform1f(loc(c, "uT"), t)
+        GLES20.glUniform1f(loc(c, "uCrisp"), if (crisp) 1f else 0f)
         valid[0].let { GLES20.glUniform4f(loc(c, "uValidA"), it[0], it[1], it[2], it[3]) }
         valid[1].let { GLES20.glUniform4f(loc(c, "uValidB"), it[0], it[1], it[2], it[3]) }
         drawQuad(c)

@@ -950,6 +950,16 @@ class PlayerActivity : Activity() {
             settings.apply(this, smoothingViews(gameView))
             showSmoothingMenu(done)
         }
+        if (!settings.sprites(this)) {
+            val look = settings.look(this)
+            rows += "3D look: ${settings.looks[look]}" to {
+                settings.setLook(this, (look + 1) % settings.looks.size)
+                settings.apply(this, smoothingViews(gameView))
+                android.widget.Toast.makeText(this, if (look == 0) "Crisp: the real frame wherever the in-between guess is unsure"
+                    else "Smooth: every in-between picture is guessed", android.widget.Toast.LENGTH_SHORT).show()
+                showSmoothingMenu(done)
+            }
+        }
         rows += "Motion matching: ${settings.strengths[strength]}" to {
             settings.setStrength(this, (strength + 1) % settings.strengths.size)
             settings.apply(this, smoothingViews(gameView))

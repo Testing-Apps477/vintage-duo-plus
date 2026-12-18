@@ -140,8 +140,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      * refreshes a second (60 or 120, as the screen allows) and [strength] (0 careful, 1 normal, 2 bold) is how readily
      * a found motion is trusted. Thread-safe.
      */
-    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false) {
+    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false, crisp: Boolean = false) {
         renderer.smoothStrength = strength
+        renderer.smoothCrisp = crisp
         renderer.smoothSprites = sprites
         smoothRate = rate.toFloat()
         smoothing = on
@@ -354,6 +355,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         @Volatile var zoomRequested = false
         @Volatile var smoothRequested = false
         @Volatile var smoothStrength = 1
+        @Volatile var smoothCrisp = false    // 3D: the nearer real frame wherever a guess is unsure (see FrameSmoother.crisp)
         @Volatile var smoothSprites = false  // a 2D game's own smoothing (see [SpriteSmoother]) instead of the 3D one
 
         private val smoother3d = FrameSmoother()
@@ -602,6 +604,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                         smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
                     } else {
                         smoother3d.strength = smoothStrength
+                        smoother3d.crisp = smoothCrisp
                         smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
                     }
                     FrameStats.smoothPush()
