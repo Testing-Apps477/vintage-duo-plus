@@ -442,6 +442,7 @@ class LibraryActivity : Activity() {
     }
 
     override fun onPause() {
+        stickNav.stop()
         blink.removeCallbacks(blinkStep)
         pointer.alpha = 1f
         super.onPause()
@@ -471,6 +472,12 @@ class LibraryActivity : Activity() {
     }
 
     // ---- controller ---------------------------------------------------------------
+
+    /** The stick and hat move the cursor at a steady pace (see [com.khumam.gbaduo.controls.MenuStickNav]). */
+    private val stickNav = com.khumam.gbaduo.controls.MenuStickNav(::dispatchKeyEvent) { window?.decorView }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
+        stickNav.onMotion(event) || super.dispatchGenericMotionEvent(event)
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {

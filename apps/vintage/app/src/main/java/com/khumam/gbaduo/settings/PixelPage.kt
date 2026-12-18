@@ -125,6 +125,17 @@ abstract class PixelPage : Activity() {
 
     // ---- controller -----------------------------------------------------------------
 
+    /** The stick and hat move the cursor at a steady pace (see [com.khumam.gbaduo.controls.MenuStickNav]). */
+    private val stickNav = com.khumam.gbaduo.controls.MenuStickNav(::dispatchKeyEvent) { window?.decorView }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
+        stickNav.onMotion(event) || super.dispatchGenericMotionEvent(event)
+
+    override fun onPause() {
+        stickNav.stop()
+        super.onPause()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             when (event.keyCode) {
