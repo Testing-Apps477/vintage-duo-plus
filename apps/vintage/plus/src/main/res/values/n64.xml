@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: the Nintendo 64 group. -->
+    <string name="settings_group_n64">Nintendo 64</string>
+</resources>

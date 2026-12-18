@@ -45,7 +45,7 @@ object N64Textures {
 
     fun installed(context: Context): List<Pack> {
         val folders = hiresDir(context).listFiles()?.filter { it.isDirectory }?.map { Pack(it.name, it, size(it)) }.orEmpty()
-        val files = cacheDir(context).listFiles()?.filter { it.isFile && it.name.contains("_HIRESTEXTURES.") }
+        val files = cacheDir(context).listFiles()?.filter { it.isFile && it.name.contains("_HIRESTEXTURES.") && !it.name.endsWith(".part") }
             ?.map { Pack(it.name.substringBefore("_HIRESTEXTURES."), it, it.length()) }.orEmpty()
         return (folders + files).sortedBy { it.name }
     }

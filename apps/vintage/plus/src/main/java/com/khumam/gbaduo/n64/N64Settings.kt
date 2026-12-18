@@ -13,8 +13,15 @@ object N64Settings {
 
     class Choice(val id: String, val label: String, val options: Map<String, String>)
 
-    class Setting(val id: String, val title: String, val help: String, val choices: List<Choice>, val lighter: String, val better: String) {
+    /**
+     * [renderer]: the renderer the setting is for ("parallel" or "gliden64"), or null for both. [restart]: it only
+     * takes effect when the game starts again.
+     */
+    class Setting(val id: String, val title: String, val help: String, val choices: List<Choice>, val lighter: String, val better: String,
+                  val renderer: String? = null, val restart: Boolean = false) {
         val default: Choice get() = choices.first()
+        /** The title without the renderer it belongs to (menus only list the current renderer's settings). */
+        val shortTitle: String get() = title.substringBefore(" (")
     }
 
     private const val P = "mupen64plus-"
@@ -25,7 +32,7 @@ object N64Settings {
         listOf(
             Choice("parallel", "ParaLLEl-RDP (as Gopher64)", mapOf(P + "rdp-plugin" to "parallel", P + "rsp-plugin" to "parallel")),
             Choice("gliden64", "GLideN64 (texture packs)", mapOf(P + "rdp-plugin" to "gliden64", P + "rsp-plugin" to "hle")),
-        ), lighter = "parallel", better = "parallel")
+        ), lighter = "parallel", better = "parallel", restart = true)
 
     val UPSCALE = Setting("upscale", "Upscaling (ParaLLEl-RDP)",
         "How many times the N64's own resolution ParaLLEl-RDP draws at. Higher is sharper and needs more GPU. " +
@@ -34,7 +41,7 @@ object N64Settings {
             Choice("2x", "2x", mapOf(P + "parallel-rdp-upscaling" to "2x")),
             Choice("1x", "1x (N64's own)", mapOf(P + "parallel-rdp-upscaling" to "1x")),
             Choice("4x", "4x", mapOf(P + "parallel-rdp-upscaling" to "4x")),
-        ), lighter = "1x", better = "4x")
+        ), lighter = "1x", better = "4x", renderer = "parallel", restart = true)
 
     val RESOLUTION = Setting("resolution", "Resolution (GLideN64)",
         "How sharp the 3D is drawn. Higher needs a faster tablet. Applies when the game starts again.",
@@ -44,28 +51,28 @@ object N64Settings {
             Choice("960", "960x720 (3x)", mapOf(P + "43screensize" to "960x720")),
             Choice("1280", "1280x960 (4x)", mapOf(P + "43screensize" to "1280x960")),
             Choice("1920", "1920x1440 (6x)", mapOf(P + "43screensize" to "1920x1440")),
-        ), lighter = "320", better = "960")
+        ), lighter = "320", better = "960", renderer = "gliden64", restart = true)
 
     val FILTERING = Setting("filtering", "Texture filtering",
         "Standard is smoother; 3-point is the N64's own way, slightly blockier.",
         listOf(
             Choice("standard", "Standard", mapOf(P + "BilinearMode" to "standard")),
             Choice("3point", "3-point (as on the N64)", mapOf(P + "BilinearMode" to "3point")),
-        ), lighter = "standard", better = "3point")
+        ), lighter = "standard", better = "3point", renderer = "gliden64")
 
     val AA = Setting("aa", "Anti-aliasing (FXAA)",
         "Smooths jagged edges a little, and softens textures a little.",
         listOf(
             Choice("off", "Off", mapOf(P + "FXAA" to "0")),
             Choice("on", "On", mapOf(P + "FXAA" to "1")),
-        ), lighter = "off", better = "on")
+        ), lighter = "off", better = "on", renderer = "gliden64")
 
     val FRAMEBUFFER = Setting("framebuffer", "Frame buffer effects",
         "Needed for some effects (Ocarina of Time's pause screen, Majora's Mask's blur). Off can be faster.",
         listOf(
             Choice("on", "On", mapOf(P + "EnableFBEmulation" to "True")),
             Choice("off", "Off (faster, may break effects)", mapOf(P + "EnableFBEmulation" to "False")),
-        ), lighter = "on", better = "on")
+        ), lighter = "on", better = "on", renderer = "gliden64")
 
     val STICK = Setting("stick", "Stick sensitivity",
         "How far the stick has to go for full speed. Higher reaches it sooner.",
@@ -90,10 +97,18 @@ object N64Settings {
             Choice("on", "On", mapOf(P + "txHiresEnable" to "True", P + "txHiresFullAlphaChannel" to "True",
                 P + "EnableEnhancedHighResStorage" to "True")),
             Choice("off", "Off", mapOf(P + "txHiresEnable" to "False")),
-        ), lighter = "on", better = "on")
+        ), lighter = "on", better = "on", renderer = "gliden64", restart = true)
 
     /** In the order Settings and the quick menu list them. */
     val ALL = listOf(RENDERER, UPSCALE, RESOLUTION, FILTERING, AA, FRAMEBUFFER, TEXTURES, STICK, PAK)
+
+    /** The renderer chosen ("parallel" or "gliden64"). */
+    fun renderer(context: Context): String = current(context, RENDERER).id
+
+    fun rendererName(context: Context): String = if (renderer(context) == "parallel") "ParaLLEl-RDP" else "GLideN64"
+
+    /** The settings that do something with the chosen renderer, in menu order. */
+    fun shown(context: Context): List<Setting> = renderer(context).let { r -> ALL.filter { it.renderer == null || it.renderer == r } }
 
     private fun prefs(context: Context) = context.getSharedPreferences("n64_performance", Context.MODE_PRIVATE)
 
@@ -157,28 +172,41 @@ object N64Settings {
 
     fun summary(context: Context): String =
         if (current(context, RENDERER).id == "parallel") "ParaLLEl-RDP · ${current(context, UPSCALE).label}"
-        else "${current(context, RESOLUTION).label} · ${current(context, FILTERING).label.lowercase()} filtering"
+        else "GLideN64 · ${current(context, RESOLUTION).label} · texture packs ${current(context, TEXTURES).label.lowercase()}"
 
+    /**
+     * The quick menu's N64 page: only the settings the chosen renderer uses, each with its value, and "(on restart)"
+     * on those that apply when the game starts again.
+     */
     fun showMenu(context: Context, onClosed: () -> Unit = {}) {
         val rows = ArrayList<Pair<String, () -> Unit>>()
-        for (setting in ALL) rows += "${setting.title}: ${current(context, setting).label}" to { showSetting(context, setting, onClosed) }
-        rows += "Add or remove texture packs" to {
+        for (setting in shown(context)) {
+            rows += "${setting.shortTitle}: ${current(context, setting).label}${if (setting.restart) "  (on restart)" else ""}" to
+                { showSetting(context, setting, onClosed) }
+        }
+        rows += (if (renderer(context) == "gliden64") "Texture packs: add or remove" else "Texture packs (need Renderer: GLideN64)") to {
             com.khumam.gbaduo.settings.N64TexturesActivity.open(context, N64Textures.lastGame(context))
             onClosed()
         }
-        rows += "Lighter on the tablet (all)" to { preset(context, lighter = true); showMenu(context, onClosed) }
-        rows += "Sharpest picture (all)" to { preset(context, lighter = false); showMenu(context, onClosed) }
+        rows += "Preset: lighter on the tablet" to { preset(context, lighter = true); showMenu(context, onClosed) }
+        rows += "Preset: sharpest picture" to { preset(context, lighter = false); showMenu(context, onClosed) }
         rows += "Back to defaults" to { reset(context); showMenu(context, onClosed) }
         rows += "Done" to onClosed
-        PixelMenuDialog(context, "N64 picture and performance", rows).apply { setOnCancelListener { onClosed() } }.show()
+        PixelMenuDialog(context, "N64 graphics · ${rendererName(context)}", rows).apply { setOnCancelListener { onClosed() } }.show()
     }
 
     private fun showSetting(context: Context, setting: Setting, onClosed: () -> Unit) {
         val now = current(context, setting)
         val rows = setting.choices.map { choice ->
-            (if (choice == now) "▶ ${choice.label}" else choice.label) to { set(context, setting, choice); showMenu(context, onClosed) }
+            (if (choice == now) "▶ ${choice.label}" else choice.label) to {
+                set(context, setting, choice)
+                if (setting.restart && choice != now) {
+                    android.widget.Toast.makeText(context, "${setting.shortTitle} changes when the game starts again.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                showMenu(context, onClosed)
+            }
         }
-        PixelMenuDialog(context, setting.title, rows, focusIndex = setting.choices.indexOf(now).coerceAtLeast(0))
+        PixelMenuDialog(context, setting.shortTitle, rows, focusIndex = setting.choices.indexOf(now).coerceAtLeast(0))
             .apply { setOnCancelListener { showMenu(context, onClosed) } }
             .show()
     }

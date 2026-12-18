@@ -56,6 +56,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var companionSummary: TextView
     private lateinit var dsPerformanceSummary: TextView
     private lateinit var psxPerformanceSummary: TextView
+    private lateinit var n64Summary: TextView
     private lateinit var ffSpeedSummary: TextView
 
     private val raListener: (RetroAchievements.State) -> Unit = { state ->
@@ -104,6 +105,16 @@ class SettingsActivity : PixelPage() {
             startActivity(Intent(this, PsxPerformanceActivity::class.java))
         }.second
 
+        // Nintendo 64: the renderer and its picture settings, and texture packs.
+        group(R.string.settings_group_n64)
+        n64Summary = menuCard(R.drawable.ic_settings, Pixel.MINT, "N64 graphics and controls", "") {
+            startActivity(Intent(this, com.khumam.gbaduo.settings.N64PerformanceActivity::class.java))
+        }.second
+        menuCard(R.drawable.ic_folders, Pixel.CORAL, "N64 texture packs",
+            "Custom textures for N64 games (PNG folders, .hts, .htc or .zip). They need Renderer: GLideN64.") {
+            startActivity(Intent(this, N64TexturesActivity::class.java))
+        }
+
         group(R.string.settings_group_saves)
         savesSummary = menuCard(R.drawable.ic_save, Pixel.CORAL,
             getString(R.string.save_folder_title), getString(R.string.save_folder_summary_none)) {
@@ -144,10 +155,6 @@ class SettingsActivity : PixelPage() {
             getString(R.string.tilt_title), getString(R.string.tilt_summary)) { chooseTilt() }.second
         smoothingSummary = menuCard(R.drawable.ic_settings, Pixel.MINT,
             "Frame smoothing", "") { chooseSmoothing() }.second
-        menuCard(R.drawable.ic_settings, Pixel.CORAL, "N64 texture packs",
-            "Custom textures for N64 games (PNG folders, .hts, .htc or .zip)") {
-            startActivity(Intent(this, N64TexturesActivity::class.java))
-        }
         scaleSummary = menuCard(R.drawable.ic_settings, Pixel.PURPLE_LIGHT,
             getString(R.string.scale_title), getString(R.string.scale_off)) { chooseScale() }.second
         perfSummary = menuCard(R.drawable.ic_settings, Pixel.MINT,
@@ -176,6 +183,7 @@ class SettingsActivity : PixelPage() {
         super.onStart()
         dsPerformanceSummary.text = com.khumam.gbaduo.ds.DsSettings.summary(this)
         psxPerformanceSummary.text = com.khumam.gbaduo.disc.PsxSettings.summary(this)
+        n64Summary.text = com.khumam.gbaduo.n64.N64Settings.summary(this)
         RetroAchievements.addStateListener(raListener)
         val count = RomLibrary(this).folders.size
         foldersSummary.text = if (count == 0) getString(R.string.no_folders_yet) else getString(R.string.rom_folders_summary)
