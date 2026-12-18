@@ -1,0 +1,18 @@
+{
+  "id": "fire-emblem-sacred-stones-companion",
+  "name": "Fire Emblem: The Sacred Stones Companion",
+  "version": "1.0.0",
+  "author": "BlazeRunner2019 (built on the Blazing Blade companion and khumam's Fire Emblem Companion)",
+  "formatVersion": 3,
+  "match": {
+    "gameCode": ["BE8E", "BE8P"],
+    "crc32": []
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css", "readability.css"],
+  "script": "main.lua",
+  "values": {},
+  "permissions": ["memory-write"],
+  "writes": [["0202BE4C", "0202CFBB"], ["0203A81C", "0203A8E3"]]
+}

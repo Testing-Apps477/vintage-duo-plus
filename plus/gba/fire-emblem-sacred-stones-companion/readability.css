@@ -1,0 +1,75 @@
+/* readability.css: written by skill/tools/packkit/readability.py from style.css. Do not edit by hand: run the tool again.
+   Adds tracking (and line height for wrapped text) by font and size; rules that set letter-spacing themselves are left alone. */
+.page { letter-spacing: 0.95px; }
+.htitle { letter-spacing: 0.65px; }
+.hnum { letter-spacing: 0.95px; }
+.pname { letter-spacing: 0.95px; }
+.lv-l, .lv-v { letter-spacing: 1.13px; }
+.lv-w { letter-spacing: 0.87px; }
+.foetag-t { letter-spacing: 0.78px; }
+.ls-1 { letter-spacing: 0.87px; }
+.ls-2 { letter-spacing: 0.87px; }
+.ustep-c { letter-spacing: 0.87px; }
+.ud-n { letter-spacing: 0.87px; }
+.fs-w { letter-spacing: 0.87px; }
+.fs-reach { letter-spacing: 0.87px; }
+.r-v.small { letter-spacing: 0.87px; }
+.r-b { letter-spacing: 0.69px; }
+.i-tag-t { letter-spacing: 0.69px; }
+.act-i { letter-spacing: 0.87px; }
+.abtn-t { letter-spacing: 0.95px; }
+.w-l { letter-spacing: 1.13px; }
+.sup-talk-t { letter-spacing: 0.69px; }
+.sup-p { letter-spacing: 0.87px; }
+.ubadge-t { letter-spacing: 0.78px; }
+.m-hpl { letter-spacing: 0.87px; }
+.m-badge-t { letter-spacing: 0.78px; }
+.m-fog-t { letter-spacing: 0.69px; }
+.m-empty { letter-spacing: 0.87px; }
+.map-none { letter-spacing: 0.87px; line-height: 24.9px; }
+.mcur { letter-spacing: 0.87px; }
+.tb-t { letter-spacing: 0.87px; }
+.stab-t { letter-spacing: 0.87px; }
+.tag-t { letter-spacing: 0.87px; }
+.rectag-t { letter-spacing: 1.04px; }
+.m-rec-t { letter-spacing: 0.87px; }
+.fs-rec { letter-spacing: 0.87px; }
+.qb-t { letter-spacing: 0.61px; }
+.qo-goal { letter-spacing: 0.95px; line-height: 27.4px; }
+.qm-t1 .tag-t, .qm-t2 .tag-t, .qm-t3 .tag-t { letter-spacing: 0.52px; }
+.qm-l { letter-spacing: 0.95px; }
+.qm-n { letter-spacing: 0.78px; line-height: 22.4px; }
+.qh-w { letter-spacing: 0.95px; }
+.qh-l { letter-spacing: 0.87px; line-height: 24.9px; }
+.qh-hint { letter-spacing: 0.87px; line-height: 24.9px; }
+.qh-tap { letter-spacing: 0.78px; }
+.qh-none { letter-spacing: 0.95px; line-height: 27.4px; }
+.qsec-t { letter-spacing: 1.04px; }
+.qsec-r { letter-spacing: 0.78px; }
+.cn-hl .cn-l { letter-spacing: 1.04px; }
+.cn-d { letter-spacing: 0.87px; line-height: 24.9px; }
+.cn-nohint { letter-spacing: 0.87px; }
+.cn-v { letter-spacing: 0.95px; line-height: 27.4px; }
+.qnow-t { letter-spacing: 1.04px; }
+.qnow-s { letter-spacing: 0.87px; line-height: 24.9px; }
+.qnow-n { letter-spacing: 0.87px; }
+.qs-l { letter-spacing: 0.95px; }
+.qs-g { letter-spacing: 0.78px; }
+.qmc-n { letter-spacing: 0.95px; }
+.qmc-l { letter-spacing: 0.87px; line-height: 24.9px; }
+.qmc-h { letter-spacing: 0.78px; line-height: 22.4px; }
+.qm-foot { letter-spacing: 0.78px; }
+.warn-t { letter-spacing: 0.95px; }
+.setwin .set-h { letter-spacing: 0.65px; }
+.set-c { letter-spacing: 0.78px; line-height: 22.4px; }
+.set-v { letter-spacing: 1.04px; }
+.w-1 { letter-spacing: 0.78px; }
+.w-2 { letter-spacing: 1.04px; }
+.w-3 { letter-spacing: 0.87px; }
+.w-4 { letter-spacing: 0.78px; line-height: 22.4px; }
+.wait-open-t { letter-spacing: 0.61px; }
+.ntab-t { letter-spacing: 1.13px; }
+.toast-title { letter-spacing: 0.87px; }
+.toast-name { letter-spacing: 0.61px; }
+.toast-sub { letter-spacing: 0.95px; }
+.mv-t { letter-spacing: 0.95px; }
