@@ -15,6 +15,7 @@ lives in [`apps/`](apps/).
 | Pack | Platform | Version | Games |
 |---|---|---|---|
 | [Fire Emblem: Blazing Blade Companion](plus/gba/) | GBA | 1.2.0 | Fire Emblem (USA `AE7E`, Europe `AE7Y`) |
+| [Fire Emblem: The Sacred Stones Companion](plus/gba/) | GBA | 1.0.0 | Fire Emblem: The Sacred Stones (USA `BE8E`, Europe `BE8P`) |
 | [Secret of Mana Companion](plus/snes/) | SNES | 1.3.0 | Secret of Mana (USA, USA Virtual Console) |
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
 | [A Link to the Past Companion](plus/snes/) | SNES | 1.0.0 | The Legend of Zelda: A Link to the Past (USA) |
@@ -121,6 +122,10 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
   [Archipelago](https://github.com/ArchipelagoMW/Archipelago) ALttP client and the
   [ALttP Door Randomizer](https://github.com/aerinon/ALttPDoorRandomizer) room tables; missable achievements from
   [RetroAchievements](https://retroachievements.org/game/355). Map and scenery art is the pack's own. Fonts: Pixelify Sans and Silkscreen (SIL OFL 1.1).
+- **Fire Emblem: The Sacred Stones:** the Blazing Blade pack moved to FE8, with RAM and ROM tables from khumam's
+  [Fire Emblem: The Sacred Stones Companion](https://github.com/khumam/gba-duo-companions/tree/main/fire-emblem-the-sacred-stones-companion).
+  Chapter notes written from the [Fire Emblem Wiki](https://fireemblemwiki.org/) chapter pages; missable achievements
+  from [RetroAchievements](https://retroachievements.org/game/2482). Fonts: Jersey 10 and Silkscreen (SIL OFL 1.1).
 - **Secret of Mana:** RAM notes from the [Secret of Mana Randomizer](https://github.com/Moppu/SecretOfManaRandomizer)
   (Moppu), the [SoM Web Tracker](https://github.com/Sacko-AuSdL/SoM-Web-Tracker),
   the [SFC Development Wiki](https://wiki.superfamicom.org/seiken-densetsu-2) and
@@ -153,7 +158,7 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
 
 ## Licenses
 
-khumam's packs keep their original terms. The Fire Emblem pack builds on GPL v3 work and is shared under
+khumam's packs keep their original terms. The Fire Emblem packs build on GPL v3 work and are shared under
 GPL v3. The fonts are under the SIL Open Font License 1.1 (texts in [`licenses/`](licenses/) and inside the
 packs), and the Kenney art is CC0.
 

@@ -23,6 +23,29 @@
         }
       ],
       "canModifyGame": true
+    },
+    {
+      "id": "fire-emblem-sacred-stones-companion",
+      "title": "Fire Emblem: The Sacred Stones Companion",
+      "description": "Fire Emblem: The Sacred Stones (FE8) dashboard in the game's own look: the unit screen for any unit or enemy, map with danger and fog, convoy list, and a Quest tab with chapter notes, the story so far and the missable RetroAchievements.",
+      "version": "1.0.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/gba/fire-emblem-sacred-stones-companion-1.0.0.zip",
+      "sha256": "1e213801220586d01bf6b617d5f6ad1793f52ee32f99c4c89e12567dc258a883",
+      "games": [
+        {
+          "title": "Fire Emblem: The Sacred Stones",
+          "region": "US",
+          "gameCode": "BE8E"
+        },
+        {
+          "title": "Fire Emblem: The Sacred Stones",
+          "region": "EU",
+          "gameCode": "BE8P"
+        }
+      ],
+      "canModifyGame": true
     }
   ]
 }

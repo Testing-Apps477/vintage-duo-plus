@@ -1,0 +1,5383 @@
+{
+ "type": "box",
+ "class": "main",
+ "children": [
+  {
+   "type": "box",
+   "class": "waiting",
+   "children": [
+    {
+     "type": "box",
+     "class": "page page-waiting",
+     "children": [
+      {
+       "type": "image",
+       "class": "bg",
+       "src": "asset:ui/stone.png"
+      },
+      {
+       "type": "box",
+       "class": "win wbox",
+       "children": [
+        {
+         "type": "box",
+         "class": "win-in",
+         "children": [
+          {
+           "type": "text",
+           "class": "w-1",
+           "text": "FIRE EMBLEM"
+          },
+          {
+           "type": "text",
+           "class": "w-2",
+           "text": "The Sacred Stones companion"
+          },
+          {
+           "type": "text",
+           "class": "w-3",
+           "text": "Load a chapter to see your army."
+          },
+          {
+           "type": "text",
+           "class": "w-4",
+           "text": "This pack reads the USA (BE8E) and European (BE8P) cartridges.",
+           "visibleIf": "$wrongRom"
+          },
+          {
+           "type": "button",
+           "class": "wait-open",
+           "onClick": [
+            {
+             "set": {
+              "openEarly": "1"
+             }
+            }
+           ],
+           "children": [
+            {
+             "type": "text",
+             "class": "w-1 wait-open-t",
+             "text": "OPEN"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "visibleIf": "$waiting"
+  },
+  {
+   "type": "box",
+   "class": "ready",
+   "children": [
+    {
+     "type": "pages",
+     "class": "stage",
+     "initial": "unit",
+     "pages": [
+      {
+       "name": "units",
+       "child": {
+        "type": "box",
+        "class": "page page-units",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "upage": "{army.prev}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Units"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "upage": "{army.next}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "{army.page}"
+         },
+         {
+          "type": "box",
+          "class": "win win-full",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-name",
+          "text": "Name"
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-cls",
+          "text": "Class"
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-lv",
+          "text": "Lv"
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-e",
+          "text": "E"
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-hp",
+          "text": "HP"
+         },
+         {
+          "type": "text",
+          "class": "ul-h ul-mhp",
+          "text": "Max"
+         },
+         {
+          "type": "list",
+          "class": "ulist",
+          "items": "$army.rows",
+          "template": {
+           "type": "button",
+           "class": "urow",
+           "onClick": [
+            {
+             "set": {
+              "unit": "{k}",
+              "slot": -1,
+              "vid": 0
+             }
+            },
+            {
+             "navigate": "{usub}"
+            }
+           ],
+           "children": [
+            {
+             "type": "box",
+             "class": "ubadge",
+             "children": [
+              {
+               "type": "text",
+               "class": "ubadge-t",
+               "text": "{danger}"
+              }
+             ],
+             "visibleIf": "$hot"
+            },
+            {
+             "type": "text",
+             "class": "u-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "u-cls",
+             "text": "{cls}"
+            },
+            {
+             "type": "text",
+             "class": "u-lv",
+             "text": "{lvn}"
+            },
+            {
+             "type": "text",
+             "class": "u-e",
+             "text": "{e}"
+            },
+            {
+             "type": "text",
+             "class": "u-hp",
+             "text": "{hpv}"
+            },
+            {
+             "type": "text",
+             "class": "u-mhp",
+             "text": "{mhp}"
+            }
+           ],
+           "classIf": {
+            "sel": "$sel",
+            "off": "$off"
+           }
+          }
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "unit",
+       "child": {
+        "type": "box",
+        "class": "page page-unit",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "pframe",
+          "children": [
+           {
+            "type": "box",
+            "class": "pbg-fill",
+            "children": []
+           },
+           {
+            "type": "box",
+            "class": "pbg",
+            "children": [
+             {
+              "type": "box",
+              "class": "clip clip-a",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-a",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-b",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-b",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-c",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-c",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-d",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-d",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-e",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-e",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-f",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-f",
+                "src": "$u.sheet"
+               }
+              ]
+             }
+            ],
+            "visibleIf": "$u.hasSheet"
+           },
+           {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
+           },
+           {
+            "type": "box",
+            "class": "pplate",
+            "children": [
+             {
+              "type": "text",
+              "class": "pname",
+              "text": "{u.name}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "lvbox",
+          "children": [
+           {
+            "type": "text",
+            "class": "lv-cls",
+            "text": "{u.cls}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l1",
+            "text": "LV"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v1",
+            "text": "{u.lv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l2",
+            "text": "E"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v2",
+            "text": "{u.exp}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l3",
+            "text": "HP"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v3",
+            "text": "{u.hpv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-sl",
+            "text": "/"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v4",
+            "text": "{u.mhp}"
+           },
+           {
+            "type": "image",
+            "class": "lv-wi",
+            "src": "$u.wpnIcon",
+            "visibleIf": "$u.hasWpn"
+           },
+           {
+            "type": "text",
+            "class": "lv-w",
+            "text": "{u.wpn}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "foetag",
+          "children": [
+           {
+            "type": "text",
+            "class": "foetag-t",
+            "text": "{u.pos}"
+           }
+          ],
+          "visibleIf": "$isFoe",
+          "classIf": {
+           "green": "$ud.safe"
+          }
+         },
+         {
+          "type": "box",
+          "class": "rectag",
+          "children": [
+           {
+            "type": "text",
+            "class": "rectag-t",
+            "text": "RECRUIT"
+           }
+          ],
+          "visibleIf": "$u.recruit"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "usub": "weapons"
+            }
+           },
+           {
+            "navigate": "weapons"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Personal data"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "usub": "items"
+            }
+           },
+           {
+            "navigate": "items"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "1/3"
+         },
+         {
+          "type": "box",
+          "class": "win win-stats",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "class": "srows",
+          "items": "$pd.rows",
+          "template": {
+           "type": "box",
+           "class": "srow",
+           "children": [
+            {
+             "type": "box",
+             "class": "s-bar",
+             "children": [
+              {
+               "type": "box",
+               "class": "s-fill",
+               "children": [],
+               "bindStyle": {
+                "width": "{pct}"
+               }
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "class": "s-l",
+             "text": "{label}"
+            },
+            {
+             "type": "text",
+             "class": "s-v",
+             "text": "{value}",
+             "classIf": {
+              "max": "$max"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "text",
+          "class": "r-l r-1",
+          "text": "Move"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-1",
+          "text": "{pd.move}"
+         },
+         {
+          "type": "text",
+          "class": "r-b",
+          "text": "{pd.moveBonus}"
+         },
+         {
+          "type": "text",
+          "class": "r-l r-2",
+          "text": "Con"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-2",
+          "text": "{pd.con}"
+         },
+         {
+          "type": "text",
+          "class": "r-l r-3",
+          "text": "Aid"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-3",
+          "text": "{pd.aid}"
+         },
+         {
+          "type": "text",
+          "class": "r-l r-4",
+          "text": "Trv"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-4 small",
+          "text": "{pd.trv}"
+         },
+         {
+          "type": "text",
+          "class": "r-l r-5",
+          "text": "Affin"
+         },
+         {
+          "type": "image",
+          "class": "r-aff",
+          "src": "$pd.affIcon",
+          "visibleIf": "$pd.hasAff"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-5",
+          "text": "---",
+          "visibleIf": "$pd.noAff"
+         },
+         {
+          "type": "text",
+          "class": "r-l r-6",
+          "text": "Cond"
+         },
+         {
+          "type": "text",
+          "class": "r-v r-6 small",
+          "text": "{pd.cond}"
+         },
+         {
+          "type": "box",
+          "class": "win strip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "button",
+              "class": "ustep ustep-l",
+              "onClick": [
+               {
+                "set": {
+                 "unit": "{prevUnit}",
+                 "slot": -1,
+                 "vid": 0
+                }
+               }
+              ],
+              "children": [
+               {
+                "type": "image",
+                "class": "harrow-i",
+                "src": "asset:ui/arrow-l.png"
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "class": "upos",
+              "text": "{u.pos}"
+             },
+             {
+              "type": "button",
+              "class": "ustep ustep-r",
+              "onClick": [
+               {
+                "set": {
+                 "unit": "{nextUnit}",
+                 "slot": -1,
+                 "vid": 0
+                }
+               }
+              ],
+              "children": [
+               {
+                "type": "image",
+                "class": "harrow-i",
+                "src": "asset:ui/arrow-r.png"
+               }
+              ]
+             },
+             {
+              "type": "text",
+              "class": "ustep-c",
+              "text": "Army"
+             },
+             {
+              "type": "box",
+              "class": "sdiv",
+              "children": []
+             },
+             {
+              "type": "text",
+              "class": "ud-t",
+              "text": "{ud.text}",
+              "classIf": {
+               "hot": "$ud.hot",
+               "safe": "$ud.safe"
+              }
+             },
+             {
+              "type": "text",
+              "class": "ud-n",
+              "text": "{note}",
+              "visibleIf": "$hasNote"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isArmy"
+         },
+         {
+          "type": "box",
+          "class": "win strip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "fs-side",
+              "text": "{fs.side}",
+              "classIf": {
+               "hot": "$ud.hot",
+               "safe": "$ud.safe"
+              }
+             },
+             {
+              "type": "text",
+              "class": "fs-w",
+              "text": "{fs.weapon}"
+             },
+             {
+              "type": "box",
+              "class": "sdiv",
+              "children": []
+             },
+             {
+              "type": "text",
+              "class": "fs-drop",
+              "text": "{fs.drop}",
+              "classIf": {
+               "drop": "$fs.hasDrop"
+              }
+             },
+             {
+              "type": "text",
+              "class": "fs-reach",
+              "text": "{fs.reach}",
+              "visibleIf": "$fs.noRecruit"
+             },
+             {
+              "type": "text",
+              "class": "fs-rec",
+              "text": "{fs.recruitText}",
+              "visibleIf": "$fs.recruit"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isFoe"
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "items",
+       "child": {
+        "type": "box",
+        "class": "page page-items",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "pframe",
+          "children": [
+           {
+            "type": "box",
+            "class": "pbg-fill",
+            "children": []
+           },
+           {
+            "type": "box",
+            "class": "pbg",
+            "children": [
+             {
+              "type": "box",
+              "class": "clip clip-a",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-a",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-b",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-b",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-c",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-c",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-d",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-d",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-e",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-e",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-f",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-f",
+                "src": "$u.sheet"
+               }
+              ]
+             }
+            ],
+            "visibleIf": "$u.hasSheet"
+           },
+           {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
+           },
+           {
+            "type": "box",
+            "class": "pplate",
+            "children": [
+             {
+              "type": "text",
+              "class": "pname",
+              "text": "{u.name}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "lvbox",
+          "children": [
+           {
+            "type": "text",
+            "class": "lv-cls",
+            "text": "{u.cls}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l1",
+            "text": "LV"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v1",
+            "text": "{u.lv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l2",
+            "text": "E"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v2",
+            "text": "{u.exp}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l3",
+            "text": "HP"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v3",
+            "text": "{u.hpv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-sl",
+            "text": "/"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v4",
+            "text": "{u.mhp}"
+           },
+           {
+            "type": "image",
+            "class": "lv-wi",
+            "src": "$u.wpnIcon",
+            "visibleIf": "$u.hasWpn"
+           },
+           {
+            "type": "text",
+            "class": "lv-w",
+            "text": "{u.wpn}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "foetag",
+          "children": [
+           {
+            "type": "text",
+            "class": "foetag-t",
+            "text": "{u.pos}"
+           }
+          ],
+          "visibleIf": "$isFoe",
+          "classIf": {
+           "green": "$ud.safe"
+          }
+         },
+         {
+          "type": "box",
+          "class": "rectag",
+          "children": [
+           {
+            "type": "text",
+            "class": "rectag-t",
+            "text": "RECRUIT"
+           }
+          ],
+          "visibleIf": "$u.recruit"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "usub": "unit"
+            }
+           },
+           {
+            "navigate": "unit"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Items"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "usub": "weapons"
+            }
+           },
+           {
+            "navigate": "weapons"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "2/3"
+         },
+         {
+          "type": "box",
+          "class": "win win-items",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "class": "irows",
+          "items": "$it.rows",
+          "template": {
+           "type": "button",
+           "class": "irow",
+           "onClick": [
+            {
+             "set": {
+              "slot": "{slot}"
+             }
+            }
+           ],
+           "children": [
+            {
+             "type": "image",
+             "class": "i-icon",
+             "src": "$icon"
+            },
+            {
+             "type": "text",
+             "class": "i-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "i-uses",
+             "text": "{uses}"
+            },
+            {
+             "type": "text",
+             "class": "i-eq",
+             "text": "E",
+             "visibleIf": "$eq"
+            },
+            {
+             "type": "box",
+             "class": "i-tag drop",
+             "children": [
+              {
+               "type": "text",
+               "class": "i-tag-t",
+               "text": "DROP"
+              }
+             ],
+             "visibleIf": "$drop"
+            },
+            {
+             "type": "box",
+             "class": "i-tag steal",
+             "children": [
+              {
+               "type": "text",
+               "class": "i-tag-t",
+               "text": "STEAL"
+              }
+             ],
+             "visibleIf": "$steal"
+            }
+           ],
+           "classIf": {
+            "sel": "$sel",
+            "drop": "$drop",
+            "steal": "$steal"
+           }
+          }
+         },
+         {
+          "type": "text",
+          "class": "i-empty",
+          "text": "No items.",
+          "visibleIf": "$it.empty"
+         },
+         {
+          "type": "box",
+          "class": "win win-equip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "eq-h",
+          "text": "Equipment"
+         },
+         {
+          "type": "text",
+          "class": "eq-l eq-a1",
+          "text": "Rng"
+         },
+         {
+          "type": "text",
+          "class": "eq-v eq-b1",
+          "text": "{it.rng}"
+         },
+         {
+          "type": "text",
+          "class": "eq-l eq-a2",
+          "text": "Atk"
+         },
+         {
+          "type": "text",
+          "class": "eq-v eq-b2",
+          "text": "{it.atk}"
+         },
+         {
+          "type": "text",
+          "class": "eq-l eq-a3",
+          "text": "Crit"
+         },
+         {
+          "type": "text",
+          "class": "eq-v eq-b3",
+          "text": "{it.crit}"
+         },
+         {
+          "type": "text",
+          "class": "eq-l eq-a4",
+          "text": "Hit"
+         },
+         {
+          "type": "text",
+          "class": "eq-v eq-b4",
+          "text": "{it.hit}"
+         },
+         {
+          "type": "text",
+          "class": "eq-l eq-a5",
+          "text": "Avoid"
+         },
+         {
+          "type": "text",
+          "class": "eq-v eq-b5",
+          "text": "{it.avoid}"
+         },
+         {
+          "type": "box",
+          "class": "win strip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "act-n",
+              "text": "{it.selName}"
+             },
+             {
+              "type": "text",
+              "class": "act-i",
+              "text": "{it.selInfo}",
+              "visibleIf": "$noNote"
+             },
+             {
+              "type": "text",
+              "class": "act-i note",
+              "text": "{note}",
+              "visibleIf": "$hasNote"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-eq",
+              "onClick": [
+               {
+                "call": "equip",
+                "args": [
+                 "{u.k}",
+                 "{it.selSlot}"
+                ]
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Equip"
+               }
+              ],
+              "visibleIf": "$it.canEquip"
+             },
+             {
+              "type": "box",
+              "class": "abtn ab-eq off",
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Equip"
+               }
+              ],
+              "visibleIf": "$it.noEquip"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-use",
+              "onClick": [
+               {
+                "call": "use",
+                "args": [
+                 "{u.k}",
+                 "{it.selSlot}"
+                ]
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Use"
+               }
+              ],
+              "visibleIf": "$it.canUse"
+             },
+             {
+              "type": "box",
+              "class": "abtn ab-use off",
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Use"
+               }
+              ],
+              "visibleIf": "$it.noUse"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-give",
+              "onClick": [
+               {
+                "call": "store",
+                "args": [
+                 "{u.k}",
+                 "{it.selSlot}"
+                ]
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Give"
+               }
+              ],
+              "visibleIf": "$it.hasSel"
+             },
+             {
+              "type": "box",
+              "class": "abtn ab-give off",
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Give"
+               }
+              ],
+              "visibleIf": "$it.noSel"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-take",
+              "onClick": [
+               {
+                "set": {
+                 "slist": "",
+                 "lsel": "",
+                 "cpage": 1
+                }
+               },
+               {
+                "navigate": "supply"
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Take"
+               }
+              ],
+              "visibleIf": "$it.canTake"
+             },
+             {
+              "type": "box",
+              "class": "abtn ab-take off",
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Take"
+               }
+              ],
+              "visibleIf": "$it.cantTake"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isArmy"
+         },
+         {
+          "type": "box",
+          "class": "win strip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "fs-side",
+              "text": "{fs.side}",
+              "classIf": {
+               "hot": "$ud.hot",
+               "safe": "$ud.safe"
+              }
+             },
+             {
+              "type": "text",
+              "class": "fs-w",
+              "text": "{fs.weapon}"
+             },
+             {
+              "type": "box",
+              "class": "sdiv",
+              "children": []
+             },
+             {
+              "type": "text",
+              "class": "fs-drop",
+              "text": "{fs.drop}",
+              "classIf": {
+               "drop": "$fs.hasDrop"
+              }
+             },
+             {
+              "type": "text",
+              "class": "fs-reach",
+              "text": "{fs.reach}",
+              "visibleIf": "$fs.noRecruit"
+             },
+             {
+              "type": "text",
+              "class": "fs-rec",
+              "text": "{fs.recruitText}",
+              "visibleIf": "$fs.recruit"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isFoe"
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "weapons",
+       "child": {
+        "type": "box",
+        "class": "page page-weapons",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "pframe",
+          "children": [
+           {
+            "type": "box",
+            "class": "pbg-fill",
+            "children": []
+           },
+           {
+            "type": "box",
+            "class": "pbg",
+            "children": [
+             {
+              "type": "box",
+              "class": "clip clip-a",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-a",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-b",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-b",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-c",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-c",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-d",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-d",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-e",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-e",
+                "src": "$u.sheet"
+               }
+              ]
+             },
+             {
+              "type": "box",
+              "class": "clip clip-f",
+              "children": [
+               {
+                "type": "image",
+                "class": "sheet sheet-f",
+                "src": "$u.sheet"
+               }
+              ]
+             }
+            ],
+            "visibleIf": "$u.hasSheet"
+           },
+           {
+            "type": "image",
+            "class": "pcard",
+            "src": "$u.card",
+            "visibleIf": "$u.cardOnly"
+           },
+           {
+            "type": "box",
+            "class": "pplate",
+            "children": [
+             {
+              "type": "text",
+              "class": "pname",
+              "text": "{u.name}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "lvbox",
+          "children": [
+           {
+            "type": "text",
+            "class": "lv-cls",
+            "text": "{u.cls}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l1",
+            "text": "LV"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v1",
+            "text": "{u.lv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l2",
+            "text": "E"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v2",
+            "text": "{u.exp}"
+           },
+           {
+            "type": "text",
+            "class": "lv-l lv-l3",
+            "text": "HP"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v3",
+            "text": "{u.hpv}"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-sl",
+            "text": "/"
+           },
+           {
+            "type": "text",
+            "class": "lv-v lv-v4",
+            "text": "{u.mhp}"
+           },
+           {
+            "type": "image",
+            "class": "lv-wi",
+            "src": "$u.wpnIcon",
+            "visibleIf": "$u.hasWpn"
+           },
+           {
+            "type": "text",
+            "class": "lv-w",
+            "text": "{u.wpn}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "foetag",
+          "children": [
+           {
+            "type": "text",
+            "class": "foetag-t",
+            "text": "{u.pos}"
+           }
+          ],
+          "visibleIf": "$isFoe",
+          "classIf": {
+           "green": "$ud.safe"
+          }
+         },
+         {
+          "type": "box",
+          "class": "rectag",
+          "children": [
+           {
+            "type": "text",
+            "class": "rectag-t",
+            "text": "RECRUIT"
+           }
+          ],
+          "visibleIf": "$u.recruit"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "usub": "items"
+            }
+           },
+           {
+            "navigate": "items"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Weapon level"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "usub": "unit"
+            }
+           },
+           {
+            "navigate": "unit"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "3/3"
+         },
+         {
+          "type": "box",
+          "class": "win win-tall",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "class": "wgrid",
+          "items": "$wp.ranks",
+          "template": {
+           "type": "box",
+           "class": "wcell",
+           "children": [
+            {
+             "type": "image",
+             "class": "w-icon",
+             "src": "$icon"
+            },
+            {
+             "type": "box",
+             "class": "w-bar",
+             "children": [
+              {
+               "type": "box",
+               "class": "w-fill",
+               "children": [],
+               "bindStyle": {
+                "width": "{pct}"
+               }
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "class": "w-l",
+             "text": "{letter}",
+             "classIf": {
+              "s": "$s"
+             }
+            }
+           ],
+           "classIf": {
+            "none": "$none"
+           }
+          }
+         },
+         {
+          "type": "box",
+          "class": "wline",
+          "children": []
+         },
+         {
+          "type": "text",
+          "class": "sup-h",
+          "text": "Support"
+         },
+         {
+          "type": "list",
+          "class": "suplist",
+          "items": "$wp.sups",
+          "template": {
+           "type": "box",
+           "class": "sup",
+           "children": [
+            {
+             "type": "image",
+             "class": "sup-a",
+             "src": "$aff",
+             "visibleIf": "$hasAff"
+            },
+            {
+             "type": "text",
+             "class": "sup-n",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "sup-l",
+             "text": "{level}"
+            },
+            {
+             "type": "box",
+             "class": "sup-bar",
+             "children": [
+              {
+               "type": "box",
+               "class": "sup-fill",
+               "children": [],
+               "bindStyle": {
+                "width": "{pct}"
+               }
+              }
+             ],
+             "visibleIf": "$notReady"
+            },
+            {
+             "type": "box",
+             "class": "sup-talk",
+             "children": [
+              {
+               "type": "text",
+               "class": "sup-talk-t",
+               "text": "TALK!"
+              }
+             ],
+             "visibleIf": "$ready"
+            },
+            {
+             "type": "text",
+             "class": "sup-p",
+             "text": "{pts}"
+            },
+            {
+             "type": "text",
+             "class": "sup-g",
+             "text": "{growth}"
+            }
+           ],
+           "classIf": {
+            "got": "$got",
+            "unknown": "$unknown",
+            "ready": "$ready"
+           }
+          }
+         },
+         {
+          "type": "text",
+          "class": "sup-none",
+          "text": "No support partners.",
+          "visibleIf": "$wp.noSup"
+         },
+         {
+          "type": "box",
+          "class": "win lstrip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "ls-1",
+              "text": "{wp.line1}"
+             },
+             {
+              "type": "text",
+              "class": "ls-2",
+              "text": "{wp.line2}"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isArmy"
+         },
+         {
+          "type": "box",
+          "class": "win lstrip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "ls-1 fs-side",
+              "text": "{fs.side}",
+              "classIf": {
+               "hot": "$ud.hot",
+               "safe": "$ud.safe"
+              }
+             },
+             {
+              "type": "text",
+              "class": "ls-2",
+              "text": "{fs.weapon}"
+             }
+            ]
+           }
+          ],
+          "visibleIf": "$isFoe"
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "map",
+       "child": {
+        "type": "box",
+        "class": "page page-map",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "win win-mlist",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "mlist",
+          "children": [
+           {
+            "type": "button",
+            "class": "msec msec-f",
+            "onClick": [
+             {
+              "set": {
+               "fShut": "{mp.fToggle}"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "msec-a",
+              "src": "$mp.fArrow"
+             },
+             {
+              "type": "text",
+              "class": "msec-t",
+              "text": "Fielded"
+             },
+             {
+              "type": "text",
+              "class": "msec-c",
+              "text": "{mp.fielded}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "mrows",
+            "items": "$mp.roster",
+            "template": {
+             "type": "button",
+             "class": "mrow",
+             "onClick": [
+              {
+               "call": "focus",
+               "args": [
+                "{id}",
+                "{k}",
+                "{fogArg}"
+               ]
+              }
+             ],
+             "children": [
+              {
+               "type": "box",
+               "class": "mmug",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "mmug-i",
+                 "src": "$mini",
+                 "visibleIf": "$hasMini"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-a",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-a",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-b",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-b",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "m-name",
+               "text": "{name}"
+              },
+              {
+               "type": "text",
+               "class": "m-hpl",
+               "text": "HP"
+              },
+              {
+               "type": "text",
+               "class": "m-hp",
+               "text": "{hp}"
+              },
+              {
+               "type": "box",
+               "class": "m-hpbar",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "m-hpfill",
+                 "children": [],
+                 "bindStyle": {
+                  "width": "{hpPct}"
+                 }
+                }
+               ],
+               "classIf": {
+                "low": "$low"
+               }
+              },
+              {
+               "type": "box",
+               "class": "m-badge",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-badge-t",
+                 "text": "{danger}"
+                }
+               ],
+               "visibleIf": "$hot"
+              },
+              {
+               "type": "box",
+               "class": "m-fog",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-fog-t",
+                 "text": "FOG"
+                }
+               ],
+               "visibleIf": "$fog"
+              },
+              {
+               "type": "box",
+               "class": "m-rec",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-rec-t",
+                 "text": "RECRUIT"
+                }
+               ],
+               "visibleIf": "$recruit"
+              }
+             ],
+             "classIf": {
+              "sel": "$sel",
+              "acted": "$acted",
+              "fog": "$fog"
+             }
+            },
+            "visibleIf": "$mp.fOpen"
+           },
+           {
+            "type": "text",
+            "class": "m-empty",
+            "text": "No one fielded yet.",
+            "visibleIf": "$mp.fEmpty"
+           },
+           {
+            "type": "button",
+            "class": "msec msec-g",
+            "onClick": [
+             {
+              "set": {
+               "gOpen": "{mp.gToggle}"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "msec-a",
+              "src": "$mp.gArrow"
+             },
+             {
+              "type": "text",
+              "class": "msec-t",
+              "text": "Green"
+             },
+             {
+              "type": "text",
+              "class": "msec-c",
+              "text": "{mp.ally}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "mrows",
+            "items": "$mp.greens",
+            "template": {
+             "type": "button",
+             "class": "mrow",
+             "onClick": [
+              {
+               "call": "focus",
+               "args": [
+                "{id}",
+                "{k}",
+                "{fogArg}"
+               ]
+              }
+             ],
+             "children": [
+              {
+               "type": "box",
+               "class": "mmug",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "mmug-i",
+                 "src": "$mini",
+                 "visibleIf": "$hasMini"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-a",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-a",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-b",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-b",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "m-name",
+               "text": "{name}"
+              },
+              {
+               "type": "text",
+               "class": "m-hpl",
+               "text": "HP"
+              },
+              {
+               "type": "text",
+               "class": "m-hp",
+               "text": "{hp}"
+              },
+              {
+               "type": "box",
+               "class": "m-hpbar",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "m-hpfill",
+                 "children": [],
+                 "bindStyle": {
+                  "width": "{hpPct}"
+                 }
+                }
+               ],
+               "classIf": {
+                "low": "$low"
+               }
+              },
+              {
+               "type": "box",
+               "class": "m-badge",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-badge-t",
+                 "text": "{danger}"
+                }
+               ],
+               "visibleIf": "$hot"
+              },
+              {
+               "type": "box",
+               "class": "m-fog",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-fog-t",
+                 "text": "FOG"
+                }
+               ],
+               "visibleIf": "$fog"
+              },
+              {
+               "type": "box",
+               "class": "m-rec",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-rec-t",
+                 "text": "RECRUIT"
+                }
+               ],
+               "visibleIf": "$recruit"
+              }
+             ],
+             "classIf": {
+              "sel": "$sel",
+              "acted": "$acted",
+              "fog": "$fog"
+             }
+            },
+            "visibleIf": "$mp.gOpen"
+           },
+           {
+            "type": "text",
+            "class": "m-empty",
+            "text": "No green units.",
+            "visibleIf": "$mp.gEmpty"
+           },
+           {
+            "type": "button",
+            "class": "msec msec-e",
+            "onClick": [
+             {
+              "set": {
+               "eShut": "{mp.eToggle}"
+              }
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "msec-a",
+              "src": "$mp.eArrow"
+             },
+             {
+              "type": "text",
+              "class": "msec-t",
+              "text": "Enemies"
+             },
+             {
+              "type": "text",
+              "class": "msec-c",
+              "text": "{mp.enemyHead}"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "mrows",
+            "items": "$mp.foes",
+            "template": {
+             "type": "button",
+             "class": "mrow",
+             "onClick": [
+              {
+               "call": "focus",
+               "args": [
+                "{id}",
+                "{k}",
+                "{fogArg}"
+               ]
+              }
+             ],
+             "children": [
+              {
+               "type": "box",
+               "class": "mmug",
+               "children": [
+                {
+                 "type": "image",
+                 "class": "mmug-i",
+                 "src": "$mini",
+                 "visibleIf": "$hasMini"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-a",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-a",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "box",
+                 "class": "mclip mclip-b",
+                 "children": [
+                  {
+                   "type": "image",
+                   "class": "msheet msheet-b",
+                   "src": "$sheet"
+                  }
+                 ],
+                 "visibleIf": "$faceOnly"
+                },
+                {
+                 "type": "image",
+                 "class": "mcard",
+                 "src": "$card",
+                 "visibleIf": "$cardOnly"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "m-name",
+               "text": "{name}"
+              },
+              {
+               "type": "text",
+               "class": "m-hpl",
+               "text": "HP"
+              },
+              {
+               "type": "text",
+               "class": "m-hp",
+               "text": "{hp}"
+              },
+              {
+               "type": "box",
+               "class": "m-hpbar",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "m-hpfill",
+                 "children": [],
+                 "bindStyle": {
+                  "width": "{hpPct}"
+                 }
+                }
+               ],
+               "classIf": {
+                "low": "$low"
+               }
+              },
+              {
+               "type": "box",
+               "class": "m-badge",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-badge-t",
+                 "text": "{danger}"
+                }
+               ],
+               "visibleIf": "$hot"
+              },
+              {
+               "type": "box",
+               "class": "m-fog",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-fog-t",
+                 "text": "FOG"
+                }
+               ],
+               "visibleIf": "$fog"
+              },
+              {
+               "type": "box",
+               "class": "m-rec",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "m-rec-t",
+                 "text": "RECRUIT"
+                }
+               ],
+               "visibleIf": "$recruit"
+              }
+             ],
+             "classIf": {
+              "sel": "$sel",
+              "acted": "$acted",
+              "fog": "$fog"
+             }
+            },
+            "visibleIf": "$mp.eOpen"
+           },
+           {
+            "type": "text",
+            "class": "m-empty",
+            "text": "No enemies in sight.",
+            "visibleIf": "$mp.eEmpty"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "mapframe",
+          "children": []
+         },
+         {
+          "type": "box",
+          "class": "mapzoom",
+          "children": [
+           {
+            "type": "image",
+            "class": "mapimg",
+            "src": "$mp.image",
+            "visibleIf": "$mp.has",
+            "bindStyle": {
+             "left": "{mp.imgL}",
+             "top": "{mp.imgT}",
+             "width": "{mp.imgW}",
+             "height": "{mp.imgH}"
+            }
+           },
+           {
+            "type": "list",
+            "class": "mtaps",
+            "items": "$mp.taps",
+            "template": {
+             "type": "button",
+             "class": "mtap",
+             "onClick": [
+              {
+               "call": "focus",
+               "args": [
+                "{id}",
+                "{k}"
+               ]
+              }
+             ],
+             "children": [],
+             "bindStyle": {
+              "left": "{l}",
+              "top": "{t}",
+              "width": "{w}",
+              "height": "{h}"
+             },
+             "classIf": {
+              "sel": "$sel"
+             }
+            }
+           }
+          ],
+          "zoom": {
+           "min": 1,
+           "max": 4,
+           "state": "mapZoom"
+          }
+         },
+         {
+          "type": "text",
+          "class": "map-none",
+          "text": "{mp.status}",
+          "visibleIf": "$mp.none"
+         },
+         {
+          "type": "box",
+          "class": "win win-mfoot",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "mcur",
+          "text": "{mp.cursorText}",
+          "classIf": {
+           "hot": "$mp.cursorHot",
+           "safe": "$mp.cursorSafe"
+          }
+         },
+         {
+          "type": "text",
+          "class": "mturn-l",
+          "text": "Turn"
+         },
+         {
+          "type": "text",
+          "class": "mturn",
+          "text": "{mp.turn}"
+         },
+         {
+          "type": "box",
+          "class": "mc mc-p",
+          "children": []
+         },
+         {
+          "type": "text",
+          "class": "mc-t mc-tp",
+          "text": "{mp.player}"
+         },
+         {
+          "type": "box",
+          "class": "mc mc-e",
+          "children": []
+         },
+         {
+          "type": "text",
+          "class": "mc-t mc-te",
+          "text": "{mp.enemy}"
+         },
+         {
+          "type": "box",
+          "class": "mc mc-a",
+          "children": []
+         },
+         {
+          "type": "text",
+          "class": "mc-t mc-ta",
+          "text": "{mp.ally}"
+         },
+         {
+          "type": "button",
+          "class": "tbtn tb-danger",
+          "onClick": [
+           {
+            "set": {
+             "dangerOff": "{mp.dangerToggle}",
+             "dangerHid": "{mp.dangerHidToggle}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "box",
+            "class": "tb-sw",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "tb-t",
+            "text": "Danger {mp.dangerLabel}"
+           }
+          ],
+          "classIf": {
+           "on": "$mp.dangerOn",
+           "hid": "$mp.dangerHidOn"
+          }
+         },
+         {
+          "type": "button",
+          "class": "tbtn tb-fog",
+          "onClick": [
+           {
+            "set": {
+             "fogShow": "{mp.fogToggle}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "box",
+            "class": "tb-sw",
+            "children": []
+           },
+           {
+            "type": "text",
+            "class": "tb-t",
+            "text": "Fog {mp.fogLabel}"
+           }
+          ],
+          "classIf": {
+           "on": "$mp.fogHiding"
+          },
+          "visibleIf": "$mp.fogBtn"
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "supply",
+       "child": {
+        "type": "box",
+        "class": "page page-supply",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "cpage": "{sup.prev}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "{sup.tabName}"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "cpage": "{sup.next}"
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "{sup.page}"
+         },
+         {
+          "type": "box",
+          "class": "win win-stabs",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "button",
+          "class": "stab stab-list",
+          "onClick": [
+           {
+            "set": {
+             "slist": "{sup.listToggle}",
+             "cpage": 1,
+             "lsel": ""
+            }
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "stab-t",
+            "text": "List"
+           }
+          ],
+          "classIf": {
+           "sel": "$sup.list"
+          }
+         },
+         {
+          "type": "list",
+          "class": "stabs",
+          "items": "$sup.tabs",
+          "template": {
+           "type": "button",
+           "class": "stab",
+           "onClick": [
+            {
+             "set": {
+              "tab": "{i}",
+              "cpage": 1,
+              "lsel": ""
+             }
+            }
+           ],
+           "children": [
+            {
+             "type": "image",
+             "class": "stab-i",
+             "src": "$icon",
+             "visibleIf": "$hasIcon"
+            },
+            {
+             "type": "text",
+             "class": "stab-t",
+             "text": "{label}",
+             "visibleIf": "$noIcon"
+            }
+           ],
+           "classIf": {
+            "sel": "$sel"
+           }
+          }
+         },
+         {
+          "type": "box",
+          "class": "win win-slist",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "sl-h sl-name",
+          "text": "{sup.head}"
+         },
+         {
+          "type": "text",
+          "class": "sl-h sl-hold",
+          "text": "Holder",
+          "visibleIf": "$sup.list"
+         },
+         {
+          "type": "text",
+          "class": "sl-h sl-uses",
+          "text": "Uses"
+         },
+         {
+          "type": "text",
+          "class": "sl-count",
+          "text": "{sup.count}",
+          "visibleIf": "$sup.notList"
+         },
+         {
+          "type": "list",
+          "class": "slist",
+          "items": "$sup.rows",
+          "template": {
+           "type": "button",
+           "class": "srowi",
+           "onClick": [
+            {
+             "set": {
+              "lsel": "{key}"
+             }
+            }
+           ],
+           "children": [
+            {
+             "type": "image",
+             "class": "c-icon",
+             "src": "$icon"
+            },
+            {
+             "type": "text",
+             "class": "c-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "c-hold",
+             "text": "{holder}",
+             "visibleIf": "$sup.list",
+             "classIf": {
+              "convoy": "$inConvoy"
+             }
+            },
+            {
+             "type": "text",
+             "class": "c-uses",
+             "text": "{uses}"
+            }
+           ],
+           "classIf": {
+            "sel": "$sel"
+           }
+          }
+         },
+         {
+          "type": "text",
+          "class": "c-empty",
+          "text": "Nothing here.",
+          "visibleIf": "$sup.empty"
+         },
+         {
+          "type": "box",
+          "class": "win strip",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "act-n",
+              "text": "{sup.selName}"
+             },
+             {
+              "type": "text",
+              "class": "act-i",
+              "text": "{sup.selWhere}",
+              "visibleIf": "$noNote"
+             },
+             {
+              "type": "text",
+              "class": "act-i note",
+              "text": "{note}",
+              "visibleIf": "$hasNote"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-givec",
+              "onClick": [
+               {
+                "call": "give",
+                "args": [
+                 "{sup.k}",
+                 "{sup.selCi}"
+                ]
+               }
+              ],
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Give to {sup.unitName}"
+               }
+              ],
+              "visibleIf": "$sup.canGive"
+             },
+             {
+              "type": "text",
+              "class": "act-full",
+              "text": "{sup.unitName} can't carry more",
+              "visibleIf": "$sup.unitFull"
+             },
+             {
+              "type": "button",
+              "class": "abtn ab-back",
+              "onClick": "back",
+              "children": [
+               {
+                "type": "text",
+                "class": "abtn-t",
+                "text": "Back"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "quest",
+       "child": {
+        "type": "box",
+        "class": "page page-quest",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "win qbanner",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "qb-t",
+              "text": "{q.now}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "win win-obj",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "qo-h",
+          "text": "Objective"
+         },
+         {
+          "type": "text",
+          "class": "qo-goal",
+          "text": "{st.goal}"
+         },
+         {
+          "type": "text",
+          "class": "st-k qo-k1",
+          "text": "Turn"
+         },
+         {
+          "type": "text",
+          "class": "st-v qo-v1",
+          "text": "{st.turn}"
+         },
+         {
+          "type": "text",
+          "class": "st-k qo-k2",
+          "text": "Funds"
+         },
+         {
+          "type": "text",
+          "class": "st-v qo-v2",
+          "text": "{st.funds}"
+         },
+         {
+          "type": "text",
+          "class": "st-k qo-k3",
+          "text": "Time"
+         },
+         {
+          "type": "text",
+          "class": "st-v qo-v3",
+          "text": "{st.time}"
+         },
+         {
+          "type": "box",
+          "class": "win win-mh",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "qm-h",
+          "text": "Missables here"
+         },
+         {
+          "type": "box",
+          "class": "tag st-open qm-t1",
+          "children": [
+           {
+            "type": "text",
+            "class": "tag-t",
+            "text": "{q.nOpen}"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "qm-l qm-l1",
+          "text": "still open"
+         },
+         {
+          "type": "box",
+          "class": "tag st-risk qm-t2",
+          "children": [
+           {
+            "type": "text",
+            "class": "tag-t",
+            "text": "{q.nRisk}"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "qm-l qm-l2",
+          "text": "at risk now"
+         },
+         {
+          "type": "box",
+          "class": "tag st-lost qm-t3",
+          "children": [
+           {
+            "type": "text",
+            "class": "tag-t",
+            "text": "{q.nLost}"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "qm-l qm-l3",
+          "text": "lost"
+         },
+         {
+          "type": "text",
+          "class": "qm-n",
+          "text": "Missables 4/4 has every one, with how to get it."
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qmiss"
+            }
+           },
+           {
+            "navigate": "qmiss"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Chapter"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qnotes"
+            }
+           },
+           {
+            "navigate": "qnotes"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "1/4"
+         },
+         {
+          "type": "box",
+          "class": "qhere",
+          "children": [
+           {
+            "type": "list",
+            "class": "qh-list",
+            "items": "$q.here",
+            "template": {
+             "type": "button",
+             "class": "qh",
+             "onClick": [
+              {
+               "set": {
+                "qv": "{flip}"
+               }
+              }
+             ],
+             "children": [
+              {
+               "type": "box",
+               "class": "qh-top",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "tag kind",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "{tag}"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "class": "qh-w",
+                 "text": "{what}"
+                }
+               ]
+              },
+              {
+               "type": "box",
+               "class": "qh-mid",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "tag st-risk",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "AT RISK"
+                  }
+                 ],
+                 "visibleIf": "$risk"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-open",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "OPEN"
+                  }
+                 ],
+                 "visibleIf": "$open"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-later",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "LATER"
+                  }
+                 ],
+                 "visibleIf": "$later"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-check",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "CHECK"
+                  }
+                 ],
+                 "visibleIf": "$check"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-got",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "GOT"
+                  }
+                 ],
+                 "visibleIf": "$got"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-lost",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "LOST"
+                  }
+                 ],
+                 "visibleIf": "$lost"
+                },
+                {
+                 "type": "text",
+                 "class": "qh-l",
+                 "text": "{line}"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "qh-hint",
+               "text": "{hint}",
+               "visibleIf": "$shown"
+              },
+              {
+               "type": "text",
+               "class": "qh-tap",
+               "text": "tap for how to get it",
+               "visibleIf": "$hidden"
+              }
+             ],
+             "classIf": {
+              "risk": "$risk",
+              "dim": "$dim"
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "qh-none",
+            "text": "Nothing in this chapter can be missed.",
+            "visibleIf": "$q.noHere"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "qnotes",
+       "child": {
+        "type": "box",
+        "class": "page page-qnotes",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "quest"
+            }
+           },
+           {
+            "navigate": "quest"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Chapter notes"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qstory"
+            }
+           },
+           {
+            "navigate": "qstory"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "2/4"
+         },
+         {
+          "type": "box",
+          "class": "qscroll",
+          "children": [
+           {
+            "type": "box",
+            "class": "qsec",
+            "children": [
+             {
+              "type": "text",
+              "class": "qsec-t",
+              "text": "From the guide"
+             },
+             {
+              "type": "text",
+              "class": "qsec-r",
+              "text": "tap a line to show it"
+             }
+            ]
+           },
+           {
+            "type": "list",
+            "class": "cn-hints",
+            "items": "$cn.hints",
+            "template": {
+             "type": "button",
+             "class": "cn-hint",
+             "onClick": [
+              {
+               "set": {
+                "rv": "{flip}"
+               }
+              }
+             ],
+             "children": [
+              {
+               "type": "box",
+               "class": "cn-hl",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "cn-l",
+                 "text": "{label}"
+                },
+                {
+                 "type": "text",
+                 "class": "cn-s",
+                 "text": "{short}"
+                },
+                {
+                 "type": "image",
+                 "class": "cn-a",
+                 "src": "asset:ui/arrow-r.png",
+                 "visibleIf": "$closed"
+                },
+                {
+                 "type": "image",
+                 "class": "cn-a",
+                 "src": "asset:ui/arrow-d.png",
+                 "visibleIf": "$open"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "cn-d",
+               "text": "{detail}",
+               "visibleIf": "$open"
+              }
+             ],
+             "classIf": {
+              "open": "$open",
+              "none": "$none"
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "cn-nohint",
+            "text": "No guide notes for this chapter.",
+            "visibleIf": "$cn.noHints"
+           },
+           {
+            "type": "box",
+            "class": "qsec",
+            "children": [
+             {
+              "type": "text",
+              "class": "qsec-t",
+              "text": "On the map now"
+             },
+             {
+              "type": "text",
+              "class": "qsec-r",
+              "text": "read live from the game"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Drops"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.drops}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Steal"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.steal}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Villages"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.villages}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Chests"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.chests}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Doors"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.doors}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Shops"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.shops}"
+             }
+            ]
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Green"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.greens}"
+             }
+            ],
+            "visibleIf": "$cn.hasGreens"
+           },
+           {
+            "type": "box",
+            "class": "cn-row",
+            "children": [
+             {
+              "type": "text",
+              "class": "cn-l",
+              "text": "Hidden"
+             },
+             {
+              "type": "text",
+              "class": "cn-v",
+              "text": "{cn.hidden}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "qstory",
+       "child": {
+        "type": "box",
+        "class": "page page-qstory",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qnotes"
+            }
+           },
+           {
+            "navigate": "qnotes"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Story"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qmiss"
+            }
+           },
+           {
+            "navigate": "qmiss"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "3/4"
+         },
+         {
+          "type": "box",
+          "class": "win win-now",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": []
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "qnow",
+          "children": [
+           {
+            "type": "box",
+            "class": "qnow-top",
+            "children": [
+             {
+              "type": "text",
+              "class": "qnow-t",
+              "text": "Now: {q.now}"
+             },
+             {
+              "type": "box",
+              "class": "tag route",
+              "children": [
+               {
+                "type": "text",
+                "class": "tag-t",
+                "text": "{q.route}"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "qnow-s",
+            "text": "{q.nowStory}"
+           },
+           {
+            "type": "text",
+            "class": "qnow-n",
+            "text": "{q.next}"
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "qslist",
+          "children": [
+           {
+            "type": "list",
+            "class": "qs-list",
+            "items": "$q.story",
+            "template": {
+             "type": "box",
+             "class": "qs",
+             "children": [
+              {
+               "type": "box",
+               "class": "qs-tag",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "tag st-got",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "DONE"
+                  }
+                 ],
+                 "visibleIf": "$done"
+                },
+                {
+                 "type": "box",
+                 "class": "tag now",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "NOW"
+                  }
+                 ],
+                 "visibleIf": "$now"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "qs-l",
+               "text": "{label}"
+              },
+              {
+               "type": "text",
+               "class": "qs-g",
+               "text": "{goal}"
+              }
+             ],
+             "classIf": {
+              "done": "$done",
+              "now": "$now"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "qmiss",
+       "child": {
+        "type": "box",
+        "class": "page page-qmiss",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-l",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "qstory"
+            }
+           },
+           {
+            "navigate": "qstory"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-l.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "htitle",
+          "text": "Missables"
+         },
+         {
+          "type": "button",
+          "class": "harrow harrow-r",
+          "onClick": [
+           {
+            "set": {
+             "qsub": "quest"
+            }
+           },
+           {
+            "navigate": "quest"
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "harrow-i",
+            "src": "asset:ui/arrow-r.png"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "hnum",
+          "text": "4/4"
+         },
+         {
+          "type": "box",
+          "class": "qscroll",
+          "children": [
+           {
+            "type": "list",
+            "class": "qm-list",
+            "items": "$q.rows",
+            "template": {
+             "type": "box",
+             "class": "qmc",
+             "children": [
+              {
+               "type": "box",
+               "class": "qmc-tag",
+               "children": [
+                {
+                 "type": "box",
+                 "class": "tag st-risk",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "AT RISK"
+                  }
+                 ],
+                 "visibleIf": "$risk"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-open",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "OPEN"
+                  }
+                 ],
+                 "visibleIf": "$open"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-later",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "LATER"
+                  }
+                 ],
+                 "visibleIf": "$later"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-check",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "CHECK"
+                  }
+                 ],
+                 "visibleIf": "$check"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-got",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "GOT"
+                  }
+                 ],
+                 "visibleIf": "$got"
+                },
+                {
+                 "type": "box",
+                 "class": "tag st-lost",
+                 "children": [
+                  {
+                   "type": "text",
+                   "class": "tag-t",
+                   "text": "LOST"
+                  }
+                 ],
+                 "visibleIf": "$lost"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "class": "qmc-n",
+               "text": "{name}"
+              },
+              {
+               "type": "text",
+               "class": "qmc-l",
+               "text": "{line}"
+              },
+              {
+               "type": "text",
+               "class": "qmc-h",
+               "text": "{hint}",
+               "visibleIf": "$here"
+              }
+             ],
+             "classIf": {
+              "dim": "$dim",
+              "here": "$here"
+             }
+            }
+           },
+           {
+            "type": "text",
+            "class": "qm-foot",
+            "text": "This chapter first, then coming up, to check, got and lost."
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "settings",
+       "child": {
+        "type": "box",
+        "class": "page page-settings",
+        "children": [
+         {
+          "type": "image",
+          "class": "bg",
+          "src": "asset:ui/stone.png"
+         },
+         {
+          "type": "box",
+          "class": "win setwin",
+          "children": [
+           {
+            "type": "box",
+            "class": "win-in",
+            "children": [
+             {
+              "type": "text",
+              "class": "set-h",
+              "text": "Settings"
+             },
+             {
+              "type": "button",
+              "class": "setrow",
+              "onClick": {
+               "call": "writePermission",
+               "args": [
+                "toggle"
+               ]
+              },
+              "children": [
+               {
+                "type": "box",
+                "class": "set-text",
+                "children": [
+                 {
+                  "type": "text",
+                  "class": "set-l",
+                  "text": "Game changes"
+                 },
+                 {
+                  "type": "text",
+                  "class": "set-c",
+                  "text": "Lets this pack equip weapons, use Vulneraries and move items to and from the convoy. A save state is made first."
+                 }
+                ]
+               },
+               {
+                "type": "text",
+                "class": "set-v",
+                "text": "{_writePermLabel}"
+               }
+              ]
+             },
+             {
+              "type": "button",
+              "class": "setrow",
+              "onClick": [
+               {
+                "set": {
+                 "dangerOff": "{mp.dangerToggle}",
+                 "dangerHid": "{mp.dangerHidToggle}"
+                }
+               }
+              ],
+              "children": [
+               {
+                "type": "box",
+                "class": "set-text",
+                "children": [
+                 {
+                  "type": "text",
+                  "class": "set-l",
+                  "text": "Danger zone on the map"
+                 },
+                 {
+                  "type": "text",
+                  "class": "set-c",
+                  "text": "Shades every tile an enemy can attack this turn (denser where two or more can)."
+                 }
+                ]
+               },
+               {
+                "type": "text",
+                "class": "set-v",
+                "text": "{mp.dangerLabel}"
+               }
+              ]
+             },
+             {
+              "type": "button",
+              "class": "setrow",
+              "onClick": [
+               {
+                "set": {
+                 "followOff": "{followToggle}"
+                }
+               }
+              ],
+              "children": [
+               {
+                "type": "box",
+                "class": "set-text",
+                "children": [
+                 {
+                  "type": "text",
+                  "class": "set-l",
+                  "text": "UNIT follows the cursor"
+                 },
+                 {
+                  "type": "text",
+                  "class": "set-c",
+                  "text": "Resting the game's cursor on a unit opens it on UNIT, on the page you left UNIT on (from MAP it is only picked)."
+                 }
+                ]
+               },
+               {
+                "type": "text",
+                "class": "set-v",
+                "text": "{followLabel}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "box",
+          "class": "tabbar",
+          "children": [
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "units"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNITS"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_units"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{usub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "UNIT"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_unit"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "map"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "MAP"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_map"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "supply"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "SUPPLY"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_supply"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab",
+            "onClick": [
+             {
+              "navigate": "{qsub}"
+             }
+            ],
+            "children": [
+             {
+              "type": "text",
+              "class": "ntab-t",
+              "text": "QUEST"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_quest"
+            }
+           },
+           {
+            "type": "button",
+            "class": "ntab ngear",
+            "onClick": [
+             {
+              "navigate": "settings"
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "ngear-i",
+              "src": "asset:ui/gear.png"
+             }
+            ],
+            "classIf": {
+             "on": "$nav_settings"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "button",
+     "class": "toast",
+     "onClick": [
+      {
+       "set": {
+        "toastHide": "{toast.id}",
+        "unit": "{toast.k}",
+        "slot": -1,
+        "vid": 0
+       }
+      },
+      {
+       "navigate": "{usub}"
+      }
+     ],
+     "children": [
+      {
+       "type": "box",
+       "class": "toast-mug",
+       "children": [
+        {
+         "type": "image",
+         "class": "toast-mug-i",
+         "src": "$toast.mini",
+         "visibleIf": "$toast.hasMini"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "class": "toast-title",
+       "text": "{toast.title}"
+      },
+      {
+       "type": "text",
+       "class": "toast-name",
+       "text": "{toast.name}"
+      },
+      {
+       "type": "text",
+       "class": "toast-sub",
+       "text": "{toast.sub}"
+      }
+     ],
+     "visibleIf": "$toastOn"
+    },
+    {
+     "type": "box",
+     "class": "mvstrip",
+     "children": [
+      {
+       "type": "text",
+       "class": "mv-t",
+       "text": "{mv.text}"
+      }
+     ],
+     "visibleIf": "$mv.on",
+     "classIf": {
+      "hot": "$mv.hot",
+      "safe": "$mv.safe"
+     }
+    },
+    {
+     "type": "box",
+     "class": "warnbar",
+     "children": [
+      {
+       "type": "text",
+       "class": "warn-t",
+       "text": "{warn.text}"
+      }
+     ],
+     "visibleIf": "$warn.on",
+     "classIf": {
+      "red": "$warn.red"
+     }
+    }
+   ],
+   "visibleIf": "$ready"
+  }
+ ],
+ "id": "screen"
+}
