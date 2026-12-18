@@ -17,6 +17,7 @@ lives in [`apps/`](apps/).
 | [Fire Emblem: Blazing Blade Companion](plus/gba/) | GBA | 1.2.0 | Fire Emblem (USA `AE7E`, Europe `AE7Y`) |
 | [Secret of Mana Companion](plus/snes/) | SNES | 1.3.0 | Secret of Mana (USA, USA Virtual Console) |
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
+| [A Link to the Past Companion](plus/snes/) | SNES | 1.0.0 | The Legend of Zelda: A Link to the Past (USA) |
 | [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
@@ -116,6 +117,10 @@ All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to
   [Fire Emblem Companion](https://github.com/khumam/gba-duo-companions/tree/main/fire-emblem-companion) 0.1.6,
   and the Map page and danger rules from the [GBA Duo Companion Builder](https://github.com/levi-soft/gba-duo-companion-builder)'s
   FE7 pack (levi-soft, GPL v3). Fonts: Jersey 10 and Silkscreen (SIL OFL 1.1).
+- **A Link to the Past:** RAM notes from [zelda3](https://github.com/snesrev/zelda3), the
+  [Archipelago](https://github.com/ArchipelagoMW/Archipelago) ALttP client and the
+  [ALttP Door Randomizer](https://github.com/aerinon/ALttPDoorRandomizer) room tables; missable achievements from
+  [RetroAchievements](https://retroachievements.org/game/355). Map and scenery art is the pack's own. Fonts: Pixelify Sans and Silkscreen (SIL OFL 1.1).
 - **Secret of Mana:** RAM notes from the [Secret of Mana Randomizer](https://github.com/Moppu/SecretOfManaRandomizer)
   (Moppu), the [SoM Web Tracker](https://github.com/Sacko-AuSdL/SoM-Web-Tracker),
   the [SFC Development Wiki](https://wiki.superfamicom.org/seiken-densetsu-2) and

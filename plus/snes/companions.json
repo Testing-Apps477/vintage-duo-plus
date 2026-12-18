@@ -63,6 +63,26 @@
         }
       ],
       "canModifyGame": false
+    },
+    {
+      "id": "a-link-to-the-past-companion",
+      "title": "A Link to the Past Companion",
+      "description": "A Link to the Past in the game's own menu style over scenery that follows Link: both world maps, dungeon floors and chests, what you can do now, the item window, the quest and missable achievements, with optional item equipping.",
+      "version": "1.0.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/a-link-to-the-past-companion-1.0.0.zip",
+      "sha256": "6798c25ef141d587d8bbc50a82b3e0c45990b2298a15f734cbc8766aabd9fc10",
+      "games": [
+        {
+          "title": "The Legend of Zelda: A Link to the Past",
+          "crc32": [
+            "777AAC2F"
+          ]
+        }
+      ],
+      "canModifyGame": true,
+      "recommendedAppVersion": "1.0.3"
     }
   ]
 }
