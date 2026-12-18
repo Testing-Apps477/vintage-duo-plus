@@ -38,7 +38,7 @@ private const val TILT_REFERENCE_HEIGHT = 960f
 private const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
 
 /** Pixels compared to tell a new picture from a repeat of the last one (a game drawing at 20 or 30 fps repeats frames). */
-private const val FINGERPRINT_SAMPLES = 16384
+private const val FINGERPRINT_SAMPLES = 1 shl 17
 
 /** Parses and translates library shaders off the GL thread: one daemon thread shared by every [GameView], so none outlives its view. */
 private val PREPARE_THREAD = Executors.newSingleThreadExecutor { Thread(it, "slang-prepare").apply { isDaemon = true } }
@@ -104,6 +104,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private var readySeq = 0L       // bumped for every frame the core finishes, so the GL thread uploads (and filters) each once
     private var readyDistinctSeq = 0L   // the last of those that wasn't a repeat of the one before, and when it came
     private var readyDistinctNanos = 0L
+    private var readyDistinctChange = 1f  // how much of it changed (0 to 1)
 
     // Frame smoothing (see [FrameSmoother]). The fingerprint is a sample of the last frame's pixels (emu thread only).
     @Volatile private var smoothing = false
@@ -178,24 +179,29 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         applyFrameRate()
     }
 
-    /** True when [frame] ([bytes] long) differs from the frame this was last called with, by a spread-out sample of its pixels. */
-    private fun differs(frame: ByteBuffer, bytes: Int): Boolean {
+    /**
+     * How much of [frame] ([bytes] long) differs from the frame this was last called with: 0 for none, 1 for all (or
+     * a new size). Every pixel is compared up to FINGERPRINT_SAMPLES of them (any 2D console's whole frame), so a bar
+     * that grows by one pixel counts; bigger frames by a spread-out sample.
+     */
+    private fun differs(frame: ByteBuffer, bytes: Int): Float {
         val ints = bytes / 4
-        var changed = ints != fingerprintInts
+        val resized = ints != fingerprintInts
         fingerprintInts = ints
-        val stride = maxOf(1, ints / FINGERPRINT_SAMPLES)
+        val stride = maxOf(1, (ints + FINGERPRINT_SAMPLES - 1) / FINGERPRINT_SAMPLES)
         var i = 0
         var k = 0
+        var changed = 0
         while (k < FINGERPRINT_SAMPLES && i < ints) {
             val value = frame.getInt(i * 4)
             if (value != fingerprint[k]) {
                 fingerprint[k] = value
-                changed = true
+                changed++
             }
             i += stride
             k++
         }
-        return changed
+        return if (resized) 1f else changed.toFloat() / maxOf(1, k)
     }
 
     /**
@@ -217,7 +223,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             copy.clear()
             source.clear()
             val smooth = smoothing
-            val distinct = !smooth || differs(copy, bytes)
+            val change = if (smooth) differs(copy, bytes) else 1f
+            val distinct = change > 0f
             val now = postClock.tick()
             synchronized(frameLock) {
                 back = ready
@@ -230,6 +237,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 if (distinct) {
                     readyDistinctSeq = readySeq
                     readyDistinctNanos = now
+                    readyDistinctChange = change
                 }
             }
             if (smooth && distinct) setContinuous(true)
@@ -364,6 +372,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         private var smoothKey = -2L     // counts down per smoothed picture, so the library chain filters each one
         private var glDistinctSeq = 0L
         private var glDistinctNanos = 0L
+        private var glDistinctChange = 1f
         private val drawClock = SteadyClock()
 
         // Size of the frame onDrawFrame last uploaded (GL thread only).
@@ -557,6 +566,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     glSeq = readySeq
                     glDistinctSeq = readyDistinctSeq
                     glDistinctNanos = readyDistinctNanos
+                    glDistinctChange = readyDistinctChange
                 }
             }
             val buffer = glFrame ?: return
@@ -599,7 +609,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     smoothedSeq = glDistinctSeq
                     smoothActive = if (sprites) {
                         smoother2d.strength = smoothStrength
-                        smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                        smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos, glDistinctChange)
                     } else {
                         smoother3d.strength = smoothStrength
                         smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos)

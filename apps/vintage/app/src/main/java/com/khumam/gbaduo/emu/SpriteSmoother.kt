@@ -9,6 +9,9 @@ import java.nio.FloatBuffer
 
 private const val TAG = "SpriteSmoother"
 
+/** Below this share of the picture changed (a cursor, a bar), a new frame is shown as it is, not smoothed (see push). */
+private const val SMALL_CHANGE = 0.04f
+
 /** Frame pixels per block of the fine motion search, and of the coarse one. */
 private const val CELL = 8
 private const val COARSE_CELL = 16
@@ -419,10 +422,15 @@ class SpriteSmoother {
     }
 
     /**
-     * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (a steadied clock).
-     * Returns false when smoothing can't run here: show frames as they are.
+     * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (a steadied clock), of
+     * which [change] (0 to 1) differs from the frame before. Returns false when smoothing can't run here: show frames
+     * as they are.
+     *
+     * When only a little of the picture changed (a cursor or a bar moving over a still map), the frame is shown as it
+     * is, at once: such changes come in uneven bursts, so easing between them stutters, and the game's own frames
+     * already move them smoothly. Smoothing is for the whole picture moving (a scroll).
      */
-    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long): Boolean {
+    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long, change: Float = 1f): Boolean {
         if (failed || !setUp()) return false
         if (width != frameWidth || height != frameHeight) {
             if (!allocate(width, height)) { failed = true; return false }
@@ -431,7 +439,7 @@ class SpriteSmoother {
         if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gaps[gapCount++ % gaps.size] = gap
         // After a pause (the map standing still, then a scroll starting) the first new frame used to show at once, a
         // jump: now it eases in over the usual gap, or a 60 Hz frame's when there is none yet.
-        interval = if (have == 0) 0L else typicalGap()
+        interval = if (have == 0 || change < SMALL_CHANGE) 0L else typicalGap()
         for (a in listOf(frames, halves, halfFbos, quarters, quarterFbos)) a[0] = a[1].also { a[1] = a[0] }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
         pixels.clear()
