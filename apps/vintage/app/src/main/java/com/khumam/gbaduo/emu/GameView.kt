@@ -611,7 +611,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     smoothedSeq = glDistinctSeq
                     smoothActive = if (sprites) {
                         smoother2d.strength = smoothStrength
-                        smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos, glDistinctChange)
+                        smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
                     } else {
                         smoother3d.strength = smoothStrength
                         smoother3d.crisp = smoothCrisp
