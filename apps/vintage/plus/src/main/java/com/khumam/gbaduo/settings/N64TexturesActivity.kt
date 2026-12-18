@@ -22,17 +22,70 @@ import com.khumam.gbaduo.n64.N64Textures
 class N64TexturesActivity : PixelPage() {
 
     private var pendingName: String? = null
-    private var busy = false
+    private var progressText: android.widget.TextView? = null
+    private var shownRun = 0
+    private val ticker = object : Runnable {
+        override fun run() {
+            val job = Copy
+            if (job.running) {
+                progressText?.text = job.status()
+                window.decorView.postDelayed(this, 500)
+            } else {
+                if (job.run != shownRun) report()
+                render()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shownRun = savedInstanceState?.getInt(KEY_SHOWN_RUN) ?: Copy.run
         render()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_SHOWN_RUN, shownRun)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Copy.running) watch() else if (Copy.run != shownRun) { report(); render() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        window.decorView.removeCallbacks(ticker)
+    }
+
+    private fun watch() {
+        window.decorView.removeCallbacks(ticker)
+        window.decorView.post(ticker)
+    }
+
+    /** Says how the last copy went, once. */
+    private fun report() {
+        shownRun = Copy.run
+        Copy.error?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show(); return }
+        val hint = if (N64Settings.renderer(this) == "parallel") " Switch Renderer to GLideN64 to use it." else " Restart the game to see it."
+        Toast.makeText(this, "Added ${Copy.files} texture file(s) for ${Copy.name}.$hint", Toast.LENGTH_LONG).show()
     }
 
     private val gameName: String? get() = intent.getStringExtra(EXTRA_GAME_NAME)?.takeIf { it.isNotBlank() }
 
     private fun render() {
         page("N64 texture packs")
+        progressText = null
+        if (Copy.running) {
+            progressText = note(Copy.status())
+        }
+        if (N64Settings.renderer(this) == "parallel") {
+            menuCard(R.drawable.ic_settings, Pixel.CORAL, "Texture packs need Renderer: GLideN64",
+                "The renderer now is ParaLLEl-RDP, which can't load them. Tap to switch to GLideN64 (on the next game start).") {
+                N64Settings.set(this, N64Settings.RENDERER, N64Settings.RENDERER.choices.first { it.id == "gliden64" })
+                render()
+            }
+        }
         val on = N64Settings.current(this, N64Settings.TEXTURES).id == "on"
         val toggle = menuCard(R.drawable.ic_settings, Pixel.MINT, "Use texture packs",
             if (on) "On: a game's pack is loaded when the game starts" else "Off: games use their own textures") {
@@ -56,7 +109,7 @@ class N64TexturesActivity : PixelPage() {
     }
 
     private fun pickFile() {
-        if (busy) return
+        if (Copy.running) return
         askName { name ->
             pendingName = name
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
@@ -66,7 +119,7 @@ class N64TexturesActivity : PixelPage() {
     }
 
     private fun pickFolder() {
-        if (busy) return
+        if (Copy.running) return
         askName { name ->
             pendingName = name
             runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_FOLDER) }
@@ -102,25 +155,11 @@ class N64TexturesActivity : PixelPage() {
         val name = pendingName
         if (resultCode != RESULT_OK || uri == null || name == null) return
         if (requestCode != REQUEST_FILE && requestCode != REQUEST_FOLDER) return
-        busy = true
-        val dialog = AlertDialog.Builder(this).setTitle("Copying the pack").setMessage("Starting…").setCancelable(false).show()
-        val context: Context = applicationContext
+        if (Copy.running) return
         val fileName = if (requestCode == REQUEST_FILE) displayName(uri) else ""
-        Thread {
-            val progress = { bytes: Long -> runOnUiThread { dialog.setMessage("${bytes / (1024 * 1024)} MB copied…") } }
-            val result = runCatching {
-                if (requestCode == REQUEST_FILE) N64Textures.importFile(context, uri, fileName, name, progress)
-                else N64Textures.importFolder(context, uri, name, progress)
-            }
-            runOnUiThread {
-                busy = false
-                if (isFinishing) return@runOnUiThread
-                dialog.dismiss()
-                result.onSuccess { Toast.makeText(this, "Added $it texture file(s) for $name. Restart the game to see them.", Toast.LENGTH_LONG).show() }
-                    .onFailure { Toast.makeText(this, it.message ?: "That pack couldn't be added.", Toast.LENGTH_LONG).show() }
-                render()
-            }
-        }.start()
+        Copy.start(applicationContext, uri, fileName, name, folder = requestCode == REQUEST_FOLDER)
+        render()
+        watch()
     }
 
     private fun displayName(uri: Uri): String =
@@ -137,7 +176,40 @@ class N64TexturesActivity : PixelPage() {
             .show()
     }
 
+    /**
+     * The copy in progress, kept apart from the page: the page can be closed or rebuilt (a rotation, a theme change)
+     * while a big pack copies, and the copy goes on; the page shows it again when it comes back.
+     */
+    private object Copy {
+        @Volatile var running = false
+        @Volatile var name = ""
+        @Volatile var bytes = 0L
+        @Volatile var files = 0
+        @Volatile var error: String? = null
+        @Volatile var run = 0     // counts finished copies, so each is reported once
+
+        fun status() = "Copying the pack for $name: ${bytes / (1024 * 1024)} MB so far. You can leave this page, it keeps going."
+
+        fun start(context: Context, uri: Uri, fileName: String, name: String, folder: Boolean) {
+            running = true
+            this.name = name
+            bytes = 0L
+            files = 0
+            error = null
+            Thread {
+                val result = runCatching {
+                    if (folder) N64Textures.importFolder(context, uri, name) { bytes = it }
+                    else N64Textures.importFile(context, uri, fileName, name) { bytes = it }
+                }
+                result.onSuccess { files = it }.onFailure { error = it.message ?: "That pack couldn't be added." }
+                run++
+                running = false
+            }.start()
+        }
+    }
+
     companion object {
+        private const val KEY_SHOWN_RUN = "shown_run"
         const val EXTRA_GAME_NAME = "game_name"
         private const val REQUEST_FILE = 4310
         private const val REQUEST_FOLDER = 4311

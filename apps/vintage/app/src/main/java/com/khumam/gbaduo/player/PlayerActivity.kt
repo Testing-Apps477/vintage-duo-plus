@@ -387,6 +387,7 @@ class PlayerActivity : Activity() {
                 }
                 com.khumam.gbaduo.n64.N64Settings.apply(this)
                 window.decorView.postDelayed({ com.khumam.gbaduo.n64.N64Settings.started(this) }, N64_STARTED_MS)
+                showN64TextureNote()
             }
             else -> Unit
         }
@@ -1192,6 +1193,45 @@ class PlayerActivity : Activity() {
             findViewById<GameView>(R.id.game_view).onResume()
             dsScreens?.onResume()
         }
+    }
+
+    /**
+     * N64 with a texture pack for this game: says so while the pack loads (a big one can take a minute, with nothing
+     * on screen), or, with ParaLLEl-RDP, that packs need GLideN64.
+     */
+    private fun showN64TextureNote() {
+        val settings = com.khumam.gbaduo.n64.N64Settings
+        if (settings.safeStart || settings.current(this, settings.TEXTURES).id != "on") return
+        val name = com.khumam.gbaduo.n64.N64Textures.lastGame(this) ?: return
+        val pack = com.khumam.gbaduo.n64.N64Textures.installed(this).firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return
+        if (settings.renderer(this) == "parallel") {
+            Toast.makeText(this, "This game has a texture pack, but packs need Renderer: GLideN64 (N64 graphics in the quick menu).",
+                Toast.LENGTH_LONG).show()
+            return
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val note = android.widget.TextView(this).apply {
+            text = "Loading the texture pack (${pack.bytes / (1024 * 1024)} MB)…\nA big pack can take a minute the first time."
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(0xDD000000.toInt())
+            textSize = 16f
+            gravity = android.view.Gravity.CENTER
+            setPadding(pad * 2, pad, pad * 2, pad)
+        }
+        addContentView(note, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
+        val started = android.os.SystemClock.elapsedRealtime()
+        val check = object : Runnable {
+            override fun run() {
+                if (isDestroyed) return
+                if (::emu.isInitialized && emu.framesRun >= 2) {
+                    (note.parent as? android.view.ViewGroup)?.removeView(note)
+                    val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000
+                    if (seconds >= 3) Toast.makeText(this@PlayerActivity, "Texture pack loaded in $seconds s", Toast.LENGTH_SHORT).show()
+                } else note.postDelayed(this, 250)
+            }
+        }
+        note.postDelayed(check, 250)
     }
 
     override fun onDestroy() {
