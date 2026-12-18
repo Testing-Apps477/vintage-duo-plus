@@ -10,7 +10,6 @@ import java.nio.FloatBuffer
 private const val TAG = "SpriteSmoother"
 
 /** Below this share of the picture changed (a cursor, a bar), a pair of frames is shown as it is, not smoothed (see push). */
-private const val SMALL_CHANGE = 0.04f
 
 /** Frame pixels per block of the fine motion search, and of the coarse one. */
 private const val CELL = 8
@@ -23,6 +22,9 @@ private const val GPU_DISJOINT = 0x8FBB
 /** The shortest gap between two frames that is smoothed, and the longest: longer is a pause, a load or a cut. */
 private const val MIN_INTERVAL = 1_000_000_000L / 125
 private const val MAX_INTERVAL = 1_000_000_000L / 6
+// Frames kept in hand, and the most playback ever runs behind the newest (a 15 fps step).
+private const val SLOTS = 4
+private const val MAX_DELAY = 1_000_000_000L / 15
 
 private const val VERTEX = """#version 300 es
 in vec2 position;
@@ -357,7 +359,14 @@ class SpriteSmoother {
     private var showProgram = 0
     private var failed = false
 
-    private val frames = IntArray(2)    // [0]: the older frame (A), [1]: the newer (B)
+    // The last few different frames, oldest first, with when each came: playback runs [delay] behind the newest, so
+    // each step is eased over its own real gap (an uneven game, a cursor or a bar moving in bursts, keeps its own
+    // rhythm instead of being squeezed into a typical one). pixelOf[k] holds the moves between frame k-1 and k.
+    private val frames = IntArray(SLOTS)
+    private val frameAt = LongArray(SLOTS)
+    private val pixelOf = Array(SLOTS) { IntArray(2) }
+    private val pixelFbosOf = Array(SLOTS) { IntArray(2) }
+    private val movesFound = BooleanArray(SLOTS)
     private var frameWidth = 0
     private var frameHeight = 0
     private var have = 0
@@ -375,8 +384,6 @@ class SpriteSmoother {
     private val fineFbos = IntArray(2)
     private val last = IntArray(2)
     private val lastFbos = IntArray(2)
-    private val pixel = IntArray(2)
-    private val pixelFbos = IntArray(2)
     private var lastValid = false
     private var out = 0
     private var outFbo = 0
@@ -385,9 +392,10 @@ class SpriteSmoother {
     private val queries = IntArray(2)
     private val pending = BooleanArray(2)
 
-    private var newerAt = 0L
-    private var interval = 0L
-    private var plain = false           // this pair changed only a little: shown as it is, on the same schedule
+    // How far behind the newest frame playback runs: about the longer of the usual gaps, so the next frame is almost
+    // always in hand before its step starts. It changes gently (playback runs a little fast or slow, never jumps).
+    private var delay = 0L
+    private var lastRender = 0L
     // The last few gaps between new frames: the typical one paces the in-betweens. (The last gap alone made an uneven
     // game, one that skips a frame now and then, stutter: every in-between after a long gap ran too slow.)
     private val gaps = LongArray(7)
@@ -399,13 +407,14 @@ class SpriteSmoother {
     var strength = 1
 
     /** True when nothing new has come for a while (a pause, a menu): the newer frame is up and stays. */
-    fun idle(now: Long): Boolean = have < 2 || now - newerAt > maxOf(interval, MIN_INTERVAL) * 2 + 150_000_000L
+    fun idle(now: Long): Boolean = have < 2 || now - frameAt[have - 1] > maxOf(delay, MIN_INTERVAL) * 2 + 150_000_000L
 
     /** Forget both frames: a size change, a switch of mode, or smoothing turned off. */
     fun reset() {
         have = 0
         lastValid = false
         gapCount = 0
+        delay = 0L
     }
 
     /** A new GL context: every object of the old one is gone. */
@@ -413,7 +422,8 @@ class SpriteSmoother {
         downProgram = 0; coarseProgram = 0; fineProgram = 0; refineProgram = 0; showProgram = 0
         frames.fill(0)
         for (a in listOf(halves, halfFbos, quarters, quarterFbos)) a.fill(0)
-        for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos, pixel, pixelFbos)) a.fill(0)
+        for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos)) a.fill(0)
+        for (a in pixelOf + pixelFbosOf) a.fill(0)
         out = 0; outFbo = 0
         queries.fill(0); pending.fill(false); timing = false
         locations.clear()
@@ -423,61 +433,89 @@ class SpriteSmoother {
     }
 
     /**
-     * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (a steadied clock), of
-     * which [change] (0 to 1) differs from the frame before. Returns false when smoothing can't run here: show frames
-     * as they are.
-     *
-     * When only a little of the picture changed (a cursor or a bar moving over a still map), the pair isn't moved:
-     * the older frame shows for the first half of its time and the newer for the rest, on the same schedule as a
-     * smoothed pair. Such changes come in uneven bursts, so easing between them stutters, and the game's own frames
-     * already move them smoothly. Smoothing is for the whole picture moving (a scroll).
+     * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (a steadied clock).
+     * Returns false when smoothing can't run here: show frames as they are.
      */
-    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long, change: Float = 1f): Boolean {
+    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long): Boolean {
         if (failed || !setUp()) return false
         if (width != frameWidth || height != frameHeight) {
             if (!allocate(width, height)) { failed = true; return false }
         }
-        val gap = at - newerAt
-        if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gaps[gapCount++ % gaps.size] = gap
-        // After a pause (the map standing still, then a scroll starting) the first new frame used to show at once, a
-        // jump: now it eases in over the usual gap, or a 60 Hz frame's when there is none yet.
-        interval = if (have == 0) 0L else typicalGap()
-        // Kept on the same schedule as a smoothed pair (one frame behind, over the usual gap), only not moved: showing
-        // it at once instead jumped ahead and then waited, a hitch each time a game went from small moves to a scroll.
-        plain = change < SMALL_CHANGE
-        for (a in listOf(frames, halves, halfFbos, quarters, quarterFbos)) a[0] = a[1].also { a[1] = a[0] }
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
+        if (have >= 1) {
+            val gap = at - frameAt[have - 1]
+            if (gap in MIN_INTERVAL..MAX_INTERVAL) gaps[gapCount++ % gaps.size] = gap
+        }
+        // Full: the oldest goes (playback is that far behind only after a hitch; it catches up).
+        if (have == SLOTS) drop()
+        val k = have
+        for (a in listOf(halves, halfFbos, quarters, quarterFbos)) a[0] = a[1].also { a[1] = a[0] }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[k])
         pixels.clear()
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        frameAt[k] = at
+        have = k + 1
         withPlainState { shrink() }
-        newerAt = at
-        have = (have + 1).coerceAtMost(2)
         collectTimes()
-        if (have == 2 && interval != 0L && !plain) {
+        movesFound[k] = false
+        if (k >= 1) {
             val timed = startTimer(0)
-            withPlainState { findMotion() }
+            withPlainState { findMotion(k) }
             endTimer(0, timed)
+            movesFound[k] = true
         } else lastValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         return true
     }
 
-    /** The middle of the last few gaps between new frames (one frame of the game at 60 Hz before there are any). */
-    private fun typicalGap(): Long {
+    /** Forgets the oldest frame: the rest move down a place, their textures with them. */
+    private fun drop() {
+        if (have == 0) return
+        val f = frames[0]; val at = frameAt[0]; val px = pixelOf[0]; val pf = pixelFbosOf[0]
+        for (i in 0 until SLOTS - 1) {
+            frames[i] = frames[i + 1]; frameAt[i] = frameAt[i + 1]; movesFound[i] = movesFound[i + 1]
+            pixelOf[i] = pixelOf[i + 1]; pixelFbosOf[i] = pixelFbosOf[i + 1]
+        }
+        frames[SLOTS - 1] = f; frameAt[SLOTS - 1] = at; pixelOf[SLOTS - 1] = px; pixelFbosOf[SLOTS - 1] = pf
+        movesFound[0] = false
+        have--
+    }
+
+    /**
+     * How far behind playback should run: the longer of the usual gaps (the third longest of the last seven), so a
+     * game that changes in uneven steps still has the next one in hand. Never more than twice the middle gap.
+     */
+    private fun wantedDelay(): Long {
         val n = minOf(gapCount, gaps.size)
         if (n == 0) return 1_000_000_000L / 60
         val sorted = gaps.copyOf(n).apply { sort() }
-        return sorted[n / 2]
+        val middle = sorted[n / 2]
+        return minOf(sorted[(n * 2) / 3], middle * 2, MAX_DELAY)
     }
 
     /** The picture to show at [now]: a texture the frame's size, or 0 when there is nothing to smooth yet. */
     fun render(now: Long): Int {
         if (failed || have == 0) return 0
-        if (have == 1 || interval == 0L) return frames[1]
-        val t = ((now - newerAt).toDouble() / interval).coerceIn(0.0, 1.0).toFloat()
-        if (plain) return if (t < 0.5f) frames[0] else frames[1]
+        if (have == 1) return frames[0]
+        // The delay drifts toward what the gaps ask for, at most a tenth of the time passed (playing a touch fast or
+        // slow, never a jump).
+        val wanted = wantedDelay()
+        val step = ((now - lastRender).coerceIn(0L, 100_000_000L)) / 10
+        delay = if (delay == 0L) wanted else delay + (wanted - delay).coerceIn(-step, step)
+        lastRender = now
+        val r = now - delay
+        // Frames playback has fully passed aren't needed any more. With only the newest left it simply stays up, and
+        // the delay may move freely: nothing on screen shows it.
+        while (have >= 2 && r >= frameAt[1]) drop()
+        if (have == 1) { delay = wanted; return frames[0] }
+        // Step from frame 0 to frame 1 over their real gap; after a long one (a pause, a menu) it starts late and
+        // takes [delay], so it eases in from when the new frame came instead of crawling over the whole pause.
+        val end = frameAt[1]
+        val begin = maxOf(frameAt[0], end - delay)
+        if (r <= begin) return frames[0]
+        val t = ((r - begin).toDouble() / (end - begin)).coerceIn(0.0, 1.0).toFloat()
         if (t >= 0.999f) return frames[1]
         if (t <= 0.001f) return frames[0]
+        if (!movesFound[1]) return if (t < 0.5f) frames[0] else frames[1]
         collectTimes()
         val timed = startTimer(1)
         withPlainState {
@@ -487,8 +525,8 @@ class SpriteSmoother {
             GLES20.glUseProgram(p)
             bind(p, "uA", 0, frames[0])
             bind(p, "uB", 1, frames[1])
-            bind(p, "uF", 2, pixel[0])
-            bind(p, "uG", 3, pixel[1])
+            bind(p, "uF", 2, pixelOf[1][0])
+            bind(p, "uG", 3, pixelOf[1][1])
             GLES20.glUniform2i(loc(p, "uSize"), frameWidth, frameHeight)
             GLES20.glUniform1f(loc(p, "uT"), t)
             GLES20.glUniform1f(loc(p, "uTrust"), when (strength) { 0 -> 0.02f; 2 -> 0.08f; else -> 0.04f })
@@ -507,7 +545,7 @@ class SpriteSmoother {
         val (hw, hh) = halfSize()
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, halfFbos[1])
         GLES20.glViewport(0, 0, hw, hh)
-        bind(p, "uSrc", 0, frames[1])
+        bind(p, "uSrc", 0, frames[have - 1])
         GLES20.glUniform2i(loc(p, "uSrcSize"), frameWidth, frameHeight)
         drawQuad(p)
         val (qw, qh) = quarterSize()
@@ -518,14 +556,15 @@ class SpriteSmoother {
         drawQuad(p)
     }
 
-    private fun findMotion() {
+    /** The moves between frame [k]-1 and frame [k] (the newest), both ways, into pixelOf[k]. */
+    private fun findMotion(k: Int) {
         val guess = lastValid
         val (cw, ch) = cells(COARSE_CELL)
         val (fw, fh) = cells(CELL)
         val (qw, qh) = quarterSize()
         for (d in 0..1) {
-            val from = frames[d]
-            val to = frames[1 - d]
+            val from = frames[if (d == 0) k - 1 else k]
+            val to = frames[if (d == 0) k else k - 1]
             // Coarse: 16-pixel blocks on the quarter size copies. Then 8-pixel blocks on the frames themselves,
             // every whole pixel around the coarse moves, the last pair's move and no move.
             block(coarseProgram, coarseFbos[d], cw, ch, quarters[d], quarters[1 - d], qw, qh, stride = 1, scale = 4f,
@@ -533,7 +572,7 @@ class SpriteSmoother {
             block(fineProgram, fineFbos[d], fw, fh, from, to, frameWidth, frameHeight, stride = 2, scale = 1f,
                 guessTexture = coarse[d], guessW = cw, guessH = ch, guessCell = COARSE_CELL, useLast = guess, lastTexture = last[d])
             // Each pixel's own move.
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, pixelFbos[d])
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, pixelFbosOf[k][d])
             GLES20.glViewport(0, 0, frameWidth, frameHeight)
             val p = refineProgram
             GLES20.glUseProgram(p)
@@ -656,29 +695,29 @@ class SpriteSmoother {
         val (fw, fh) = cells(CELL)
         val (hw, hh) = halfSize()
         val (qw, qh) = quarterSize()
-        val ids = IntArray(15)
+        val ids = IntArray(SLOTS * 3 + 11)
         GLES20.glGenTextures(ids.size, ids, 0)
         var n = 0
-        frames[0] = ids[n++]; frames[1] = ids[n++]; out = ids[n++]
+        out = ids[n++]
+        for (k in 0 until SLOTS) { frames[k] = ids[n++]; pixelOf[k][0] = ids[n++]; pixelOf[k][1] = ids[n++] }
         for (s in 0..1) { halves[s] = ids[n++]; quarters[s] = ids[n++] }
-        for (d in 0..1) { coarse[d] = ids[n++]; fine[d] = ids[n++]; last[d] = ids[n++]; pixel[d] = ids[n++] }
-        for (f in frames) texture(f, width, height)
+        for (d in 0..1) { coarse[d] = ids[n++]; fine[d] = ids[n++]; last[d] = ids[n++] }
+        for (k in 0 until SLOTS) { texture(frames[k], width, height); for (d in 0..1) texture(pixelOf[k][d], width, height) }
         for (s in 0..1) { texture(halves[s], hw, hh); texture(quarters[s], qw, qh) }
         texture(out, width, height)
-        for (d in 0..1) {
-            texture(coarse[d], cw, ch); texture(fine[d], fw, fh); texture(last[d], fw, fh); texture(pixel[d], width, height)
-        }
-        val fbos = IntArray(13)
+        for (d in 0..1) { texture(coarse[d], cw, ch); texture(fine[d], fw, fh); texture(last[d], fw, fh) }
+        val fbos = IntArray(SLOTS * 2 + 11)
         GLES20.glGenFramebuffers(fbos.size, fbos, 0)
         n = 0
         outFbo = fbos[n++]
+        for (k in 0 until SLOTS) for (d in 0..1) pixelFbosOf[k][d] = fbos[n++]
         for (s in 0..1) { halfFbos[s] = fbos[n++]; quarterFbos[s] = fbos[n++] }
-        for (d in 0..1) { coarseFbos[d] = fbos[n++]; fineFbos[d] = fbos[n++]; lastFbos[d] = fbos[n++]; pixelFbos[d] = fbos[n++] }
+        for (d in 0..1) { coarseFbos[d] = fbos[n++]; fineFbos[d] = fbos[n++]; lastFbos[d] = fbos[n++] }
         var ok = attach(outFbo, out)
+        for (k in 0 until SLOTS) for (d in 0..1) ok = ok && attach(pixelFbosOf[k][d], pixelOf[k][d])
         for (s in 0..1) ok = ok && attach(halfFbos[s], halves[s]) && attach(quarterFbos[s], quarters[s])
         for (d in 0..1) {
-            ok = ok && attach(coarseFbos[d], coarse[d]) && attach(fineFbos[d], fine[d]) && attach(lastFbos[d], last[d]) &&
-                attach(pixelFbos[d], pixel[d])
+            ok = ok && attach(coarseFbos[d], coarse[d]) && attach(fineFbos[d], fine[d]) && attach(lastFbos[d], last[d])
         }
         lastValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -688,13 +727,16 @@ class SpriteSmoother {
     }
 
     private fun release() {
-        val textures = (intArrayOf(frames[0], frames[1], out) + halves + quarters + coarse + fine + last + pixel).filter { it != 0 }
+        val textures = (intArrayOf(out) + frames + pixelOf.flatMap { it.toList() } + halves + quarters + coarse + fine + last)
+            .filter { it != 0 }
         if (textures.isNotEmpty()) GLES20.glDeleteTextures(textures.size, textures.toIntArray(), 0)
-        val fbos = (intArrayOf(outFbo) + halfFbos + quarterFbos + coarseFbos + fineFbos + lastFbos + pixelFbos).filter { it != 0 }
+        val fbos = (intArrayOf(outFbo) + pixelFbosOf.flatMap { it.toList() } + halfFbos + quarterFbos + coarseFbos + fineFbos + lastFbos)
+            .filter { it != 0 }
         if (fbos.isNotEmpty()) GLES20.glDeleteFramebuffers(fbos.size, fbos.toIntArray(), 0)
         frames.fill(0)
         for (a in listOf(halves, halfFbos, quarters, quarterFbos)) a.fill(0)
-        for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos, pixel, pixelFbos)) a.fill(0)
+        for (a in listOf(coarse, coarseFbos, fine, fineFbos, last, lastFbos)) a.fill(0)
+        for (a in pixelOf + pixelFbosOf) a.fill(0)
         out = 0; outFbo = 0
     }
 
