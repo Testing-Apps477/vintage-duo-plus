@@ -61,6 +61,9 @@ class QuickMenu(
             if (!hardcore) {
                 if (on(QuickMenuItem.SAVE_STATE)) add(context.getString(R.string.save_state) to { showSlotPicker(save = true) })
                 if (on(QuickMenuItem.LOAD_STATE)) add(context.getString(R.string.load_state) to { showSlotPicker(save = false) })
+                // Only while there is something to undo in this session.
+                if (on(QuickMenuItem.UNDO_SAVE) && emu.canUndoSave) add(context.getString(R.string.undo_save_state) to ::undoSave)
+                if (on(QuickMenuItem.UNDO_LOAD) && emu.canUndoLoad) add(context.getString(R.string.undo_load_state) to ::undoLoad)
                 if (on(QuickMenuItem.FF_SPEED)) add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
                 if (onCheats != null && on(QuickMenuItem.CHEATS)) add("Cheats" to ::openCheatsFromMenu)
             }
@@ -111,6 +114,26 @@ class QuickMenu(
         dialog = PixelMenuDialog(context, context.getString(R.string.quick_menu_title), entries)
             .apply { setOnCancelListener { emu.paused = false } }
             .also { it.show() }
+    }
+
+    private fun toast(text: String) = android.os.Handler(android.os.Looper.getMainLooper()).post {
+        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** Puts back what the last save state wrote over (or empties the slot again if it was empty). */
+    private fun undoSave() {
+        emu.requestUndoSave { ok ->
+            toast(context.getString(if (ok) R.string.undo_save_done else R.string.undo_save_failed))
+        }
+        emu.paused = false
+    }
+
+    /** Goes back to the game as it was just before the last load state. */
+    private fun undoLoad() {
+        emu.requestUndoLoad { ok ->
+            toast(context.getString(if (ok) R.string.undo_load_done else R.string.undo_load_failed))
+        }
+        emu.paused = false
     }
 
     /** Asks first, with the cursor on Cancel, so a stray press can't throw away unsaved progress. */

@@ -16,6 +16,12 @@
     <string name="resume">Resume</string>
     <string name="save_state">Save state</string>
     <string name="load_state">Load state</string>
+    <string name="undo_save_state">Undo save state</string>
+    <string name="undo_load_state">Undo load state</string>
+    <string name="undo_save_done">Save state undone: the old state is back</string>
+    <string name="undo_save_failed">Couldn\'t undo the save state</string>
+    <string name="undo_load_done">Load state undone: back where you were</string>
+    <string name="undo_load_failed">Couldn\'t undo the load state</string>
     <string name="quit">Quit</string>
     <string name="restart_game">Restart game</string>
     <string name="restart_confirm_title">Restart game? Unsaved progress is lost</string>

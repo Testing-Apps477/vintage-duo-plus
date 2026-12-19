@@ -91,7 +91,8 @@ class EmuThread(
     /** Only until the core has its own copy: a whole ROM (up to 32 MB) shouldn't be held twice. */
     @Volatile private var romBytes: ByteArray? = romBytes
 
-    private data class StateRequest(val path: String, val save: Boolean, val finished: ((Boolean) -> Unit)?)
+    private enum class StateKind { NORMAL, UNDO_SAVE, UNDO_LOAD }
+    private data class StateRequest(val path: String, val save: Boolean, val finished: ((Boolean) -> Unit)?, val kind: StateKind = StateKind.NORMAL)
     private val pendingSaveState = java.util.concurrent.atomic.AtomicReference<StateRequest?>(null)
     @Volatile var lastStateResult: Boolean? = null
 
@@ -814,13 +815,89 @@ class EmuThread(
         pendingSaveState.getAndSet(StateRequest(path, save, finished))?.finished?.invoke(false)
     }
 
+    /**
+     * Undo save state: the state file the last save wrote over, and whether something was there before it
+     * (the old one is kept as `undo-save.ss` beside it). Null when there is nothing to undo.
+     */
+    @Volatile private var undoSaveTarget: String? = null
+    @Volatile private var undoSaveHadState = false
+
+    /** Undo load state: the game as it was just before the last load (`undo-load.ss`). Null when there is nothing to undo. */
+    @Volatile private var undoLoadPath: String? = null
+
+    val canUndoSave: Boolean get() = undoSaveTarget != null
+    val canUndoLoad: Boolean get() = undoLoadPath != null
+
+    /** Thread-safe: puts back the state the last save state wrote over (or removes it if the slot was empty). */
+    fun requestUndoSave(finished: ((Boolean) -> Unit)? = null) {
+        pendingSaveState.getAndSet(StateRequest("", true, finished, StateKind.UNDO_SAVE))?.finished?.invoke(false)
+    }
+
+    /** Thread-safe: goes back to the game as it was just before the last load state. */
+    fun requestUndoLoad(finished: ((Boolean) -> Unit)? = null) {
+        pendingSaveState.getAndSet(StateRequest("", false, finished, StateKind.UNDO_LOAD))?.finished?.invoke(false)
+    }
+
+    /** A state and the files kept beside it: its picture and its achievement progress. */
+    private fun stateFiles(path: String) = listOf("", ".png", ".ra").map { File(path + it) }
+
+    private fun copyState(from: String, to: String): Boolean = runCatching {
+        stateFiles(from).zip(stateFiles(to)).forEach { (source, target) ->
+            if (source.exists()) source.copyTo(target, overwrite = true) else target.delete()
+        }
+        true
+    }.onFailure { Log.w(TAG, "couldn't copy the state", it) }.getOrDefault(false)
+
+    private fun undoSaveBackup(path: String) = File(File(path).parentFile, com.khumam.gbaduo.storage.GameStorage.UNDO_SAVE_NAME).path
+
+    private fun undoSave(): Boolean {
+        val target = undoSaveTarget ?: return false
+        val backup = undoSaveBackup(target)
+        val ok = if (undoSaveHadState) copyState(backup, target)
+            else { stateFiles(target).forEach { it.delete() }; true }
+        if (!ok) return false
+        undoSaveTarget = null
+        stateFiles(backup).forEach { it.delete() }
+        onSaveDataChanged?.invoke()
+        return true
+    }
+
+    private fun undoLoad(): Boolean {
+        val path = undoLoadPath ?: return false
+        if (!NativeCore.loadState(path)) return false
+        RetroAchievements.loadProgress(path)
+        undoLoadPath = null
+        stateFiles(path).forEach { it.delete() }
+        return true
+    }
+
     private fun servicePendingStateRequest() {
         val request = pendingSaveState.getAndSet(null) ?: return
         if (hardcore) { // the menus and hotkeys already refuse; this is the backstop
             request.finished?.invoke(false)
             return
         }
-        val (path, save, finished) = request
+        val (path, save, finished, kind) = request
+        when (kind) {
+            StateKind.UNDO_SAVE -> { finished?.invoke(undoSave()); return }
+            StateKind.UNDO_LOAD -> { finished?.invoke(undoLoad()); return }
+            StateKind.NORMAL -> Unit
+        }
+        if (save) {
+            // Keep what this save writes over, so Undo save state can put it back.
+            val had = File(path).exists()
+            if (!had || copyState(path, undoSaveBackup(path))) {
+                undoSaveTarget = path
+                undoSaveHadState = had
+            } else undoSaveTarget = null
+        } else {
+            // Keep the game as it is now, so Undo load state can come back to it.
+            val undo = File(File(path).parentFile, com.khumam.gbaduo.storage.GameStorage.UNDO_LOAD_NAME).path
+            if (NativeCore.saveState(undo)) {
+                RetroAchievements.saveProgress(undo)
+                undoLoadPath = undo
+            }
+        }
         lastStateResult = if (save) NativeCore.saveState(path) else NativeCore.loadState(path)
         if (lastStateResult == true) {
             if (save) {

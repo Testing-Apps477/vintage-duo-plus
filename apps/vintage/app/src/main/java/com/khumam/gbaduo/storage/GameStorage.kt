@@ -99,6 +99,10 @@ class GameStorage private constructor(val dir: File) {
         /** How many numbered save state slots a game has. */
         const val SLOTS = 999
 
+        /** Beside the save states, for the quick menu's undo: what the last save wrote over, and the game just before the last load. */
+        const val UNDO_SAVE_NAME = "undo-save.ss"
+        const val UNDO_LOAD_NAME = "undo-load.ss"
+
         private const val MAX_TITLE_LENGTH = 48
         private const val MEMORY_WRITE = "memory-write"
         private const val ALLOWED = "allowed"

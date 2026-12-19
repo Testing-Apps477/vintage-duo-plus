@@ -408,6 +408,7 @@ class PlayerActivity : Activity() {
             val activeCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir).load().active()
             if (activeCheats.isNotEmpty()) emu.cheats.request(activeCheats)
         }
+        SaveStates(storage).clearUndo()
         if (AutoState.save(this)) emu.autoSavePath = storage.autoState.absolutePath
         val safeN64 = Console.current == Console.N64 && com.khumam.gbaduo.n64.N64Settings.safeStart
         if (AutoState.load(this) && !safeN64) emu.autoLoadPath = storage.autoState.absolutePath
