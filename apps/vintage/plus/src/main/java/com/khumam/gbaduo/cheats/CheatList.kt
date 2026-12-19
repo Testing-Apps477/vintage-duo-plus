@@ -47,6 +47,25 @@ class CheatList private constructor(val cheats: List<Cheat>, private val nextId:
         return CheatList(groupFavorites(cheats + added), id) to added.size
     }
 
+    /**
+     * Replaces the whole list with [parsed]: favourites, order and on/off from before are gone.
+     * Ids keep counting up, so the core's order stays the file's order.
+     */
+    fun replaceAll(parsed: List<ChtFile.Entry>): Pair<CheatList, Int> = clear().addAll(parsed)
+
+    /**
+     * Adds one cheat typed in by hand, at the end of the list and turned on. Returns the new
+     * list and the new cheat's id, or null for the id when the same name and code are already here.
+     */
+    fun addManual(description: String, code: String): Pair<CheatList, Long?> {
+        val (next, added) = addAll(listOf(ChtFile.Entry(description, code, true)))
+        return next to (if (added == 1) next.nextId - 1 else null)
+    }
+
+    /** Changes a cheat's name and code, keeping its place, star and on/off. */
+    fun edit(id: Long, description: String, code: String): CheatList =
+        update(id) { it.copy(description = description, code = code) }
+
     fun toggle(id: Long): CheatList = update(id) { it.copy(enabled = !it.enabled) }
 
     /**

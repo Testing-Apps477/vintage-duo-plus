@@ -117,4 +117,36 @@ class CheatListTest {
         session.service(hardcore = false) // nothing new asked for
         assertEquals(null, applied)
     }
+
+    @Test
+    fun replaceDropsTheOldListAndKeepsCountingIds() {
+        var cheats = list("a", "b")
+        cheats = cheats.toggleFavorite(cheats.id("b"))
+        val oldMax = cheats.cheats.maxOf { it.id }
+        val (replaced, added) = cheats.replaceAll(entries("c", "d", "c"))
+        assertEquals(2, added)
+        assertEquals(listOf("c", "d"), replaced.names())
+        assertTrue(replaced.cheats.all { it.id > oldMax && !it.favorite })
+    }
+
+    @Test
+    fun manualCheatIsAddedOnAtTheEndAndNotTwice() {
+        val (withOne, id) = list("a").addManual("Max money", "82000000+FFFF")
+        assertEquals(listOf("a", "Max money"), withOne.names())
+        assertEquals(listOf("Max money"), withOne.active().map { it.description })
+        assertEquals(withOne.id("Max money"), id)
+        val (same, again) = withOne.addManual("Max money", "82000000 + ffff")
+        assertEquals(null, again)
+        assertEquals(2, same.cheats.size)
+    }
+
+    @Test
+    fun editKeepsPlaceStarAndState() {
+        var cheats = list("a", "b", "c")
+        cheats = cheats.toggleFavorite(cheats.id("b")).toggle(cheats.id("b"))
+        val edited = cheats.edit(cheats.id("b"), "B2", "NEW")
+        assertEquals(listOf("B2", "a", "c"), edited.names())
+        assertTrue(edited.cheats[0].favorite && edited.cheats[0].enabled)
+        assertEquals("NEW", edited.cheats[0].code)
+    }
 }

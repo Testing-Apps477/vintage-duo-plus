@@ -25,6 +25,9 @@ import com.khumam.gbaduo.player.PixelMenuDialog
  * files into this game's list; each cheat can be turned on or off, starred (favourites stay
  * at the top), moved within its group, or removed from the list.
  *
+ * Cheats can also be typed in by hand ([CheatEditDialog]), and changed later. When the list
+ * already has cheats, a loaded or downloaded file can be added to it or can replace it.
+ *
  * Cheats can also come straight from RetroArch's cheat database ([RetroArchCheats]), limited to
  * this game's platform: the files that look like this game come first, the rest by letter.
  *
@@ -106,6 +109,7 @@ class CheatsDialog(
         rows.removeAllViews()
         var focus: View? = null
         val actions = buildList<Pair<String, () -> Unit>> {
+            add("Add cheat by hand…" to ::addManual)
             add("Load .cht file…" to ::loadFile)
             if (retroArch != null) add("Download from RetroArch…" to ::downloadFromRetroArch)
             if (list.cheats.any { it.enabled }) add("Turn all off" to { change(list.allOff(), null) })
@@ -118,7 +122,7 @@ class CheatsDialog(
         }
         if (list.isEmpty) {
             rows.addView(TextView(context).apply {
-                text = "No cheats yet. Load a RetroArch .cht file made for this game: its cheats appear here."
+                text = "No cheats yet. Type one in, or load a RetroArch .cht file made for this game: its cheats appear here."
                 typeface = Fonts.body(context, 500)
                 textSize = 13f
                 setTextColor(Pixel.ON_INK_SOFT)
@@ -173,8 +177,8 @@ class CheatsDialog(
     private fun focusedCheatId(): Long? = currentFocus?.tag as? Long
 
     /** Saves [next], hands its cheats to the core and redraws with the cursor on [focusId]. */
-    private fun change(next: CheatList, focusId: Long?, focusAction: Int = 0) {
-        val enabledChanged = next.active() != list.active()
+    private fun change(next: CheatList, focusId: Long?, focusAction: Int = 0, codesChanged: Boolean = false) {
+        val enabledChanged = codesChanged || next.active() != list.active()
         list = next
         runCatching { store.save(next) }
         if (enabledChanged) session.request(next.active())
@@ -186,6 +190,7 @@ class CheatsDialog(
         val items = listOf<Pair<String, () -> Unit>>(
             (if (cheat.enabled) "Turn off" else "Turn on") to { change(list.toggle(id), id) },
             (if (cheat.favorite) "Remove from favourites" else "Add to favourites") to { change(list.toggleFavorite(id), id) },
+            "Edit name and code…" to { editCheat(id) },
             "Move up" to { change(list.move(id, -1), id) },
             "Move down" to { change(list.move(id, +1), id) },
             "Remove from list" to { remove(id) },
@@ -208,6 +213,28 @@ class CheatsDialog(
         )).show()
     }
 
+    private fun addManual() {
+        CheatEditDialog(context, "Add cheat") { name, code ->
+            val (next, id) = list.addManual(name, code)
+            if (id == null) {
+                toast("That cheat is already in the list.", short = true)
+                false
+            } else {
+                change(next, id)
+                true
+            }
+        }.show()
+    }
+
+    private fun editCheat(id: Long) {
+        val cheat = list[id] ?: return
+        CheatEditDialog(context, "Edit cheat", cheat.description, cheat.code) { name, code ->
+            // A cheat that is on gets its new code at once.
+            change(list.edit(id, name, code), id, codesChanged = cheat.enabled && code != cheat.code)
+            true
+        }.show()
+    }
+
     private fun loadFile() {
         pickFile load@{ text ->
             if (text == null) return@load
@@ -215,20 +242,42 @@ class CheatsDialog(
         }
     }
 
-    /** Adds a .cht file's cheats to the list and says how many. */
+    /**
+     * A .cht file's cheats: straight into an empty list; otherwise the player picks adding them
+     * to the list or replacing it.
+     */
     private fun addFromText(text: String) {
         val parsed = ChtFile.parse(text)
         if (parsed.isEmpty) {
             toast("That file has no cheats in RetroArch's .cht format.")
             return
         }
-        val (next, added) = list.addAll(parsed.entries)
+        if (list.isEmpty || parsed.entries.isEmpty()) {
+            takeCheats(parsed, replace = false)
+            return
+        }
+        val count = parsed.entries.size
+        val have = list.cheats.size
+        PixelMenuDialog(context, if (count == 1) "Load 1 cheat" else "Load $count cheats", listOf(
+            "Add to the list (keep my $have)" to { takeCheats(parsed, replace = false) },
+            "Replace the list (remove my $have)" to { takeCheats(parsed, replace = true) },
+            "Cancel" to {},
+        )).show()
+    }
+
+    /** Adds [parsed] to the list, or puts it in place of the list, and says how many. */
+    private fun takeCheats(parsed: ChtFile.Result, replace: Boolean) {
+        val (next, added) = if (replace) list.replaceAll(parsed.entries) else list.addAll(parsed.entries)
         val focusId = next.cheats.firstOrNull { it.id !in list.cheats.map(Cheat::id) }?.id
         change(next, focusId)
         val parts = buildList {
-            add(if (added == 1) "Added 1 cheat" else "Added $added cheats")
+            add(when {
+                replace -> if (added == 1) "Replaced the list with 1 cheat" else "Replaced the list with $added cheats"
+                added == 1 -> "Added 1 cheat"
+                else -> "Added $added cheats"
+            })
             val duplicates = parsed.entries.size - added
-            if (duplicates > 0) add("$duplicates already in the list")
+            if (duplicates > 0) add(if (replace) "$duplicates repeats left out" else "$duplicates already in the list")
             if (parsed.skipped > 0) add("${parsed.skipped} skipped: RetroArch memory-search cheats aren't supported")
         }
         toast(parts.joinToString(". ") + ".")
