@@ -35,6 +35,13 @@ class SaveStates(private val storage: GameStorage) {
     /** The state written when the game was last left, if there is one. */
     val auto: File? get() = storage.autoState.takeIf { it.exists() }
 
+    /** Removes the undo states a past session left behind (undo only reaches back within one session). */
+    fun clearUndo() {
+        storage.statesDir.listFiles().orEmpty()
+            .filter { it.name.startsWith(GameStorage.UNDO_SAVE_NAME) || it.name.startsWith(GameStorage.UNDO_LOAD_NAME) }
+            .forEach { it.delete() }
+    }
+
     /** The state made just before a companion pack first changed the game, if there is one. */
     val beforePackWrite: File? get() = storage.beforePackWriteState.takeIf { it.exists() }
 }
