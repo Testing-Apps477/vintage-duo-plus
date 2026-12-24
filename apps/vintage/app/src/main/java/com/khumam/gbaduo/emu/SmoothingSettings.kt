@@ -12,6 +12,7 @@ object SmoothingSettings {
     private const val KEY_STRENGTH = "strength"
     private const val KEY_NOTICE = "notice"
     private const val KEY_LOOK = "look"
+    private const val KEY_CAMERA = "camera"
 
     /** How each game is smoothed: Auto (by console), 2D (sprites and tiles, see [SpriteSmoother]) or 3D ([FrameSmoother]). */
     val modes = listOf("Auto", "2D", "3D")
@@ -70,6 +71,16 @@ object SmoothingSettings {
         prefs(context).edit().putInt(KEY_LOOK, look.coerceIn(0, 1)).apply()
     }
 
+    /**
+     * N64 on GLideN64, 3D smoothing: also follow the game's own camera (how each frame's camera turned), not only the
+     * motion guessed from the pictures. Off by default.
+     */
+    fun camera(context: Context): Boolean = prefs(context).getBoolean(KEY_CAMERA, false)
+
+    fun setCamera(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CAMERA, on).apply()
+    }
+
     /** Show a short note when the hotkey, button or menu turns it on or off. */
     fun notice(context: Context): Boolean = prefs(context).getBoolean(KEY_NOTICE, true)
 
@@ -100,6 +111,7 @@ object SmoothingSettings {
         val strength = strength(context)
         val sprites = sprites(context)
         val crisp = look(context) == 1
-        views.forEach { it.setSmoothing(on, rate, strength, sprites, crisp) }
+        val camera = Console.current == Console.N64 && camera(context)
+        views.forEach { it.setSmoothing(on, rate, strength, sprites, crisp, camera) }
     }
 }

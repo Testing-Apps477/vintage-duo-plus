@@ -51,6 +51,7 @@ class EmuThread(
 
     /** Both DS screens to draw (the main one and the other); the other consoles have one picture. */
     private val dsScreens = console == Console.NDS
+    private val frameCamera = FloatArray(CAMERA_VALUES)  // N64: each picture's camera, for 3D smoothing
 
     /**
      * Which DS screen [gameView] shows ([NativeCore.TOP_SCREEN] or [NativeCore.BOTTOM_SCREEN]); [secondView] and
@@ -398,7 +399,8 @@ class EmuThread(
             val pictureHeight = NativeCore.frameHeight()
             val pictureStart = System.nanoTime()
             if (dsScreens) routeScreens()
-            gameView.postFrame(pictureWidth, pictureHeight)
+            val camera = if (console == Console.N64 && gameView.wantsCamera) frameCamera.takeIf { NativeCore.frameCamera(it) != 0 } else null
+            gameView.postFrame(pictureWidth, pictureHeight, camera)
             secondView?.postFrame(pictureWidth, pictureHeight)
             shownPip?.postFrame(pictureWidth, pictureHeight)
             FrameStats.pictureOut(System.nanoTime() - pictureStart)
