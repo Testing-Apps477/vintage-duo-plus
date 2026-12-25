@@ -58,6 +58,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var psxPerformanceSummary: TextView
     private lateinit var n64Summary: TextView
     private lateinit var ffSpeedSummary: TextView
+    private lateinit var gameSpeedSummary: TextView
 
     private val raListener: (RetroAchievements.State) -> Unit = { state ->
         raSummary.text = when (state) {
@@ -141,6 +142,8 @@ class SettingsActivity : PixelPage() {
             getString(R.string.quick_menu_settings_title), getString(R.string.quick_menu_settings_summary)) {
             startActivity(Intent(this, QuickMenuSettingsActivity::class.java))
         }
+        gameSpeedSummary = menuCard(R.drawable.ic_settings, Pixel.CORAL, getString(R.string.game_speed_title),
+            com.khumam.gbaduo.player.GameSpeed.label(com.khumam.gbaduo.player.GameSpeed.get(this))) { chooseGameSpeed() }.second
         ffSpeedSummary = menuCard(R.drawable.ic_settings, Pixel.YELLOW, getString(R.string.ff_speed_title),
             getString(R.string.ff_speed_value, com.khumam.gbaduo.player.FastForwardSpeed.get(this))) { chooseFfSpeed() }.second
 
@@ -305,13 +308,20 @@ class SettingsActivity : PixelPage() {
         perfSummary.text = getString(R.string.shader_summary_current, it.displayName)
     }
 
-    /** The shape of the game picture, on whichever screen the game runs. */
+    /** How fast games always run, fast-forward aside; the next game started uses it. */
+    private fun chooseGameSpeed() = pick(R.string.game_speed_title, com.khumam.gbaduo.player.GameSpeed.SPEEDS,
+        com.khumam.gbaduo.player.GameSpeed.get(this), { com.khumam.gbaduo.player.GameSpeed.label(it) }) {
+        com.khumam.gbaduo.player.GameSpeed.set(this, it)
+        gameSpeedSummary.text = com.khumam.gbaduo.player.GameSpeed.label(it)
+    }
+
     private fun chooseFfSpeed() = pick(R.string.ff_speed_title, com.khumam.gbaduo.player.FastForwardSpeed.SPEEDS,
         com.khumam.gbaduo.player.FastForwardSpeed.get(this), { getString(R.string.ff_speed_value, it) }) {
         com.khumam.gbaduo.player.FastForwardSpeed.set(this, it)
         ffSpeedSummary.text = getString(R.string.ff_speed_value, it)
     }
 
+    /** The shape of the game picture, on whichever screen the game runs. */
     private fun chooseAspect() = pick(R.string.aspect_title, AspectRatio.entries, AspectSettings.default(this), { it.displayName }) {
         AspectSettings.setDefault(this, it)
         aspectSummary.text = getString(R.string.shader_summary_current, it.displayName)

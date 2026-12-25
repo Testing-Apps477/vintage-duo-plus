@@ -86,6 +86,10 @@ class AudioOut(
     private val stretched = ShortArray(8192)
     private var lastSpeed = 1
 
+    /** For the game speed setting: it is on all the time, so its grains are lined up (see AudioStretch). */
+    private val steadyStretch = AudioStretch(AudioStretch.STEADY_SEARCH)
+    private var lastTempo = 1.0
+
     // Frames handed to the track since [headBase] was taken; queued = written - (head - headBase).
     private var written = 0L
     private var headBase = 0
@@ -169,10 +173,18 @@ class AudioOut(
     /**
      * Drains available audio from the core and plays it. While the core runs [speed] times too fast, the audio is
      * stretched back to normal pitch (the music's tempo still follows the game); call it after every emulated frame.
+     * [tempo] is the game speed setting (1.0 to 2.0): also stretched back, but played as steadily as normal speed is.
      */
-    fun pump(speed: Int = 1) {
+    fun pump(speed: Int = 1, tempo: Double = 1.0) {
+        val changed = speed != lastSpeed || tempo != lastTempo
+        if (tempo != lastTempo) {
+            stretch.reset()
+            steadyStretch.reset()
+            lastTempo = tempo
+        }
         if (speed != lastSpeed) {
             stretch.reset()
+            steadyStretch.reset()
             // DS: fast-forward keeps the track at its target too (below), so leaving it plays straight on: no flush, no
             // refill of silence and no count of played frames to rebuild, which put the sound out of step for a while.
             // The others: leaving fast-forward drops the stretched backlog so the sound is back with the picture at once.
@@ -180,6 +192,8 @@ class AudioOut(
             if (speed > 1) setRate(sampleRate.toDouble())
             lastSpeed = speed
         }
+        // The stretcher holds back its first grains: cover them, or the queue would start that much short of its target.
+        if (changed && speed <= 1 && tempo > 1.0) prime(steadyStretch.delay(tempo))
         val frames = NativeCore.audio(scratch)
         if (frames <= 0) {
             FrameStats.noAudio()
@@ -197,13 +211,13 @@ class AudioOut(
             // DS: never wait on the speaker: the game keeps its own time and the rate control keeps the buffer level.
             var source = scratch
             var count = frames
-            if (catchUp) {
+            if (catchUp || tempo > 1.0) {
                 // Start catching up 120 ms over the target and stop 30 ms over it; faster the further over it is.
                 val over = queuedBefore - targetFrames
-                catchingUp = if (over > sampleRate * 0.12) true else if (over < sampleRate * 0.03) false else catchingUp
+                catchingUp = if (!catchUp) false else if (over > sampleRate * 0.12) true else if (over < sampleRate * 0.03) false else catchingUp
                 val ratio = if (catchingUp) (1.0 + over.toDouble() / targetFrames * 0.5).coerceIn(1.05, 1.5) else 1.0
                 if (catchingUp) FrameStats.catchUp()
-                count = stretch.process(scratch, frames, ratio, stretched)
+                count = (if (tempo > 1.0) steadyStretch else stretch).process(scratch, frames, ratio * tempo, stretched)
                 source = stretched
             }
             val writeStart = System.nanoTime()
@@ -216,7 +230,7 @@ class AudioOut(
             steer()
             return
         }
-        val out = stretch.process(scratch, frames, speed.toDouble(), stretched)
+        val out = stretch.process(scratch, frames, speed * tempo, stretched)
         // Never block the emulator on the speaker while fast-forwarding, and keep no more than the target queued, so
         // the sound is with the picture as soon as fast-forward ends: what doesn't fit is dropped.
         if (out > 0 && (!dsMode || queued() < targetFrames)) {

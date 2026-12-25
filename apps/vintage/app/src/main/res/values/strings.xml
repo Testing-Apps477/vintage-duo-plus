@@ -85,6 +85,7 @@
     <string name="slot_no_picture">No picture</string>
     <string name="no_save_states">No save states yet</string>
     <string name="slot_empty">Slot %d — empty</string>
+    <string name="game_speed">Game speed: %s</string>
     <string name="ff_speed">Fast-forward: %dx</string>
     <string name="shader_label">Shader: %s</string>
     <string name="tilt_label">Tilt-shift: %s</string>

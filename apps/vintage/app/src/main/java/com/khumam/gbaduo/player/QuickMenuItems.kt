@@ -12,6 +12,7 @@ enum class QuickMenuItem(val id: String, val label: String) {
     LOAD_STATE("load", "Load state"),
     UNDO_SAVE("undo_save", "Undo save state"),
     UNDO_LOAD("undo_load", "Undo load state"),
+    GAME_SPEED("game_speed", "Game speed"),
     FF_SPEED("ff_speed", "Fast-forward speed"),
     CHEATS("cheats", "Cheats"),
     SWAP_DISC("disc", "Swap disc (PS1)"),

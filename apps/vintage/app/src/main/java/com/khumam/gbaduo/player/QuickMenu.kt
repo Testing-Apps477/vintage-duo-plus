@@ -11,7 +11,7 @@ import com.khumam.gbaduo.storage.GameStorage
 import java.text.DateFormat
 import java.util.Date
 
-/** Pause-and-choose overlay: save/load state slots, fast-forward speed, cheats, swap disc (PS1), DS, PS1 or N64 performance, frame smoothing, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
+/** Pause-and-choose overlay: save/load state slots, game speed, fast-forward speed, cheats, swap disc (PS1), DS, PS1 or N64 performance, frame smoothing, DS screen layout, shader, tilt-shift, integer scaling, restart, quit. */
 class QuickMenu(
     private val context: Context,
     private val emu: EmuThread,
@@ -21,6 +21,7 @@ class QuickMenu(
     initialIntegerScaling: Boolean,
     private val hardcore: Boolean,
     private val onSetFfSpeed: (Int) -> Unit,
+    private val onSetGameSpeed: (Int) -> Unit,
     private val onSetShader: (ShaderChoice) -> Unit,
     private val onSetTiltShift: (TiltShift) -> Unit,
     private val onSetIntegerScaling: (Boolean) -> Unit,
@@ -38,6 +39,7 @@ class QuickMenu(
     private val smoothing: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
 ) {
     private var ffSpeed = FastForwardSpeed.get(context)
+    private var gameSpeed = GameSpeed.get(context)
     private var shader = initialShader
     private var tilt = initialTilt
     private var integerScaling = initialIntegerScaling
@@ -52,7 +54,7 @@ class QuickMenu(
 
     fun show() {
         emu.paused = true
-        // Hardcore mode leaves out save state, load state, fast-forward and cheats.
+        // Hardcore mode leaves out save state, load state, game speed, fast-forward and cheats.
         val hidden = QuickMenuItems.hidden(context)
         fun on(item: QuickMenuItem) = item.id !in hidden
         val entries = buildList<Pair<String, () -> Unit>> {
@@ -64,6 +66,7 @@ class QuickMenu(
                 // Only while there is something to undo in this session.
                 if (on(QuickMenuItem.UNDO_SAVE) && emu.canUndoSave) add(context.getString(R.string.undo_save_state) to ::undoSave)
                 if (on(QuickMenuItem.UNDO_LOAD) && emu.canUndoLoad) add(context.getString(R.string.undo_load_state) to ::undoLoad)
+                if (on(QuickMenuItem.GAME_SPEED)) add(context.getString(R.string.game_speed, GameSpeed.label(gameSpeed)) to ::showGameSpeedPicker)
                 if (on(QuickMenuItem.FF_SPEED)) add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
                 if (onCheats != null && on(QuickMenuItem.CHEATS)) add("Cheats" to ::openCheatsFromMenu)
             }
@@ -182,6 +185,22 @@ class QuickMenu(
             }
         }
         dialog = PixelMenuDialog(context, context.getString(R.string.ff_speed_title), rows, focusIndex = speeds.indexOf(ffSpeed).coerceAtLeast(0))
+            .apply { setOnCancelListener { emu.paused = false } }
+            .also { it.show() }
+    }
+
+    /** The speed the game always runs at, the current one ticked and under the cursor. */
+    private fun showGameSpeedPicker() {
+        val speeds = GameSpeed.SPEEDS
+        val rows = speeds.map { speed ->
+            val label = GameSpeed.label(speed)
+            (if (speed == gameSpeed) "▶ $label" else label) to {
+                gameSpeed = speed
+                onSetGameSpeed(speed)
+                emu.paused = false
+            }
+        }
+        dialog = PixelMenuDialog(context, context.getString(R.string.game_speed_title), rows, focusIndex = speeds.indexOf(gameSpeed).coerceAtLeast(0))
             .apply { setOnCancelListener { emu.paused = false } }
             .also { it.show() }
     }
