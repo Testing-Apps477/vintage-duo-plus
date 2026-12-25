@@ -34,6 +34,12 @@ static bool add_line(void* user, const char* line) {
     return true;
 }
 
+/* Turns off the cheat at [index] of the ones that went in, putting back what it had overwritten. Emu thread only, between frames. */
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_cheats_CheatNative_undo(JNIEnv* env, jobject thiz, jint index) {
+    if (index >= 0) gbaduo_cheat_undo((unsigned) index);
+}
+
 /*
  * Replaces the core's cheats with [codes] (RetroArch .cht codes of the cheats that are on),
  * in the order given. A code goes in only when PCSX ReARMed can read every line of it. Returns,

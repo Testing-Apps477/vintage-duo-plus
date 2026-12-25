@@ -37,6 +37,8 @@ class QuickMenu(
     private val screenLayout: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
     /** Frame smoothing's row: its label now, and its own screen (off, or on at 60, 90 or 120 fps; calls back when closed). */
     private val smoothing: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
+    /** N64: the 60 fps row's label now, and what picking it does (switches it, or says how to get it; calls back when done). */
+    private val sixtyFps: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
 ) {
     private var ffSpeed = FastForwardSpeed.get(context)
     private var gameSpeed = GameSpeed.get(context)
@@ -89,6 +91,12 @@ class QuickMenu(
                 })
             }
             if (on(QuickMenuItem.SMOOTHING)) smoothing?.let { (label, open) ->
+                add(label() to {
+                    externalMenuShowing = true
+                    open { externalMenuShowing = false; emu.paused = false }
+                })
+            }
+            if (on(QuickMenuItem.SIXTY_FPS)) sixtyFps?.let { (label, open) ->
                 add(label() to {
                     externalMenuShowing = true
                     open { externalMenuShowing = false; emu.paused = false }

@@ -39,6 +39,9 @@ OUR_GLIDEN64 := $(LOCAL_PATH)/gliden64
 SOURCES_CXX  := $(filter-out $(VIDEODIR_GLIDEN64)/src/gSP.cpp $(VIDEODIR_GLIDEN64)/src/RSP.cpp $(VIDEODIR_GLIDEN64)/src/VI.cpp,$(SOURCES_CXX)) \
                 $(OUR_GLIDEN64)/gSP.cpp $(OUR_GLIDEN64)/RSP.cpp $(OUR_GLIDEN64)/VI.cpp $(OUR_GLIDEN64)/FrameCamera.cpp
 
+# Ours: turning a cheat off while the game runs (see the file).
+SOURCES_C    += $(LOCAL_PATH)/cheats/CheatUndo.c
+
 # The dynarec's assembly needs C struct offsets. On Linux they come from the compiled asm_defines.c, as the core's
 # own build does it; elsewhere (Windows, no awk) from asm_defines/, generated the same way for arm64.
 # CI checks the two still agree.

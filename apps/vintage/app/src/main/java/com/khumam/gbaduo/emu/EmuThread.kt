@@ -87,7 +87,11 @@ class EmuThread(
     private var rewinder: Rewinder? = null
 
     /** This game's cheats, from the quick menu's Cheats screen; never applied in hardcore. */
-    val cheats = com.khumam.gbaduo.cheats.CheatSession()
+    val cheats = com.khumam.gbaduo.cheats.CheatSession(
+        undone = { console == Console.N64 && com.khumam.gbaduo.n64.SixtyFps.isCheat(it) })
+
+    /** N64: the 60 fps patch's switch; null on other consoles. Set before [start]. */
+    @Volatile var sixtyFps: com.khumam.gbaduo.n64.SixtyFpsSession? = null
 
     /** Whether the frames shown now are rewound ones (the rewind button is held and rewind is on). */
     @Volatile var rewinding = false
@@ -312,6 +316,7 @@ class EmuThread(
             }
             RetroAchievements.serviceCommands()
             cheats.service(hardcore)
+            sixtyFps?.service(framesRun)
             if (paused) {
                 if (!audioPaused) {
                     audioPaused = true
@@ -461,6 +466,7 @@ class EmuThread(
             audioOut.stop()
             rewinder?.stop() // its history is made of this core's states
             rewinder = null
+            sixtyFps?.stopped()
             NativeCore.unload()
             loaded = false
         }

@@ -40,6 +40,7 @@ class HotkeyActions(
             }
             HotkeyAction.COMPANION -> Unit // handled by PlayerActivity, which owns the overlay
             HotkeyAction.SMOOTHING -> Unit // handled by PlayerActivity, which owns the game's views
+            HotkeyAction.SIXTY_FPS -> Unit // handled by PlayerActivity, which owns the game's cheats
         }
     }
 

@@ -26,6 +26,12 @@ object N64Settings {
 
     private const val P = "mupen64plus-"
 
+    private val CPU_NORMAL = mapOf(P + "CountPerOp" to "0", P + "CountPerOpDenomPot" to "0")
+    private val CPU_2X = mapOf(P + "CountPerOp" to "1", P + "CountPerOpDenomPot" to "0")
+
+    /** The game being started runs at 60 fps (SixtyFps.expected): what the processor's Auto goes by. Set before [apply]. */
+    var sixtyFpsGame = false
+
     val RENDERER = Setting("renderer", "Renderer",
         "ParaLLEl-RDP (on Vulkan, as Gopher64) draws as the N64 did, fast on a modern GPU. GLideN64 can load " +
             "texture packs. Applies when the game starts again.",
@@ -52,6 +58,18 @@ object N64Settings {
             Choice("1280", "1280x960 (4x)", mapOf(P + "43screensize" to "1280x960")),
             Choice("1920", "1920x1440 (6x)", mapOf(P + "43screensize" to "1920x1440")),
         ), lighter = "320", better = "960", renderer = "gliden64", restart = true)
+
+    val CPU = Setting("cpu", "N64 processor speed",
+        "Faster takes away the N64's own slowdown and lets 60 fps patches and codes reach 60. It needs a faster tablet, " +
+            "and a few games misbehave. Auto: 2x for a game with a 60 fps patch or code, normal for the rest. " +
+            "Applies when the game starts again.",
+        listOf(
+            // The core counts N64 time per instruction: 2 by default, so 1 is twice the instructions in the same time.
+            Choice("auto", "Auto (2x for 60 fps games)", CPU_NORMAL),
+            Choice("normal", "Normal", CPU_NORMAL),
+            Choice("2x", "2x", CPU_2X),
+            Choice("4x", "4x", mapOf(P + "CountPerOp" to "1", P + "CountPerOpDenomPot" to "1")),
+        ), lighter = "auto", better = "auto", restart = true)
 
     val FILTERING = Setting("filtering", "Texture filtering",
         "Standard is smoother; 3-point is the N64's own way, slightly blockier.",
@@ -100,7 +118,7 @@ object N64Settings {
         ), lighter = "on", better = "on", renderer = "gliden64", restart = true)
 
     /** In the order Settings and the quick menu list them. */
-    val ALL = listOf(RENDERER, UPSCALE, RESOLUTION, FILTERING, AA, FRAMEBUFFER, TEXTURES, STICK, PAK)
+    val ALL = listOf(RENDERER, UPSCALE, RESOLUTION, FILTERING, AA, FRAMEBUFFER, TEXTURES, CPU, STICK, PAK)
 
     /** The renderer chosen ("parallel" or "gliden64"). */
     fun renderer(context: Context): String = current(context, RENDERER).id
@@ -138,15 +156,16 @@ object N64Settings {
     fun apply(context: Context) {
         if (com.khumam.gbaduo.emu.NativeLibs.loaded != com.khumam.gbaduo.emu.Console.N64) return
         for (setting in ALL) current(context, setting).options.forEach { (key, value) -> NativeCore.setOption(key, value) }
+        if (sixtyFpsGame && current(context, CPU).id == "auto") CPU_2X.forEach { (key, value) -> NativeCore.setOption(key, value) }
         if (safeStart) SAFE.forEach { (key, value) -> NativeCore.setOption(key, value) }
     }
 
     /**
      * The settings an N64 game starts with after the last start closed the app: the long-tried GLideN64 at 2x, no
-     * texture pack. Only for that start; the chosen settings stay as they are.
+     * texture pack, the processor at its own speed. Only for that start; the chosen settings stay as they are.
      */
     private val SAFE = mapOf(P + "rdp-plugin" to "gliden64", P + "rsp-plugin" to "hle",
-        P + "43screensize" to "640x480", P + "txHiresEnable" to "False")
+        P + "43screensize" to "640x480", P + "txHiresEnable" to "False") + CPU_NORMAL
 
     /** True while this game was started with [SAFE] settings. */
     var safeStart = false

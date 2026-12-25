@@ -91,6 +91,7 @@ struct LibretroApi {
     size_t (*get_memory_size)(unsigned);
     uint32_t (*frame_camera)(float*);   /* ours, in GLideN64 (may be missing): see FrameCamera.h */
     uint32_t (*frame_changes)(void);    /* ours, in GLideN64 (may be missing): see FrameCamera.h */
+    void (*cheat_undo)(unsigned);       /* ours (may be missing): see n64core/jni/cheats/CheatUndo.c */
 };
 
 struct Gl {
@@ -705,6 +706,7 @@ static bool open_core(struct LibretroApi* api) {
     SYM(get_memory_size, "retro_get_memory_size");
     *(void**) (&api->frame_camera) = dlsym(api->handle, "retro_gbaduo_frame_camera");
     *(void**) (&api->frame_changes) = dlsym(api->handle, "retro_gbaduo_frame_changes");
+    *(void**) (&api->cheat_undo) = dlsym(api->handle, "retro_gbaduo_cheat_undo");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -863,6 +865,11 @@ const char* gbaduo_game_path(void) {
     return g.loaded ? g.gamePath : NULL;
 }
 
+void* gbaduo_ram(size_t* size) {
+    if (size) *size = 0;
+    return ram(size);
+}
+
 size_t gbaduo_state_size(void) {
     return g.loaded ? g.api.serialize_size() : 0;
 }
@@ -885,6 +892,10 @@ void gbaduo_cheats_reset(void) {
 
 void gbaduo_cheat_set(unsigned index, bool enabled, const char* code) {
     if (g.loaded && code && code[0]) g.api.cheat_set(index, enabled, code);
+}
+
+void gbaduo_cheat_undo(unsigned index) {
+    if (g.loaded && g.api.cheat_undo) g.api.cheat_undo(index);
 }
 
 /* ---- bus.h backend ------------------------------------------------------------------------- */

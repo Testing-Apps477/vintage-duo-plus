@@ -15,5 +15,6 @@ fun HotkeyAction.labelRes(): Int = when (this) {
     HotkeyAction.NEXT_SLOT -> R.string.hotkey_next_slot
     HotkeyAction.PREV_SLOT -> R.string.hotkey_prev_slot
     HotkeyAction.SMOOTHING -> R.string.hotkey_smoothing
+    HotkeyAction.SIXTY_FPS -> R.string.hotkey_sixty_fps
     HotkeyAction.EXIT -> R.string.hotkey_exit
 }
