@@ -70,6 +70,12 @@ class EmuThread(
     private val coreSession = CoreSession()
     @Volatile var paused = false
     @Volatile var ffMultiplier = 2
+
+    /**
+     * The game speed setting: 1.0 is the console's own speed, up to 2.0. On all the time, and fast-forward multiplies
+     * it. Ignored in hardcore, and while rewinding.
+     */
+    @Volatile var gameSpeed = 1.0
     /** Initialized from this edition's saved Studio setting before the session starts. */
     @Volatile var studioConnectionEnabled = false
 
@@ -346,6 +352,8 @@ class EmuThread(
             }
             val fastForward = input.fastForward()
             val speed = if (fastForward && !hardcore && !rewindNow) ffMultiplier.coerceAtLeast(2) else 1
+            val tempo = if (hardcore || rewindNow) 1.0 else gameSpeed
+            val passNanos = (frameNanos / tempo).toLong()
 
             applyWide()
             applyLighting()
@@ -387,7 +395,7 @@ class EmuThread(
                 framesRun++
                 runGameFrame()
                 RetroAchievements.frame()
-                audioOut.pump(speed)
+                audioOut.pump(speed, tempo)
                 val rewindStart = System.nanoTime()
                 rewinder?.afterFrame()
                 FrameStats.rewind(System.nanoTime() - rewindStart)
@@ -420,24 +428,24 @@ class EmuThread(
                 hintThreadsCheckedAt = framesRun
                 hintThreads = if (dsScreens) intArrayOf(emuTid) + NativeCore.workerThreads() else intArrayOf(emuTid)
             }
-            frameHint.update(hintThreads, frameNanos)
+            frameHint.update(hintThreads, passNanos)
             val work = System.nanoTime() - workStart
             frameHint.report(work)
-            FrameStats.work(work, frameNanos)
+            FrameStats.work(work, passNanos)
 
             // One pass runs [speed] frames (one picture shown) in one frame's time: fast-forward is [speed] times as
             // fast. Each pass used to get 1/speed of a frame too, which made 2x run at 4x and its sound break up.
-            nextFrameAt += frameNanos
+            nextFrameAt += passNanos
             val now = System.nanoTime()
             val behind = now - nextFrameAt
-            if (behind > 0 && (console != Console.N64 || behind > CATCH_UP_FRAMES * frameNanos)) {
+            if (behind > 0 && (console != Console.N64 || behind > CATCH_UP_FRAMES * passNanos)) {
                 nextFrameAt = now
             } else {
                 // N64: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones, as long
                 // as it is less than [CATCH_UP_FRAMES] behind: dropping the lost time made the game a little slow
                 // after each hitch and the sound ran dry. They still get 4/5 of a frame each, so making up is at most
                 // 1.25x, not a burst of frames as fast as they run (which showed as the game speeding up).
-                val wakeAt = if (behind > 0) workStart + frameNanos * 4 / 5 else nextFrameAt
+                val wakeAt = if (behind > 0) workStart + passNanos * 4 / 5 else nextFrameAt
                 val sleepNanos = wakeAt - now
                 if (sleepNanos > 0) Thread.sleep(sleepNanos / 1_000_000, (sleepNanos % 1_000_000).toInt())
             }
