@@ -22,6 +22,7 @@ lives in [`apps/`](apps/).
 | [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
+| [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.0 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
 
 The PS1 edition has no packs yet; its pack list is ready in [`plus/ps1/`](plus/ps1/).
@@ -68,6 +69,7 @@ plus/
   snes/  ...
   nes/   ...  overview/ (preview images shown in the app)
   nds/   ...  overview/
+  n64/   ...
   ps1/   companions.json (empty for now)
 licenses/  font licenses used by the packs
 ```

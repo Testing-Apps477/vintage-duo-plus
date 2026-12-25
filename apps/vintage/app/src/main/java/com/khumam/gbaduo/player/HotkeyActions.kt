@@ -19,6 +19,8 @@ class HotkeyActions(
     private val storage: GameStorage,
     private val hardcore: Boolean,
     private val rewindOn: Boolean,
+    /** Opens the rewind screen; null when rewind is set to hold. */
+    private val rewindScreen: RewindScreen?,
     private val quickMenu: QuickMenu,
     private val notes: PlayerNotes,
     private val onQuit: () -> Unit,
@@ -32,11 +34,11 @@ class HotkeyActions(
             HotkeyAction.EXIT -> confirmExit()
             HotkeyAction.CHEATS -> if (hardcore) notes.show(activity.getString(R.string.hardcore_blocked)) else quickMenu.openCheats()
             HotkeyAction.FAST_FORWARD -> Unit // handled by the InputMapper
-            // Held rewind is read by the emu thread from the InputMapper; the press only explains why nothing happens.
+            // Hold to rewind is read by the emu thread from the InputMapper; the press only explains why nothing happens.
             HotkeyAction.REWIND -> when {
                 hardcore -> notes.show(activity.getString(R.string.hardcore_blocked))
                 !rewindOn -> notes.show(activity.getString(R.string.rewind_turned_off))
-                else -> Unit
+                else -> rewindScreen?.open()
             }
             HotkeyAction.COMPANION -> Unit // handled by PlayerActivity, which owns the overlay
             HotkeyAction.SMOOTHING -> Unit // handled by PlayerActivity, which owns the game's views

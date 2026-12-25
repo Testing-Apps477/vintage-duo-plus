@@ -929,7 +929,20 @@ static uint8_t* bus_byte(uint32_t address) {
     return memory + (physical ^ 3u);
 }
 
+/*
+ * The cartridge, read-only, where the N64 has it: 0xB0000000 (and physical 0x10000000). In big-endian order whatever
+ * the file's.
+ */
+static uint8_t rom_byte(uint32_t offset) {
+    if (!g.loaded || !g.rom || g.romSize < 4) return 0;
+    uint32_t from = offset;
+    if (g.rom[0] == 0x37) from ^= 1u;      /* .v64: byte-swapped */
+    else if (g.rom[0] == 0x40) from ^= 3u; /* .n64: little-endian words */
+    return from < g.romSize ? g.rom[from] : 0;
+}
+
 uint8_t gbaduo_bus_read8(uint32_t address) {
+    if ((address & 0xF0000000u) == 0xB0000000u || (address & 0xF0000000u) == 0x10000000u) return rom_byte(address & 0x0FFFFFFFu);
     uint8_t* p = bus_byte(address);
     return p ? *p : 0;
 }

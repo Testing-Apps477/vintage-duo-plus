@@ -9,7 +9,7 @@ endif()
 # libretro.h only, from the core's own tree.
 set(LIBRETRO_INCLUDE "${M64P_DIR}/libretro-common/include")
 
-add_library(vdp_n64 SHARED core.c script.c memwrite.c wide.c achievements.c
+add_library(vdp_n64 SHARED core.c script.c art.c memwrite.c wide.c achievements.c
     studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c vulkan.c hfr.c hfr_jni.c ocarina_fps.c)
 
 target_include_directories(vdp_n64 PRIVATE

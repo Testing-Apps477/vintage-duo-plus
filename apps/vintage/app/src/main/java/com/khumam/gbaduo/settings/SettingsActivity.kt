@@ -42,6 +42,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var autoSaveSummary: TextView
     private lateinit var autoLoadSummary: TextView
     private lateinit var rewindSummary: TextView
+    private lateinit var rewindStyleSummary: TextView
     private lateinit var rewindBufferSummary: TextView
     private lateinit var rewindGranularitySummary: TextView
     private lateinit var scrapingSummary: TextView
@@ -127,6 +128,8 @@ class SettingsActivity : PixelPage() {
             getString(R.string.auto_load_title), getString(R.string.auto_load_off)) { chooseAutoLoad() }.second
         rewindSummary = menuCard(R.drawable.ic_save, Pixel.PINK,
             getString(R.string.rewind_title), getString(R.string.rewind_off)) { chooseRewind() }.second
+        rewindStyleSummary = menuCard(R.drawable.ic_save, Pixel.YELLOW,
+            getString(R.string.rewind_style_title), "") { chooseRewindStyle() }.second
         rewindBufferSummary = menuCard(R.drawable.ic_save, Pixel.PURPLE_LIGHT,
             getString(R.string.rewind_buffer_title), "") { chooseRewindBuffer() }.second
         rewindGranularitySummary = menuCard(R.drawable.ic_save, Pixel.MINT,
@@ -381,9 +384,15 @@ class SettingsActivity : PixelPage() {
             rewind.enabled -> R.string.rewind_on
             else -> R.string.rewind_off
         })
+        rewindStyleSummary.text = styleName(rewind.screen)
         rewindBufferSummary.text = getString(R.string.rewind_buffer_value, rewind.bufferMb)
         rewindGranularitySummary.text = granularityName(rewind.granularity)
     }
+
+    private fun styleName(screen: Boolean) = getString(if (screen) R.string.rewind_style_screen else R.string.rewind_style_hold)
+
+    private fun chooseRewindStyle() = pick(R.string.rewind_style_title, listOf(true, false), RewindSettings.load(this).screen,
+        ::styleName) { screen -> saveRewind { it.copy(screen = screen) } }
 
     private fun granularityName(frames: Int) =
         if (frames == 1) getString(R.string.rewind_granularity_one) else getString(R.string.rewind_granularity_many, frames)

@@ -24,6 +24,7 @@ struct PlusRewindBuffer {
     size_t first;     /* index of the oldest delta */
     size_t count;     /* deltas held */
     size_t used;      /* bytes of every delta */
+    int64_t newestNo; /* the newest point's number (see plus_rewind_newest); deltas lead to the ones before it */
 };
 
 struct PlusRewindBuffer* plus_rewind_create(size_t stateSize, size_t capacityBytes, size_t maxEntries) {
@@ -114,6 +115,7 @@ static void apply(uint8_t* state, size_t stateSize, const struct Delta* d) {
 
 bool plus_rewind_push(struct PlusRewindBuffer* b, const void* state) {
     if (!b || !state) return false;
+    ++b->newestNo; /* also when recording fails: a number is never used for two different states */
     if (!b->hasNewest) {
         memcpy(b->newest, state, b->stateSize);
         b->hasNewest = true;
@@ -139,10 +141,8 @@ bool plus_rewind_push(struct PlusRewindBuffer* b, const void* state) {
     return true;
 }
 
-int plus_rewind_pop(struct PlusRewindBuffer* b, void* out) {
-    if (!b || !out || !b->hasNewest) return PLUS_REWIND_EMPTY;
-    memcpy(out, b->newest, b->stateSize);
-    if (!b->count) return PLUS_REWIND_OLDEST;
+/* Makes the point before the newest one the newest. Only with a delta to apply. */
+static void step_back(struct PlusRewindBuffer* b) {
     size_t last = (b->first + b->count - 1) % b->maxEntries;
     struct Delta* d = &b->ring[last];
     apply(b->newest, b->stateSize, d);
@@ -151,7 +151,31 @@ int plus_rewind_pop(struct PlusRewindBuffer* b, void* out) {
     d->data = NULL;
     d->size = 0;
     --b->count;
+    --b->newestNo;
+}
+
+int plus_rewind_pop(struct PlusRewindBuffer* b, void* out) {
+    if (!b || !out || !b->hasNewest) return PLUS_REWIND_EMPTY;
+    memcpy(out, b->newest, b->stateSize);
+    if (!b->count) return PLUS_REWIND_OLDEST;
+    step_back(b);
     return PLUS_REWIND_STEPPED;
+}
+
+int64_t plus_rewind_newest(const struct PlusRewindBuffer* b) {
+    return b ? b->newestNo : 0;
+}
+
+int64_t plus_rewind_oldest(const struct PlusRewindBuffer* b) {
+    if (!b) return 1;
+    return b->hasNewest ? b->newestNo - (int64_t) b->count : b->newestNo + 1;
+}
+
+bool plus_rewind_seek(struct PlusRewindBuffer* b, int64_t point, void* out) {
+    if (!b || !out || !b->hasNewest || point > b->newestNo || point < plus_rewind_oldest(b)) return false;
+    while (b->newestNo > point) step_back(b);
+    memcpy(out, b->newest, b->stateSize);
+    return true;
 }
 
 size_t plus_rewind_points(const struct PlusRewindBuffer* b) {

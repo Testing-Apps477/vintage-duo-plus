@@ -65,6 +65,27 @@ Java_com_khumam_gbaduo_emu_RewindNative_pop(JNIEnv* env, jobject thiz) {
     return result;
 }
 
+/* Records a point for the rewind screen: its number, or -1 when there is none. */
+JNIEXPORT jlong JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_mark(JNIEnv* env, jobject thiz) {
+    if (!g_buffer || gbaduo_state_size() != g_size) return -1;
+    if (!gbaduo_state_save(g_frame, g_size)) return -1;
+    return plus_rewind_push(g_buffer, g_frame) ? (jlong) plus_rewind_newest(g_buffer) : -1;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_oldestPoint(JNIEnv* env, jobject thiz) {
+    return (jlong) plus_rewind_oldest(g_buffer);
+}
+
+/* Goes back to a point [mark] gave the number of; the points after it are forgotten. */
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_loadPoint(JNIEnv* env, jobject thiz, jlong point) {
+    if (!g_buffer || gbaduo_state_size() != g_size) return JNI_FALSE;
+    if (!plus_rewind_seek(g_buffer, point, g_frame)) return JNI_FALSE;
+    return gbaduo_state_load(g_frame, g_size) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_khumam_gbaduo_emu_RewindNative_bytes(JNIEnv* env, jobject thiz) {
     return (jlong) plus_rewind_bytes(g_buffer);

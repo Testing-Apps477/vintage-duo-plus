@@ -79,7 +79,7 @@ every time you change the pack: the app only offers an update when the number go
 ## 3. Read the game's memory
 
 `main.lua` reads memory with `mem.u8`, `mem.u16`, `mem.u32` (and signed `s8`/`s16`/`s32`) and `mem.read(addr, n)`
-for a block of bytes. All reads are little-endian, and an address the console doesn't map reads as 0. Each console
+for a block of bytes. All reads are little-endian (on the N64 big-endian, like its CPU), and an address the console doesn't map reads as 0. Each console
 uses its own addresses:
 
 | Console | Address | What is there |
@@ -92,9 +92,24 @@ uses its own addresses:
 | **DS** | `0x02000000`-`0x023FFFFF` | Main RAM, 4 MB (mirrored up to `0x02FFFFFF`) |
 | | `0x0E000000`-`0x0E003FFF` | The ARM9's data TCM (16 KB) |
 | **PS1** | `0x000000`-`0x1FFFFF` | Main RAM, 2 MB (also at `0x80000000` and `0xA0000000`, as the CPU sees it) |
+| **N64** | `0x80000000`-`0x807FFFFF` | Main RAM, 8 MB with the Expansion Pak (4 MB without) |
+| | `0xB0000000`+ (or `0x10000000`+) | The cartridge ROM, read-only |
 | **GBA** | `0x02000000` / `0x03000000` / `0x08000000` | EWRAM, IWRAM, and the cartridge ROM |
 
 The SNES, DS and PS1 don't expose the ROM or disc to packs, only RAM and the save.
+
+**N64 pictures.** An N64 pack can draw from the cartridge while it runs:
+
+- `yaz0(addr)` unpacks Nintendo's Yaz0 data (up to 1 MB) into a string.
+- `gfx.texture{ data, format, width, height, ... }` draws a texture. `data` is an address or a string, `format` one of
+  `rgba32 rgba16 ia16 ia8 ia4 i8 i4 ci8 ci4` (the last two with `palette`). `parts` puts a picture together from up to 24
+  pieces, `tint` colours it, and `frame = { width, height, src, dst }` stretches it with its borders kept.
+- `gfx.relief{ ... }` draws a 3D area from above from its collision data (the format of the N64 Zelda games).
+- `gfx.has(key)` says whether a picture is still kept. The app keeps the last 192, so draw it again when this is false.
+
+The comments above these functions in `apps/vintage/app/src/main/cpp/n64/script.c` list every field, and
+[`plus/n64/ocarina-of-time-companion`](n64/ocarina-of-time-companion/) uses all of them. Drawing counts toward a script's
+time limit, so spread large pictures over several updates.
 
 **Finding addresses.** Start from what other people have already mapped: RAM maps on Data Crystal
 (datacrystal.tcrf.net), RetroAchievements code notes for the game, and disassembly projects. Then confirm each
@@ -121,6 +136,7 @@ permission, the player says yes once per pack and game, and each write must land
 | SNES | `0x7E0000`-`0x7FFFFF` |
 | DS | `0x02000000`-`0x023FFFFF`, `0x0E000000`-`0x0E003FFF` |
 | PS1 | `0x010000`-`0x1FFFFF` (and the same at `0x80010000`), not the first 64 KB where the BIOS lives |
+| N64 | `0x80000400`-`0x807FFFFF`. Use `mem.write(addr, bytes)`, or `mem.copy(to, from, size)` to copy from RAM or the ROM |
 | GBA | EWRAM `0x02000000`-`0x0203FFFF`, IWRAM `0x03000000`-`0x03007FFF` |
 
 Name the exact addresses you change in `writes`, so the pack can't touch anything else:
@@ -151,7 +167,7 @@ needs to know about it, so you can share the zip with anyone directly.
 ## 6. Share it in the app's catalog
 
 The **Get from the web…** list for each console is `plus/<console>/companions.json` in this repository
-(`gba`, `snes`, `nes`, `nds`, `ps1`). To add your pack:
+(`gba`, `snes`, `nes`, `nds`, `ps1`, `n64`). To add your pack:
 
 1. Fork this repository and put your pack's folder and its zip (`<id>-<version>.zip`) in `plus/<console>/`.
 2. Add an entry to that console's `companions.json`:
