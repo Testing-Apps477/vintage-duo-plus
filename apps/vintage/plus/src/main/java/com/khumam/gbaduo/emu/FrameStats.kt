@@ -18,6 +18,7 @@ object FrameStats {
     @Volatile private var workSum = 0L
     @Volatile private var workCount = 0
     @Volatile private var late = 0
+    @Volatile private var since = 0L
     @Volatile private var rewindSum = 0L
     @Volatile private var pictureOutSum = 0L
 
@@ -138,9 +139,14 @@ object FrameStats {
         val wc = workCount
         if (cc == 0 || wc == 0) return null
         val ms = { nanos: Long -> nanos / 1e6 }
+        // Game frames run per second of real time: the game's speed (60 for most games at full speed, more while
+        // fast-forwarding).
+        val now = System.nanoTime()
+        val speed = if (since != 0L && now > since) cc * 1e9 / (now - since) else 0.0
+        since = now
         val lines = mutableListOf(
-            "%s %.1f ms  frame %.1f ms  late %d  (rewind %.1f  picture %.1f)".format(
-                label, ms(coreSum / cc), ms(workSum / wc), late, ms(rewindSum / wc), ms(pictureOutSum / wc),
+            "%s %.1f ms  frame %.1f ms  late %d  (rewind %.1f  picture %.1f)  game %.1f/s".format(
+                label, ms(coreSum / cc), ms(workSum / wc), late, ms(rewindSum / wc), ms(pictureOutSum / wc), speed,
             ),
         )
         val qc = queuedCount
