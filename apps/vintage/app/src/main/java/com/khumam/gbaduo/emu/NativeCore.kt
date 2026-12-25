@@ -46,6 +46,9 @@ object NativeCore {
     /** N64: a number that changes with each new picture in the video buffer (the same number, the same picture). */
     external fun pictureSerial(): Int
 
+    /** N64: how many game frames ago the picture in the video buffer was drawn (it comes back from the GPU late). */
+    external fun pictureAge(): Int
+
     /** DS and N64, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
     external fun skipNextReadback()
 

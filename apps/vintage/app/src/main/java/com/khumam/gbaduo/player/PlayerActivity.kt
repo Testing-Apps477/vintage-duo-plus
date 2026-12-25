@@ -962,6 +962,14 @@ class PlayerActivity : Activity() {
                     else "Smooth: every in-between picture is guessed", android.widget.Toast.LENGTH_SHORT).show()
                 showSmoothingMenu(done)
             }
+            val aggressive = settings.aggressive(this)
+            rows += "Aggressive smoothing (test): ${if (aggressive) "On" else "Off"}" to {
+                settings.setAggressive(this, !aggressive)
+                settings.apply(this, smoothingViews(gameView))
+                android.widget.Toast.makeText(this, if (!aggressive) "Smooths over everything, glitches included: to compare"
+                    else "Back to the normal smoothing", android.widget.Toast.LENGTH_SHORT).show()
+                showSmoothingMenu(done)
+            }
             if (Console.current == Console.N64) {
                 val camera = settings.camera(this)
                 rows += "Follow game camera: ${if (camera) "On" else "Off"}" to {

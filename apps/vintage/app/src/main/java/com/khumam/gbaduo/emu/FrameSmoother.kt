@@ -29,6 +29,8 @@ private const val GPU_DISJOINT = 0x8FBB
 /** The shortest gap between two frames that is smoothed, and the longest: longer is a pause, a load or a cut. */
 private const val MIN_INTERVAL = 1_000_000_000L / 125
 private const val MAX_INTERVAL = 1_000_000_000L / 6
+/** Aggressive (a test): gaps up to this long are smoothed too, so a game slowing to a few fps is still smoothed over. */
+private const val MAX_INTERVAL_AGGRESSIVE = 1_000_000_000L / 3
 
 private const val VERTEX = """#version 300 es
 in vec2 position;
@@ -275,6 +277,7 @@ uniform sampler2D uWb;
 uniform sampler2D uTorn;
 uniform float uT;
 uniform float uCrisp;
+uniform float uAggressive;
 uniform vec4 uValidA;
 uniform vec4 uValidB;
 in vec2 vUv;
@@ -309,7 +312,8 @@ void main() {
     vec3 held = uT < 0.5 ? a.rgb : b.rgb;
     // Crisp: torn sooner, and wherever neither moved frame is sure of its motion, the nearer real frame too.
     float unsure = uCrisp * (1.0 - smoothstep(0.05, 0.25, 2.0 * max(fa, fb)));
-    c = mix(c, held, max(smoothstep(mix(0.1, 0.05, uCrisp), mix(0.2, 0.12, uCrisp), torn), unsure));
+    // Aggressive (a test): the guess is kept even where the moved frames tore, never the real frame held.
+    c = mix(c, held, (1.0 - uAggressive) * max(smoothstep(mix(0.1, 0.05, uCrisp), mix(0.2, 0.12, uCrisp), torn), unsure));
     c = mix(c, plain.rgb, (1.0 - smoothstep(0.02, 0.05, still)) * smoothstep(0.04, 0.12, apart - still));
     o = vec4(c, 1.0);
 }
@@ -396,6 +400,13 @@ class FrameSmoother {
     /** Crisp look: the nearer real frame wherever the in-between guess is unsure, instead of the guess. */
     var crisp = false
 
+    /**
+     * A test look: smooths over what the normal look deliberately leaves alone. Longer gaps (a game dropping to a few
+     * fps), motion it is less sure of, stretched shapes, and places where the moved frames tore all get the guess
+     * instead of the real frame. More smoothing, and more visible mistakes. Off, nothing differs from the normal look.
+     */
+    var aggressive = false
+
     /** True when nothing new has come for a while (a pause, a menu): the newer frame is up and stays. */
     fun idle(now: Long): Boolean = have < 2 || now - newerAt > maxOf(interval, MIN_INTERVAL) * 2 + 150_000_000L
 
@@ -431,7 +442,7 @@ class FrameSmoother {
         // The pair is shown over the time between them: [at] comes from a steadied clock, so a 20 fps game's frames
         // are a steady 50 ms apart and a game that switches between 20 and 30 fps is followed frame by frame.
         val gap = at - newerAt
-        interval = if (have >= 1 && gap in MIN_INTERVAL..MAX_INTERVAL) gap else 0L
+        interval = if (have >= 1 && gap in MIN_INTERVAL..(if (aggressive) MAX_INTERVAL_AGGRESSIVE else MAX_INTERVAL)) gap else 0L
         val older = frames[0]
         frames[0] = frames[1]
         frames[1] = older
@@ -502,8 +513,13 @@ class FrameSmoother {
             GLES20.glUniform1f(loc(p, "uK"), if (k == 0) t else 1f - t)
             valid[k].let { GLES20.glUniform4f(loc(p, "uValid"), it[0], it[1], it[2], it[3]) }
             GLES20.glUniform2f(loc(p, "uFrameSize"), movedWidth.toFloat(), movedHeight.toFloat())
-            GLES20.glUniform2f(loc(p, "uStretch"), 0.15f, 0.6f)
-            GLES20.glUniform2f(loc(p, "uTrust"), low, high)
+            if (aggressive) {
+                GLES20.glUniform2f(loc(p, "uStretch"), 0.05f, 0.3f)
+                GLES20.glUniform2f(loc(p, "uTrust"), 0.4f, 1.2f)
+            } else {
+                GLES20.glUniform2f(loc(p, "uStretch"), 0.15f, 0.6f)
+                GLES20.glUniform2f(loc(p, "uTrust"), low, high)
+            }
             GLES30.glBindVertexArray(mesh)
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, meshCount, GLES20.GL_UNSIGNED_INT, 0)
             GLES30.glBindVertexArray(0)
@@ -530,7 +546,8 @@ class FrameSmoother {
         bind(c, "uWb", 3, moved[1], smooth = scaled)
         bind(c, "uTorn", 4, torn, smooth = true)
         GLES20.glUniform1f(loc(c, "uT"), t)
-        GLES20.glUniform1f(loc(c, "uCrisp"), if (crisp) 1f else 0f)
+        GLES20.glUniform1f(loc(c, "uCrisp"), if (crisp && !aggressive) 1f else 0f)
+        GLES20.glUniform1f(loc(c, "uAggressive"), if (aggressive) 1f else 0f)
         valid[0].let { GLES20.glUniform4f(loc(c, "uValidA"), it[0], it[1], it[2], it[3]) }
         valid[1].let { GLES20.glUniform4f(loc(c, "uValidB"), it[0], it[1], it[2], it[3]) }
         drawQuad(c)

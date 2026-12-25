@@ -132,6 +132,7 @@ struct CoreState {
     float videoCamera[CAMERA_VALUES]; /* the camera [video] was drawn with (GLideN64 only), when videoCameraSerial != 0 */
     uint32_t videoCameraSerial;
     uint32_t pictureSerial;       /* counts the pictures put into g.video */
+    uint64_t videoFrame;          /* the game frame (g.frameCounter) the picture in g.video was drawn in */
     uint32_t lastChanges;         /* GLideN64's change count at the last picture read back (see FrameCamera.h) */
     bool haveChanges;             /* lastChanges holds one: false after a state is loaded, so the next picture is read */
     const struct retro_hw_render_context_negotiation_interface_vulkan* negotiation;
@@ -361,6 +362,7 @@ static struct {
     unsigned w[READ_SLOTS], h[READ_SLOTS];
     float camera[READ_SLOTS][CAMERA_VALUES]; /* the camera each picture was drawn with, travelling with it */
     uint32_t cameraSerial[READ_SLOTS];
+    uint64_t frame[READ_SLOTS];   /* the game frame (g.frameCounter) each picture was drawn in */
     int next;
     int pending[READ_SLOTS];      /* the slots whose pictures are on their way, oldest first */
     int pendingCount;
@@ -389,19 +391,26 @@ static void take_pending_wait(bool wait) {
         }
         return;
     }
+    // Oldest first, one at a time: since repeated pictures aren't read back, each one is a new game frame, and
+    // skipping one (taking only the newest when two were done) showed as the game jumping ahead. Only when two or more
+    // are still queued behind it (the GPU fell behind) is a done one passed over, so the picture doesn't stay late.
     int i = -1;
-    while (g_read.pendingCount > 0) {
+    while (g_read.pendingCount > 0 && (i < 0 || g_read.pendingCount >= 2)) {
         int k = g_read.pending[0];
+        bool done = true;
         if (g_read.fence[k]) {
             GLenum r = glClientWaitSync(g_read.fence[k], wait ? GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 100000000ull : 0);
-            if (r == GL_TIMEOUT_EXPIRED && !wait) break;
-            glDeleteSync(g_read.fence[k]);
-            g_read.fence[k] = 0;
+            done = r != GL_TIMEOUT_EXPIRED || wait;
+            if (done) {
+                glDeleteSync(g_read.fence[k]);
+                g_read.fence[k] = 0;
+            }
         }
-        wait = false;
+        if (!done) break;
         memmove(g_read.pending, g_read.pending + 1, (size_t) (g_read.pendingCount - 1) * sizeof(int));
         g_read.pendingCount--;
         i = k;
+        wait = false;
     }
     if (i < 0 || !g.video) return;
     unsigned width = g_read.w[i], height = g_read.h[i];
@@ -418,6 +427,7 @@ static void take_pending_wait(bool wait) {
         g.videoH = height;
         g.presented = true;
         g.pictureSerial++;
+        g.videoFrame = g_read.frame[i];
         memcpy(g.videoCamera, g_read.camera[i], sizeof(g.videoCamera));
         g.videoCameraSerial = g_read.cameraSerial[i];
     }
@@ -456,6 +466,7 @@ static void read_frame(unsigned width, unsigned height) {
     g_read.w[i] = width;
     g_read.h[i] = height;
     g_read.cameraSerial[i] = g.api.frame_camera ? g.api.frame_camera(g_read.camera[i]) : 0;
+    g_read.frame[i] = g.frameCounter;
     g_read.pending[g_read.pendingCount++] = i;
 }
 
@@ -1150,6 +1161,15 @@ Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jint
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_framePresented(JNIEnv* env, jobject thiz) {
     return g.presented ? JNI_TRUE : JNI_FALSE;
+}
+
+/* How many game frames ago the picture in videoBuffer was drawn (it comes back from the GPU a frame or more late):
+ * the smoothing times each picture by when the game drew it, not by when it came back. */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_pictureAge(JNIEnv* env, jobject thiz) {
+    if (g.vulkan || g.frameCounter == 0 || g.videoFrame >= g.frameCounter) return 0;
+    uint64_t age = g.frameCounter - 1 - g.videoFrame;
+    return (jint) (age > 8 ? 8 : age);
 }
 
 /* A number that changes with each new picture put into videoBuffer: the same number means the same picture. */
