@@ -22,6 +22,11 @@ private const val LEVELS = 4
 /** Floats in one frame's camera (see NativeCore.frameCamera): the 4x4 projection, the viewport, the frame buffer's size. */
 const val CAMERA_VALUES = 22
 
+/** The PS1 scene's own motion (see NativeCore.sceneMotion): two of these, older to newer and newer to older. */
+private const val SCENE_MOTION_WIDTH = 160
+private const val SCENE_MOTION_HEIGHT = 120
+const val SCENE_MOTION_BYTES = SCENE_MOTION_WIDTH * SCENE_MOTION_HEIGHT * 4 * 2
+
 /** GL_EXT_disjoint_timer_query's names (not in GLES30). */
 private const val TIME_ELAPSED = 0x88BF
 private const val GPU_DISJOINT = 0x8FBB
@@ -69,6 +74,32 @@ vec2 decodeH(vec4 e) {
 }
 """
 
+// What the game itself says of a pixel's motion (PS1 on SwanStation, see NativeCore.sceneMotion): uShapes for this frame's
+// pixels, uBack for the other's. shapeHidden: the two disagree there because something else is in front of it in the other
+// frame, so the pictures not matching doesn't mean the motion is wrong.
+private const val SHAPES = """
+uniform sampler2D uShapes;
+uniform sampler2D uBack;
+uniform int uUseShapes;
+bool shapeAt(sampler2D f, vec2 q, out vec2 h) {
+    vec4 m = floor(texture(f, q / uWork) * 255.0 + 0.5);
+    h = (vec2(m.r * 256.0 + m.g, m.b * 256.0 + m.a) - 32768.0) / 16384.0 * uWork;
+    return uUseShapes == 1 && m.r + m.g + m.b + m.a > 0.0;
+}
+bool shapeHidden(vec2 q, vec2 h) {
+    vec2 back;
+    if (!shapeAt(uBack, q + h, back) || length(h + back) <= 1.5) return false;
+    // Not on a shape's edge, where this pixel may belong to the one beside it.
+    vec2 cell = uWork / vec2(textureSize(uShapes, 0));
+    for (int k = 0; k < 4; k++) {
+        vec2 side = k < 2 ? vec2(float(k * 2 - 1), 0.0) : vec2(0.0, float(k * 2 - 5));
+        vec2 beside;
+        if (shapeAt(uShapes, q + side * cell, beside) && length(beside - h) > 3.0) return false;
+    }
+    return true;
+}
+"""
+
 // The motion of each pixel of one frame to the other, at one level of the search (level uLod: work pixels in
 // blocks of 2^uLod). uKa / uKb say which frame the pixel is in: (0, 1) a pixel of the older frame and where it went
 // in the newer one, (1, 0) a pixel of the newer frame and where it was in the older one. Each pixel starts from the
@@ -95,7 +126,7 @@ uniform float uLambda;
 uniform float uKa;
 uniform float uKb;
 out vec4 o;
-""" + CODEC + """
+""" + CODEC + SHAPES + """
 float cost(vec2 q, vec2 h) {
     float s = exp2(uLod);
     float sad = 0.0;
@@ -141,6 +172,13 @@ void main() {
         if (e < bestCost) { bestCost = e; best = c[k]; }
     }
     vec2 centre = best;
+    // Where the game itself moved the shape here (PS1 on SwanStation): that is what happened, so it is taken unless
+    // the two frames plainly disagree (a shape drawn over by something the game didn't tell of).
+    vec2 told;
+    if (shapeAt(uShapes, q, told) && (cost(q, told) < bestCost + 0.08 || shapeHidden(q, told))) {
+        o = encodeH(told);
+        return;
+    }
     for (int dy = -uRadius; dy <= uRadius; dy++) {
         for (int dx = -uRadius; dx <= uRadius; dx++) {
             if (dx == 0 && dy == 0) continue;
@@ -166,7 +204,7 @@ uniform vec2 uWork;
 uniform float uKa;
 uniform float uKb;
 out vec4 o;
-""" + CODEC + """
+""" + CODEC + SHAPES + """
 vec2 at(sampler2D f, vec2 q) { return decodeH(texelFetch(f, clamp(ivec2(floor(q)), ivec2(0), uSize - 1), 0)); }
 void main() {
     vec2 q = gl_FragCoord.xy;
@@ -177,9 +215,17 @@ void main() {
         sad += abs(textureLod(uLuma, (p + h * uKa) / uWork, 0.0).r - textureLod(uLuma, (p + h * uKb) / uWork, 0.0).g);
     }
     sad /= 25.0;
+    // The game's own word for it (see SHAPES): the patch reaches over the shape's edge onto what moved otherwise, which
+    // made every outline look doubtful, so only the pixel itself is compared.
+    vec2 told;
+    bool known = shapeAt(uShapes, q, told) && length(told - h) < 0.1;
+    if (known) sad = min(sad, abs(textureLod(uLuma, (q + h * uKa) / uWork, 0.0).r - textureLod(uLuma, (q + h * uKb) / uWork, 0.0).g));
     vec2 back = at(uOther, q + h);
     float miss = length(h + back);
-    o = vec4(clamp(sad * 6.0 + max(miss - 0.75, 0.0) * 0.25, 0.0, 1.0), 0.0, 0.0, 1.0);
+    float doubt = clamp(sad * 6.0 + max(miss - 0.75, 0.0) * 0.25, 0.0, 1.0);
+    // Hidden in the other frame, but its motion is known: behind what hides it, and still far better than a guess.
+    if (known && shapeHidden(q, h)) doubt = min(doubt, 0.5);
+    o = vec4(doubt, 0.0, 0.0, 1.0);
 }
 """
 
@@ -278,6 +324,9 @@ uniform sampler2D uTorn;
 uniform float uT;
 uniform float uCrisp;
 uniform float uAggressive;
+uniform sampler2D uShapes;
+uniform sampler2D uBack;
+uniform int uUseShapes;
 uniform vec4 uValidA;
 uniform vec4 uValidB;
 in vec2 vUv;
@@ -313,9 +362,26 @@ void main() {
     // Crisp: torn sooner, and wherever neither moved frame is sure of its motion, the nearer real frame too.
     float unsure = uCrisp * (1.0 - smoothstep(0.05, 0.25, 2.0 * max(fa, fb)));
     // Aggressive (a test): the guess is kept even where the moved frames tore, never the real frame held.
-    c = mix(c, held, (1.0 - uAggressive) * max(smoothstep(mix(0.1, 0.05, uCrisp), mix(0.2, 0.12, uCrisp), torn), unsure));
+    // Nor where the game told how both frames' shapes moved (see SHAPES): there the motion isn't a guess.
+    bool told = uUseShapes == 1 && dot(texture(uShapes, vUv), vec4(1.0)) > 0.0 && dot(texture(uBack, vUv), vec4(1.0)) > 0.0;
+    c = mix(c, held, (told ? 0.0 : 1.0 - uAggressive) * max(smoothstep(mix(0.1, 0.05, uCrisp), mix(0.2, 0.12, uCrisp), torn), unsure));
     c = mix(c, plain.rgb, (1.0 - smoothstep(0.02, 0.05, still)) * smoothstep(0.04, 0.12, apart - still));
     o = vec4(c, 1.0);
+}
+"""
+
+// What changed over the scene between two pictures (a menu, a cursor), put into the older frame of the pair too, so it
+// shows at once and stays put while the scene under it is still on its way to the newer frame.
+private const val PATCH = """#version 300 es
+precision highp float;
+uniform sampler2D uWas;
+uniform sampler2D uNow;
+out vec4 o;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 now = texelFetch(uNow, p, 0);
+    if (now.rgb == texelFetch(uWas, p, 0).rgb) discard;
+    o = now;
 }
 """
 
@@ -337,12 +403,15 @@ class FrameSmoother {
     private var meshProgram = 0
     private var composeProgram = 0
     private var tornProgram = 0
+    private var patchProgram = 0
     // Where each frame's picture really is (u0, v0, u1, v1), inside any black border the game draws around it.
     private val valid = arrayOf(floatArrayOf(0f, 0f, 1f, 1f), floatArrayOf(0f, 0f, 1f, 1f))
     private var failed = false
     private var linear = 0              // a sampler: the two frames read smoothly between their pixels
 
     private val frames = IntArray(2)    // [0]: the older frame (A), [1]: the newer (B)
+    private var spare = 0               // the next picture over the same scene goes here (see [overlay])
+    private var patchFbo = 0
     private var frameWidth = 0
     private var frameHeight = 0
     private var have = 0                // how many of the two frames hold a picture
@@ -389,6 +458,10 @@ class FrameSmoother {
     private val cameraMove = arrayOf(FloatArray(9), FloatArray(9))
     private var cameraMoveOk = false
 
+    // How the shapes the game drew moved between the two frames, both ways, when it said (shapesOk).
+    private val shapes = IntArray(2)
+    private var shapesOk = false
+
     private var newerAt = 0L            // when the newer frame came
     private var interval = 0L           // the gap between the two frames; 0: don't smooth between them
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -419,10 +492,10 @@ class FrameSmoother {
 
     /** A new GL context: every object of the old one is gone. */
     fun contextLost() {
-        lumaProgram = 0; flowProgram = 0; checkProgram = 0; meshProgram = 0; composeProgram = 0; tornProgram = 0
-        frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0)
+        lumaProgram = 0; flowProgram = 0; checkProgram = 0; meshProgram = 0; composeProgram = 0; tornProgram = 0; patchProgram = 0
+        frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0); shapes.fill(0)
         for (a in listOf(found, foundFbos, last, lastFbos, doubt, doubtFbos, moved, movedFbos)) a.fill(0)
-        luma = 0; lumaFbo = 0; out = 0; outFbo = 0; torn = 0; tornFbo = 0; linear = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
+        luma = 0; lumaFbo = 0; out = 0; outFbo = 0; torn = 0; tornFbo = 0; spare = 0; patchFbo = 0; linear = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
         queries.fill(0); pending.fill(false); timing = false
         locations.clear()
         frameWidth = 0; frameHeight = 0; workWidth = 0; workHeight = 0
@@ -434,7 +507,7 @@ class FrameSmoother {
      * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (System.nanoTime).
      * Returns false when smoothing can't run here (no ES 3, a shader that won't build): show frames as they are.
      */
-    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long, camera: FloatArray? = null): Boolean {
+    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long, camera: FloatArray? = null, motion: ByteBuffer? = null): Boolean {
         if (failed || !setUp()) return false
         if (width != frameWidth || height != frameHeight) {
             if (!allocate(width, height)) { failed = true; return false }
@@ -455,6 +528,16 @@ class FrameSmoother {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
         pixels.clear()
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        shapesOk = motion != null
+        if (motion != null) for (d in 0..1) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, shapes[d])
+            motion.clear()
+            motion.position(d * SCENE_MOTION_BYTES / 2)
+            GLES20.glTexSubImage2D(
+                GLES20.GL_TEXTURE_2D, 0, 0, 0, SCENE_MOTION_WIDTH, SCENE_MOTION_HEIGHT,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, motion,
+            )
+        }
         newerAt = at
         have = (have + 1).coerceAtMost(2)
         collectTimes()
@@ -464,6 +547,33 @@ class FrameSmoother {
             endTimer(0, timed)
         } else lastValid = false
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        return true
+    }
+
+    /**
+     * The newest frame again with only what is drawn over the scene changed ([pixels], as [push] takes them): it shows
+     * at once, and the scene keeps moving between the two frames as it was. Returns false as [push] does.
+     */
+    fun overlay(pixels: ByteBuffer, width: Int, height: Int, at: Long): Boolean {
+        if (have == 0 || width != frameWidth || height != frameHeight) return push(pixels, width, height, at)
+        if (failed) return false
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, spare)
+        pixels.clear()
+        GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+        if (have == 2) {
+            withPlainState {
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, patchFbo)
+                GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, frames[0], 0)
+                GLES20.glViewport(0, 0, width, height)
+                GLES20.glUseProgram(patchProgram)
+                bind(patchProgram, "uWas", 0, frames[1])
+                bind(patchProgram, "uNow", 1, spare)
+                drawQuad(patchProgram)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            }
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        }
+        spare = frames[1].also { frames[1] = spare }
         return true
     }
 
@@ -545,6 +655,9 @@ class FrameSmoother {
         bind(c, "uWa", 2, moved[0], smooth = scaled)
         bind(c, "uWb", 3, moved[1], smooth = scaled)
         bind(c, "uTorn", 4, torn, smooth = true)
+        bind(c, "uShapes", 5, shapes[0])
+        bind(c, "uBack", 6, shapes[1])
+        GLES20.glUniform1i(loc(c, "uUseShapes"), if (shapesOk) 1 else 0)
         GLES20.glUniform1f(loc(c, "uT"), t)
         GLES20.glUniform1f(loc(c, "uCrisp"), if (crisp && !aggressive) 1f else 0f)
         GLES20.glUniform1f(loc(c, "uAggressive"), if (aggressive) 1f else 0f)
@@ -643,6 +756,9 @@ class FrameSmoother {
             GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
             GLES20.glUniform1f(loc(p, "uKa"), if (d == 0) 0f else 1f)
             GLES20.glUniform1f(loc(p, "uKb"), if (d == 0) 1f else 0f)
+            bind(p, "uShapes", 3, shapes[d])
+            bind(p, "uBack", 4, shapes[1 - d])
+            GLES20.glUniform1i(loc(p, "uUseShapes"), if (shapesOk) 1 else 0)
             drawQuad(p)
         }
         // What was found becomes the last found: shown now, and the next pair's first guess.
@@ -673,6 +789,9 @@ class FrameSmoother {
         GLES20.glUniform1i(loc(p, "uUsePrev"), if (lastValid) 1 else 0)
         GLES20.glUniformMatrix3fv(loc(p, "uCamera"), 1, false, cameraMove[direction], 0)
         GLES20.glUniform1i(loc(p, "uUseCamera"), if (cameraMoveOk) 1 else 0)
+        bind(p, "uShapes", 3, shapes[direction])
+        bind(p, "uBack", 4, shapes[1 - direction])
+        GLES20.glUniform1i(loc(p, "uUseShapes"), if (shapesOk) 1 else 0)
         GLES20.glUniform1f(loc(p, "uLod"), lod.toFloat())
         GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
         GLES20.glUniform1f(loc(p, "uStep"), step)
@@ -782,6 +901,7 @@ class FrameSmoother {
         checkProgram = build(CHECK, "check")
         meshProgram = build(MESH, "mesh", MESH_VERTEX)
         tornProgram = build(TORN, "torn")
+        patchProgram = build(PATCH, "patch")
         composeProgram = build(COMPOSE, "compose")
         val samplers = IntArray(1)
         GLES30.glGenSamplers(1, samplers, 0)
@@ -793,7 +913,7 @@ class FrameSmoother {
         timing = GLES20.glGetString(GLES20.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
         if (timing) GLES30.glGenQueries(2, queries, 0)
         pending.fill(false)
-        if (lumaProgram == 0 || flowProgram == 0 || checkProgram == 0 || meshProgram == 0 || tornProgram == 0 || composeProgram == 0) {
+        if (lumaProgram == 0 || flowProgram == 0 || checkProgram == 0 || meshProgram == 0 || tornProgram == 0 || patchProgram == 0 || composeProgram == 0) {
             failed = true
             composeProgram = 0
             return false
@@ -816,7 +936,7 @@ class FrameSmoother {
             levelHeight[l] = (workHeight shr l).coerceAtLeast(1)
         }
 
-        val count = 4 + LEVELS * 2 + 6 + 1 + 2 + 1
+        val count = 4 + LEVELS * 2 + 6 + 1 + 2 + 1 + 1 + 2
         val ids = IntArray(count)
         GLES20.glGenTextures(count, ids, 0)
         var n = 0
@@ -826,9 +946,13 @@ class FrameSmoother {
         zero = ids[n++]
         moved[0] = ids[n++]; moved[1] = ids[n++]
         torn = ids[n++]
+        spare = ids[n++]
+        shapes[0] = ids[n++]; shapes[1] = ids[n++]
         // Nearest, like the game's own texture, since either frame may be shown as it is; the passes read them
         // through [linear].
         for (f in frames) texture(f, width, height)
+        texture(spare, width, height)
+        for (s in shapes) texture(s, SCENE_MOTION_WIDTH, SCENE_MOTION_HEIGHT)
         texture(out, width, height)
         for (m in moved) texture(m, movedWidth, movedHeight)
         texture(torn, workWidth, workHeight)
@@ -853,7 +977,7 @@ class FrameSmoother {
         GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, movedWidth, movedHeight)
         GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, 0)
 
-        val fboCount = 2 + LEVELS * 2 + 6 + 2 + 1
+        val fboCount = 2 + LEVELS * 2 + 6 + 2 + 1 + 1
         val fbos = IntArray(fboCount)
         GLES20.glGenFramebuffers(fboCount, fbos, 0)
         n = 0
@@ -862,6 +986,7 @@ class FrameSmoother {
         for (d in 0..1) { foundFbos[d] = fbos[n++]; lastFbos[d] = fbos[n++]; doubtFbos[d] = fbos[n++] }
         movedFbos[0] = fbos[n++]; movedFbos[1] = fbos[n++]
         tornFbo = fbos[n++]
+        patchFbo = fbos[n++]
         var ok = attach(lumaFbo, luma) && attach(outFbo, out)
         for (k in pyramid.indices) ok = ok && attach(pyramidFbos[k], pyramid[k])
         for (d in 0..1) ok = ok && attach(foundFbos[d], found[d]) && attach(lastFbos[d], last[d]) && attach(doubtFbos[d], doubt[d])
@@ -896,18 +1021,18 @@ class FrameSmoother {
     }
 
     private fun release() {
-        val textures = (intArrayOf(frames[0], frames[1], luma, out, zero, torn) + pyramid + found + last + doubt + moved)
+        val textures = (intArrayOf(frames[0], frames[1], spare, luma, out, zero, torn) + pyramid + found + last + doubt + moved + shapes)
             .filter { it != 0 }
         if (textures.isNotEmpty()) GLES20.glDeleteTextures(textures.size, textures.toIntArray(), 0)
-        val fbos = (intArrayOf(lumaFbo, outFbo, tornFbo) + pyramidFbos + foundFbos + lastFbos + doubtFbos + movedFbos)
+        val fbos = (intArrayOf(lumaFbo, outFbo, tornFbo, patchFbo) + pyramidFbos + foundFbos + lastFbos + doubtFbos + movedFbos)
             .filter { it != 0 }
         if (fbos.isNotEmpty()) GLES20.glDeleteFramebuffers(fbos.size, fbos.toIntArray(), 0)
         if (depth != 0) GLES20.glDeleteRenderbuffers(1, intArrayOf(depth), 0)
         if (mesh != 0) GLES30.glDeleteVertexArrays(1, intArrayOf(mesh), 0)
         if (meshIndices != 0) GLES20.glDeleteBuffers(1, intArrayOf(meshIndices), 0)
-        frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0)
+        frames.fill(0); pyramid.fill(0); pyramidFbos.fill(0); shapes.fill(0)
         for (a in listOf(found, foundFbos, last, lastFbos, doubt, doubtFbos, moved, movedFbos)) a.fill(0)
-        luma = 0; out = 0; lumaFbo = 0; outFbo = 0; torn = 0; tornFbo = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
+        luma = 0; out = 0; lumaFbo = 0; outFbo = 0; torn = 0; tornFbo = 0; spare = 0; patchFbo = 0; zero = 0; depth = 0; mesh = 0; meshIndices = 0
     }
 
     private fun texture(id: Int, width: Int, height: Int) {

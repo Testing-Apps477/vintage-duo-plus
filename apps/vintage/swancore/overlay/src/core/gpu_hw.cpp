@@ -1,4 +1,5 @@
 #include "gpu_hw.h"
+#include "scene_motion.h"
 #include "texture_replacements.h"
 #include "common/state_wrapper.h"
 #include "cpu_core.h"
@@ -806,6 +807,20 @@ void GPU_HW::LoadVertices()
         }
       }
 
+      if (g_scene_motion.IsEnabled() && (max_x - min_x) < MAX_PRIMITIVE_WIDTH && (max_y - min_y) < MAX_PRIMITIVE_HEIGHT)
+      {
+        int32_t shape_x[4], shape_y[4];
+        uint64_t look = textured ? texpage : ~UINT64_C(0);
+        for (uint32_t i = 0; i < num_vertices; i++)
+        {
+          shape_x[i] = native_vertex_positions[i][0];
+          shape_y[i] = native_vertex_positions[i][1];
+          // A textured shape's colours are often its lighting, which changes as it turns.
+          look = SceneMotion::Mix(look, textured ? native_texcoords[i] : vertices[i].color);
+        }
+        g_scene_motion.AddShape(shape_x, shape_y, num_vertices, look, !rc.transparency_enable);
+      }
+
       if (m_sw_renderer)
       {
         GPUBackendDrawPolygonCommand* cmd = m_sw_renderer->NewDrawPolygonCommand(num_vertices);
@@ -913,6 +928,16 @@ void GPU_HW::LoadVertices()
 
       IncludeDrawnRectangle(clip_left, clip_right, clip_top, clip_bottom);
       AddDrawRectangleTicks(clip_right - clip_left, clip_bottom - clip_top, rc.texture_enable, rc.transparency_enable);
+
+      if (g_scene_motion.IsEnabled())
+      {
+        const int32_t shape_x[4] = {pos_x, pos_x + rectangle_width, pos_x, pos_x + rectangle_width};
+        const int32_t shape_y[4] = {pos_y, pos_y, pos_y + rectangle_height, pos_y + rectangle_height};
+        uint64_t look = SceneMotion::Mix(static_cast<uint64_t>(rectangle_width) << 32 | static_cast<uint32_t>(rectangle_height),
+                                         rc.texture_enable ? texpage : ~UINT64_C(0));
+        look = SceneMotion::Mix(look, rc.texture_enable ? (orig_tex_left | orig_tex_top << 8) : color);
+        g_scene_motion.AddShape(shape_x, shape_y, 4, look, !rc.transparency_enable);
+      }
 
       if (m_sw_renderer)
       {

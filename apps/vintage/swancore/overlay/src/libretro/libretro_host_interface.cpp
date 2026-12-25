@@ -11,6 +11,7 @@
 #include "core/gpu.h"
 #include "core/pad.h"
 #include "core/save_state_version.h"
+#include "core/scene_motion.h"
 #include "core/system.h"
 #include "core/texture_replacements.h"
 #include "libretro_audio_stream.h"
@@ -242,6 +243,23 @@ RETRO_API void retro_set_input_poll(retro_input_poll_t f)
 extern "C" RETRO_API void retro_hd_textures_folder(const char* folder)
 {
   g_texture_replacements.SetSourceDirectory(folder ? folder : "");
+}
+
+// Not libretro: how the scene moved (see SceneMotion), between frames. While it is off nothing is kept.
+extern "C" RETRO_API void retro_scene_motion_enable(bool enabled)
+{
+  g_scene_motion.SetEnabled(enabled);
+}
+
+extern "C" RETRO_API unsigned retro_scene_motion_serial(void)
+{
+  return g_scene_motion.GetSerial();
+}
+
+// SceneMotion::CELLS texels of 4 bytes.
+extern "C" RETRO_API const void* retro_scene_motion(int direction)
+{
+  return g_scene_motion.GetMotion(direction);
 }
 
 RETRO_API void retro_set_input_state(retro_input_state_t f)
@@ -1002,6 +1020,9 @@ bool HostInterface::retro_unserialize(const void* data, size_t size)
   const uint64_t data_end = static_cast<uint64_t>(state_header.offset_to_data) + state_header.data_uncompressed_size;
   if (data_end > size)
     return false;
+
+  // What was drawn before the jump says nothing about what comes after it.
+  g_scene_motion.Reset();
 
   DiskControlInfo& info = m_disk_control_info;
   uint32_t selected_index = info.image_index;

@@ -1,4 +1,5 @@
 #include "gpu_hw_vulkan.h"
+#include "scene_motion.h"
 #include "common/log.h"
 #include "common/state_wrapper.h"
 #include "common/thread_priority.h"
@@ -3134,6 +3135,12 @@ void GPU_HW_Vulkan::ClearDisplay()
 void GPU_HW_Vulkan::UpdateDisplay()
 {
   GPU_HW::UpdateDisplay();
+  if (g_scene_motion.IsEnabled() && !IsDisplayDisabled())
+  {
+    g_scene_motion.Show({m_crtc_state.display_vram_left, m_crtc_state.display_vram_top, m_crtc_state.display_vram_width,
+                         m_crtc_state.display_vram_height, m_crtc_state.display_origin_left, m_crtc_state.display_origin_top,
+                         m_crtc_state.display_width, m_crtc_state.display_height});
+  }
   EndRenderPass();
   UpdateHDTextures();
 
@@ -3386,6 +3393,7 @@ void GPU_HW_Vulkan::UpdateVRAM(uint32_t x, uint32_t y, uint32_t width, uint32_t 
 void GPU_HW_Vulkan::CopyVRAM(uint32_t src_x, uint32_t src_y, uint32_t dst_x, uint32_t dst_y, uint32_t width, uint32_t height)
 {
   VkCommandBuffer cmdbuf = g_vulkan_context->GetCurrentCommandBuffer();
+  g_scene_motion.Copy(src_x, src_y, dst_x, dst_y, width, height);
   if (IsUsingSoftwareRendererForReadbacks())
     CopySoftwareRendererVRAM(src_x, src_y, dst_x, dst_y, width, height);
 
