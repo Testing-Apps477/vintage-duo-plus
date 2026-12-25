@@ -428,15 +428,19 @@ class EmuThread(
             // One pass runs [speed] frames (one picture shown) in one frame's time: fast-forward is [speed] times as
             // fast. Each pass used to get 1/speed of a frame too, which made 2x run at 4x and its sound break up.
             nextFrameAt += frameNanos
-            val sleepNanos = nextFrameAt - System.nanoTime()
-            if (sleepNanos > 0) {
-                Thread.sleep(sleepNanos / 1_000_000, (sleepNanos % 1_000_000).toInt())
-            } else if (console != Console.N64 || -sleepNanos > CATCH_UP_FRAMES * frameNanos) {
-                nextFrameAt = System.nanoTime()
+            val now = System.nanoTime()
+            val behind = now - nextFrameAt
+            if (behind > 0 && (console != Console.N64 || behind > CATCH_UP_FRAMES * frameNanos)) {
+                nextFrameAt = now
+            } else {
+                // N64: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones, as long
+                // as it is less than [CATCH_UP_FRAMES] behind: dropping the lost time made the game a little slow
+                // after each hitch and the sound ran dry. They still get 4/5 of a frame each, so making up is at most
+                // 1.25x, not a burst of frames as fast as they run (which showed as the game speeding up).
+                val wakeAt = if (behind > 0) workStart + frameNanos * 4 / 5 else nextFrameAt
+                val sleepNanos = wakeAt - now
+                if (sleepNanos > 0) Thread.sleep(sleepNanos / 1_000_000, (sleepNanos % 1_000_000).toInt())
             }
-            // N64: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones running
-            // without a pause, as long as it is less than [CATCH_UP_FRAMES] behind: dropping the lost time made the
-            // game a little slow after each hitch and the sound, which can't stretch that far, ran dry.
         }
 
         writeAutoState() // before the core is unloaded
