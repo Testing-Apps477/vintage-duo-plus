@@ -90,6 +90,13 @@ object NativeCore {
     /** Direct RGBA8888 buffer holding the last frame (the DS's top screen), [frameWidth] x [frameHeight] with no row padding, valid until the next [unload]. */
     external fun videoBuffer(): ByteBuffer?
 
+    /**
+     * N64 on GLideN64, emu thread: the camera the picture in [videoBuffer] was drawn with, into [out] ([CAMERA_VALUES]
+     * floats: the 4x4 projection, the viewport's scale and offset, the frame buffer's size). A number that changes with
+     * each new camera, or 0 when there is none (ParaLLEl-RDP, or a picture with no 3D in it).
+     */
+    external fun frameCamera(out: FloatArray): Int
+
     /** The last frame's width in [videoBuffer] (SNES hi-res: 512; DS: 256 times the OpenGL renderer's scale); 0 without a game. */
     external fun frameWidth(): Int
 

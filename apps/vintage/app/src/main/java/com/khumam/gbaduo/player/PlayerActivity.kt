@@ -960,6 +960,16 @@ class PlayerActivity : Activity() {
                     else "Smooth: every in-between picture is guessed", android.widget.Toast.LENGTH_SHORT).show()
                 showSmoothingMenu(done)
             }
+            if (Console.current == Console.N64) {
+                val camera = settings.camera(this)
+                rows += "Follow game camera: ${if (camera) "On" else "Off"}" to {
+                    settings.setCamera(this, !camera)
+                    settings.apply(this, smoothingViews(gameView))
+                    android.widget.Toast.makeText(this, if (!camera) "Uses the game's own camera turns (needs Renderer: GLideN64)"
+                        else "Motion guessed from the pictures only", android.widget.Toast.LENGTH_SHORT).show()
+                    showSmoothingMenu(done)
+                }
+            }
         }
         rows += "Motion matching: ${settings.strengths[strength]}" to {
             settings.setStrength(this, (strength + 1) % settings.strengths.size)

@@ -105,6 +105,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private var readyDistinctSeq = 0L   // the last of those that wasn't a repeat of the one before, and when it came
     private var readyDistinctNanos = 0L
     private var readyDistinctChange = 1f  // how much of it changed (0 to 1)
+    // The camera that frame was drawn with (N64 on GLideN64, see NativeCore.frameCamera), when readyDistinctCameraOk.
+    private val readyDistinctCamera = FloatArray(CAMERA_VALUES)
+    private var readyDistinctCameraOk = false
 
     // Frame smoothing (see [FrameSmoother]). The fingerprint is a sample of the last frame's pixels (emu thread only).
     @Volatile private var smoothing = false
@@ -141,9 +144,12 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      * refreshes a second (60 or 120, as the screen allows) and [strength] (0 careful, 1 normal, 2 bold) is how readily
      * a found motion is trusted. Thread-safe.
      */
-    fun setSmoothing(on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false, crisp: Boolean = false) {
+    fun setSmoothing(
+        on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false, crisp: Boolean = false, camera: Boolean = false,
+    ) {
         renderer.smoothStrength = strength
         renderer.smoothCrisp = crisp
+        wantsCamera = on && camera && !sprites
         renderer.smoothSprites = sprites
         smoothRate = rate.toFloat()
         smoothing = on
@@ -154,6 +160,10 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     }
 
     val smoothingOn: Boolean get() = smoothing
+
+    /** 3D smoothing follows the game's own camera: the emu thread hands each frame's camera to [postFrame]. */
+    @Volatile var wantsCamera = false
+        private set
 
     /** Draw at every screen refresh (smoothing has in-between pictures to show) or only when a frame comes. */
     private fun setContinuous(on: Boolean) {
@@ -209,7 +219,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      * Call from the emu thread after each frame, with the size the core drew it at ([NativeCore.frameWidth] x
      * [NativeCore.frameHeight]); keeps a copy of it and schedules a redraw on the GL thread.
      */
-    fun postFrame(textureWidth: Int, textureHeight: Int) {
+    fun postFrame(textureWidth: Int, textureHeight: Int, camera: FloatArray? = null) {
         val source = frameBuffer
         val (width, height) = renderer.videoSize
         val bytes = textureWidth * textureHeight * 4
@@ -239,6 +249,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     readyDistinctSeq = readySeq
                     readyDistinctNanos = now
                     readyDistinctChange = change
+                    readyDistinctCameraOk = camera != null
+                    if (camera != null) camera.copyInto(readyDistinctCamera, 0, 0, CAMERA_VALUES)
                 }
             }
             if (smooth && distinct) setContinuous(true)
@@ -375,6 +387,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         private var glDistinctSeq = 0L
         private var glDistinctNanos = 0L
         private var glDistinctChange = 1f
+        private val glDistinctCamera = FloatArray(CAMERA_VALUES)
+        private var glDistinctCameraOk = false
         private val drawClock = SteadyClock()
 
         // Size of the frame onDrawFrame last uploaded (GL thread only).
@@ -569,6 +583,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     glDistinctSeq = readyDistinctSeq
                     glDistinctNanos = readyDistinctNanos
                     glDistinctChange = readyDistinctChange
+                    glDistinctCameraOk = readyDistinctCameraOk
+                    if (glDistinctCameraOk) readyDistinctCamera.copyInto(glDistinctCamera)
                 }
             }
             val buffer = glFrame ?: return
@@ -615,7 +631,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     } else {
                         smoother3d.strength = smoothStrength
                         smoother3d.crisp = smoothCrisp
-                        smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
+                        smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos, glDistinctCamera.takeIf { glDistinctCameraOk })
                     }
                     FrameStats.smoothPush()
                 }

@@ -63,6 +63,8 @@
 
 #define MAX_OPTIONS 192
 
+#define CAMERA_VALUES 22
+
 struct LibretroApi {
     void* handle;
     void (*init)(void);
@@ -87,6 +89,7 @@ struct LibretroApi {
     void (*unload_game)(void);
     void* (*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
+    uint32_t (*frame_camera)(float*);   /* ours, in GLideN64 (may be missing): see FrameCamera.h */
 };
 
 struct Gl {
@@ -125,6 +128,8 @@ struct CoreState {
     bool skipReadback;            /* the next frame isn't shown: don't read its picture back */
     bool readThisRun;             /* the last retro_run started a picture's copy back */
     bool vulkan;                  /* ParaLLEl-RDP on Vulkan (as Gopher64), not GLideN64 on OpenGL ES */
+    float videoCamera[CAMERA_VALUES]; /* the camera [video] was drawn with (GLideN64 only), when videoCameraSerial != 0 */
+    uint32_t videoCameraSerial;
     const struct retro_hw_render_context_negotiation_interface_vulkan* negotiation;
 };
 
@@ -348,6 +353,8 @@ static struct {
     size_t size[READ_SLOTS];
     GLsync fence[READ_SLOTS];
     unsigned w[READ_SLOTS], h[READ_SLOTS];
+    float camera[READ_SLOTS][CAMERA_VALUES]; /* the camera each picture was drawn with, travelling with it */
+    uint32_t cameraSerial[READ_SLOTS];
     int next;
     int pending;                  /* the slot whose picture is on its way, or -1 */
 } g_read = {.pending = -1};
@@ -395,6 +402,8 @@ static void take_pending(void) {
         g.videoW = width;
         g.videoH = height;
         g.presented = true;
+        memcpy(g.videoCamera, g_read.camera[i], sizeof(g.videoCamera));
+        g.videoCameraSerial = g_read.cameraSerial[i];
     }
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 }
@@ -427,6 +436,7 @@ static void read_frame(unsigned width, unsigned height) {
     glFlush();
     g_read.w[i] = width;
     g_read.h[i] = height;
+    g_read.cameraSerial[i] = g.api.frame_camera ? g.api.frame_camera(g_read.camera[i]) : 0;
     g_read.pending = i;
 }
 
@@ -655,6 +665,7 @@ static bool open_core(struct LibretroApi* api) {
     SYM(unload_game, "retro_unload_game");
     SYM(get_memory_data, "retro_get_memory_data");
     SYM(get_memory_size, "retro_get_memory_size");
+    *(void**) (&api->frame_camera) = dlsym(api->handle, "retro_gbaduo_frame_camera");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -1110,6 +1121,15 @@ Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jint
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_framePresented(JNIEnv* env, jobject thiz) {
     return g.presented ? JNI_TRUE : JNI_FALSE;
+}
+
+/* The camera the picture in videoBuffer was drawn with, into out (22 floats, see FrameCamera.h): a number that changes
+ * with each new camera, or 0 when there is none (ParaLLEl-RDP, or a frame with no 3D in it). */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_frameCamera(JNIEnv* env, jobject thiz, jfloatArray out) {
+    if (!g.loaded || g.vulkan || g.videoCameraSerial == 0 || (*env)->GetArrayLength(env, out) < CAMERA_VALUES) return 0;
+    (*env)->SetFloatArrayRegion(env, out, 0, CAMERA_VALUES, g.videoCamera);
+    return (jint) (g.videoCameraSerial & 0x7FFFFFFF);
 }
 
 JNIEXPORT jobject JNICALL

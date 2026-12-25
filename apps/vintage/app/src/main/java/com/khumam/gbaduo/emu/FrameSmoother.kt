@@ -15,6 +15,9 @@ private const val WORK_SIDE = 240
 /** Levels of the motion search, each half the size of the one before (level 0 is the work size). */
 private const val LEVELS = 4
 
+/** Floats in one frame's camera (see NativeCore.frameCamera): the 4x4 projection, the viewport, the frame buffer's size. */
+const val CAMERA_VALUES = 22
+
 /** GL_EXT_disjoint_timer_query's names (not in GLES30). */
 private const val TIME_ELAPSED = 0x88BF
 private const val GPU_DISJOINT = 0x8FBB
@@ -76,6 +79,8 @@ uniform float uInitScale;
 uniform sampler2D uPrev;
 uniform ivec2 uPrevSize;
 uniform int uUsePrev;
+uniform mat3 uCamera;
+uniform int uUseCamera;
 uniform float uLod;
 uniform vec2 uWork;
 uniform float uStep;
@@ -107,7 +112,7 @@ void main() {
     float s = exp2(uLod);
     vec2 q = (vec2(p) + 0.5) * s;
     ivec2 ip = ivec2(floor((vec2(p) + 0.5) * uInitScale));
-    vec2 c[7];
+    vec2 c[8];
     c[0] = init(ip);
     c[1] = init(ip + ivec2(1, 0));
     c[2] = init(ip - ivec2(1, 0));
@@ -115,10 +120,17 @@ void main() {
     c[4] = init(ip - ivec2(0, 1));
     c[5] = vec2(0.0);
     c[6] = uUsePrev == 1 ? decodeH(texelFetch(uPrev, clamp(ivec2(q), ivec2(0), uPrevSize - 1), 0)) : vec2(0.0);
+    // Where the game's own camera moved this pixel (exact for far scenery as the camera turns; near things also
+    // shift as it moves, which the small steps below take care of).
+    c[7] = vec2(0.0);
+    if (uUseCamera == 1) {
+        vec3 r = uCamera * vec3(q, 1.0);
+        if (r.z > 1e-4) c[7] = clamp(r.xy / r.z - q, vec2(-120.0), vec2(120.0));
+    }
     vec2 anchor = (c[1] + c[2] + c[3] + c[4]) * 0.25;
     vec2 best = c[0];
     float bestCost = 1e9;
-    for (int k = 0; k < 7; k++) {
+    for (int k = 0; k < 8; k++) {
         float e = cost(q, c[k]) + uLambda * length(c[k] - anchor) / s;
         if (e < bestCost) { bestCost = e; best = c[k]; }
     }
@@ -360,6 +372,13 @@ class FrameSmoother {
     private val queries = IntArray(2)
     private val pending = BooleanArray(2)
 
+    // Each frame's camera, when the game told it (N64 on GLideN64): [0] the older frame's, [1] the newer's. From the two,
+    // how the camera moved each work pixel, both ways (column-major 3x3, on work pixels), when cameraMoveOk.
+    private val cameras = arrayOf(FloatArray(CAMERA_VALUES), FloatArray(CAMERA_VALUES))
+    private val cameraOk = BooleanArray(2)
+    private val cameraMove = arrayOf(FloatArray(9), FloatArray(9))
+    private var cameraMoveOk = false
+
     private var newerAt = 0L            // when the newer frame came
     private var interval = 0L           // the gap between the two frames; 0: don't smooth between them
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -378,6 +397,7 @@ class FrameSmoother {
     fun reset() {
         have = 0
         lastValid = false
+        cameraOk.fill(false)
     }
 
     /** A new GL context: every object of the old one is gone. */
@@ -397,7 +417,7 @@ class FrameSmoother {
      * A new different frame ([pixels], RGBA, [width] x [height]) that the game finished at [at] (System.nanoTime).
      * Returns false when smoothing can't run here (no ES 3, a shader that won't build): show frames as they are.
      */
-    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long): Boolean {
+    fun push(pixels: ByteBuffer, width: Int, height: Int, at: Long, camera: FloatArray? = null): Boolean {
         if (failed || !setUp()) return false
         if (width != frameWidth || height != frameHeight) {
             if (!allocate(width, height)) { failed = true; return false }
@@ -411,6 +431,10 @@ class FrameSmoother {
         frames[1] = older
         valid[0] = valid[1].also { valid[1] = valid[0] }
         pictureBounds(pixels, width, height, valid[1])
+        cameras[0] = cameras[1].also { cameras[1] = cameras[0] }
+        cameraOk[0] = cameraOk[1]
+        cameraOk[1] = camera != null
+        if (camera != null) camera.copyInto(cameras[1], 0, 0, CAMERA_VALUES)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frames[1])
         pixels.clear()
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
@@ -562,6 +586,9 @@ class FrameSmoother {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, luma)
         GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
 
+        cameraMoveOk = cameraOk[0] && cameraOk[1] &&
+            cameraMove(cameras[0], cameras[1], cameraMove[0]) && cameraMove(cameras[1], cameras[0], cameraMove[1])
+
         val guess = lastValid
         val top = LEVELS - 1
         for (d in 0..1) {
@@ -620,6 +647,8 @@ class FrameSmoother {
         GLES20.glUniform1f(loc(p, "uInitScale"), initScale)
         GLES20.glUniform2i(loc(p, "uPrevSize"), workWidth, workHeight)
         GLES20.glUniform1i(loc(p, "uUsePrev"), if (lastValid) 1 else 0)
+        GLES20.glUniformMatrix3fv(loc(p, "uCamera"), 1, false, cameraMove[direction], 0)
+        GLES20.glUniform1i(loc(p, "uUseCamera"), if (cameraMoveOk) 1 else 0)
         GLES20.glUniform1f(loc(p, "uLod"), lod.toFloat())
         GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
         GLES20.glUniform1f(loc(p, "uStep"), step)
@@ -628,6 +657,71 @@ class FrameSmoother {
         GLES20.glUniform1f(loc(p, "uKa"), ka)
         GLES20.glUniform1f(loc(p, "uKb"), 1f - ka)
         drawQuad(p)
+    }
+
+    /**
+     * How the camera's turn between [from] and [to] (two frames' cameras, see [CAMERA_VALUES]) moves a work pixel, into
+     * [out]: a 3x3 map on work pixels (column-major), from where a point far away was in the first frame to where it
+     * is in the second. False when either camera isn't a perspective one.
+     */
+    private fun cameraMove(from: FloatArray, to: FloatArray, out: FloatArray): Boolean {
+        val a = screenFrom(from) ?: return false
+        val b = screenFrom(to) ?: return false
+        val inverse = invert3(a) ?: return false
+        multiply3(b, inverse, out)
+        return true
+    }
+
+    /**
+     * A camera's map from a direction in the game's world (x, y, z) to its work pixel (homogeneous), column-major: the
+     * projection's x, y and w columns, then the viewport onto the frame buffer, scaled to the work size. Null for a
+     * camera that isn't a perspective one.
+     */
+    private fun screenFrom(camera: FloatArray): FloatArray? {
+        fun m(row: Int, column: Int) = camera[row * 4 + column]
+        if (kotlin.math.abs(m(2, 3)) < 0.01f) return null
+        val width = camera[20]
+        val height = camera[21]
+        if (width < 8f || height < 8f) return null
+        // Column form of the projection's x, y, w columns: clip = c * direction.
+        val c = FloatArray(9)
+        val columns = intArrayOf(0, 1, 3)
+        for (k in 0..2) for (i in 0..2) c[i * 3 + k] = m(i, columns[k])   // column i, row k
+        // Normalised device coordinates to work pixels: y up in the game, down in the frame.
+        val sx = kotlin.math.abs(camera[16]) / width * workWidth
+        val sy = kotlin.math.abs(camera[17]) / height * workHeight
+        val tx = camera[18] / width * workWidth
+        val ty = camera[19] / height * workHeight
+        val t = floatArrayOf(sx, 0f, 0f, 0f, -sy, 0f, tx, ty, 1f)
+        val out = FloatArray(9)
+        multiply3(t, c, out)
+        return out
+    }
+
+    private fun multiply3(a: FloatArray, b: FloatArray, out: FloatArray) {
+        for (col in 0..2) for (row in 0..2) {
+            var sum = 0f
+            for (k in 0..2) sum += a[k * 3 + row] * b[col * 3 + k]
+            out[col * 3 + row] = sum
+        }
+    }
+
+    private fun invert3(m: FloatArray): FloatArray? {
+        fun e(row: Int, col: Int) = m[col * 3 + row].toDouble()
+        val det = e(0, 0) * (e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1)) -
+            e(0, 1) * (e(1, 0) * e(2, 2) - e(1, 2) * e(2, 0)) +
+            e(0, 2) * (e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0))
+        if (kotlin.math.abs(det) < 1e-12) return null
+        val out = FloatArray(9)
+        for (row in 0..2) for (col in 0..2) {
+            // Cofactor of (col, row), over the determinant.
+            val r0 = (0..2).filter { it != col }
+            val c0 = (0..2).filter { it != row }
+            val minor = e(r0[0], c0[0]) * e(r0[1], c0[1]) - e(r0[0], c0[1]) * e(r0[1], c0[0])
+            val sign = if ((row + col) % 2 == 0) 1.0 else -1.0
+            out[col * 3 + row] = (sign * minor / det).toFloat()
+        }
+        return out
     }
 
     /**
