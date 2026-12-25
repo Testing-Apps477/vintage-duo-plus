@@ -125,7 +125,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      */
     class SteadyClock {
         private var last = 0L
-        private var period = 16_666_667L
+        var period = 16_666_667L
+            private set
         private var clock = 0L
 
         fun tick(now: Long = System.nanoTime()): Long {
@@ -146,7 +147,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      */
     fun setSmoothing(
         on: Boolean, rate: Int = 120, strength: Int = 1, sprites: Boolean = false, crisp: Boolean = false, camera: Boolean = false,
+        aggressive: Boolean = false,
     ) {
+        renderer.smoothAggressive = aggressive
         renderer.smoothStrength = strength
         renderer.smoothCrisp = crisp
         wantsCamera = on && camera && !sprites
@@ -227,7 +230,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         postClock.tick()
     }
 
-    fun postFrame(textureWidth: Int, textureHeight: Int, camera: FloatArray? = null) {
+    fun postFrame(textureWidth: Int, textureHeight: Int, camera: FloatArray? = null, age: Int = 0) {
         val source = frameBuffer
         val (width, height) = renderer.videoSize
         val bytes = textureWidth * textureHeight * 4
@@ -244,7 +247,9 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             val smooth = smoothing
             val change = if (smooth) differs(copy, bytes) else 1f
             val distinct = change > 0f
-            val now = postClock.tick()
+            // [age]: how many frames ago the game drew it (N64 pictures come back from the GPU a frame or two late,
+            // not always the same): timed by when it was drawn, so the smoothing plays the game at an even speed.
+            val now = postClock.tick() - age * postClock.period
             synchronized(frameLock) {
                 back = ready
                 ready = copy
@@ -383,6 +388,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         @Volatile var zoomRequested = false
         @Volatile var smoothRequested = false
         @Volatile var smoothStrength = 1
+        @Volatile var smoothAggressive = false // 3D: the test look that smooths over everything (see FrameSmoother.aggressive)
         @Volatile var smoothCrisp = false    // 3D: the nearer real frame wherever a guess is unsure (see FrameSmoother.crisp)
         @Volatile var smoothSprites = false  // a 2D game's own smoothing (see [SpriteSmoother]) instead of the 3D one
 
@@ -639,6 +645,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     } else {
                         smoother3d.strength = smoothStrength
                         smoother3d.crisp = smoothCrisp
+                        smoother3d.aggressive = smoothAggressive
                         smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos, glDistinctCamera.takeIf { glDistinctCameraOk })
                     }
                     FrameStats.smoothPush()

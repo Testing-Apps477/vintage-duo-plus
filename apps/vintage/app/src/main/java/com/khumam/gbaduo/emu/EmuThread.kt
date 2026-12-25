@@ -414,7 +414,7 @@ class EmuThread(
                 postedSerial = serial
                 if (dsScreens) routeScreens()
                 val camera = if (console == Console.N64 && gameView.wantsCamera) frameCamera.takeIf { NativeCore.frameCamera(it) != 0 } else null
-                gameView.postFrame(pictureWidth, pictureHeight, camera)
+                gameView.postFrame(pictureWidth, pictureHeight, camera, if (console == Console.N64) NativeCore.pictureAge() else 0)
                 secondView?.postFrame(pictureWidth, pictureHeight)
                 shownPip?.postFrame(pictureWidth, pictureHeight)
             } else gameView.frameRepeated()

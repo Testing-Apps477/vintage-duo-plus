@@ -13,6 +13,7 @@ object SmoothingSettings {
     private const val KEY_NOTICE = "notice"
     private const val KEY_LOOK = "look"
     private const val KEY_CAMERA = "camera"
+    private const val KEY_AGGRESSIVE = "aggressive"
 
     /** How each game is smoothed: Auto (by console), 2D (sprites and tiles, see [SpriteSmoother]) or 3D ([FrameSmoother]). */
     val modes = listOf("Auto", "2D", "3D")
@@ -81,6 +82,13 @@ object SmoothingSettings {
         prefs(context).edit().putBoolean(KEY_CAMERA, on).apply()
     }
 
+    /** 3D smoothing: the aggressive test look (see [FrameSmoother.aggressive]), apart from Smooth / Crisp. Off by default. */
+    fun aggressive(context: Context): Boolean = prefs(context).getBoolean(KEY_AGGRESSIVE, false)
+
+    fun setAggressive(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AGGRESSIVE, on).apply()
+    }
+
     /** Show a short note when the hotkey, button or menu turns it on or off. */
     fun notice(context: Context): Boolean = prefs(context).getBoolean(KEY_NOTICE, true)
 
@@ -112,6 +120,7 @@ object SmoothingSettings {
         val sprites = sprites(context)
         val crisp = look(context) == 1
         val camera = Console.current == Console.N64 && camera(context)
-        views.forEach { it.setSmoothing(on, rate, strength, sprites, crisp, camera) }
+        val aggressive = aggressive(context)
+        views.forEach { it.setSmoothing(on, rate, strength, sprites, crisp, camera, aggressive) }
     }
 }
