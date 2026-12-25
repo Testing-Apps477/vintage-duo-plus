@@ -185,7 +185,7 @@ static int64_t RETRO_CALLCONV vfs_seek(struct retro_vfs_file_handle* h, int64_t 
     }
     if (base + offset < 0) return -1;
     h->pos = base + offset;
-    return h->pos;
+    return 0;
 }
 
 static int64_t RETRO_CALLCONV vfs_read(struct retro_vfs_file_handle* h, void* s, uint64_t len) {
