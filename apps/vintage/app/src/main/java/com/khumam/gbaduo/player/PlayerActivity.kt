@@ -48,6 +48,7 @@ import com.khumam.gbaduo.emu.AudioOut
 import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.Console
 import com.khumam.gbaduo.emu.EmuThread
+import com.khumam.gbaduo.emu.NativeCore
 import com.khumam.gbaduo.emu.NativeLibs
 import com.khumam.gbaduo.emu.GameDisc
 import com.khumam.gbaduo.ds.DsBios
@@ -56,7 +57,9 @@ import com.khumam.gbaduo.ds.RomMount
 import com.khumam.gbaduo.disc.Bios
 import com.khumam.gbaduo.disc.DiscFiles
 import com.khumam.gbaduo.disc.DiscMount
+import com.khumam.gbaduo.disc.PsxEmulator
 import com.khumam.gbaduo.disc.PsxSettings
+import com.khumam.gbaduo.disc.PsxTextures
 import com.khumam.gbaduo.emu.NativeDisc
 import com.khumam.gbaduo.emu.GameView
 import com.khumam.gbaduo.emu.InputMapper
@@ -287,7 +290,15 @@ class PlayerActivity : Activity() {
         android.util.Log.i("PS1Startup", "disc ${mount.path}: serial '$serial', ${android.os.SystemClock.elapsedRealtime() - started} ms")
         val header = RomHeader(Platform.PSX, title, serial)
         GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
-        val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        PsxTextures.setLastGame(this, serial)
+        var storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        if (PsxTextures.packFor(this, serial) != null && PsxEmulator.chosen(storage.settings) == null) {
+            // A game with a texture pack needs SwanStation; read again, for SwanStation's save states.
+            PsxEmulator.choose(storage.settings, PsxEmulator.SWANSTATION)
+            storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+            runOnUiThread { Toast.makeText(this, "This game has a texture pack, so it now runs on SwanStation. Its memory card is the same; " +
+                "older save states need PCSX ReARMed (quick menu > PS1 performance).", Toast.LENGTH_LONG).show() }
+        }
         storage.ensureDirs()
         val disc = GameDisc(mount.path, Bios.linkInto(this, mount.dir).absolutePath, serial, crc32)
         return GameSource(null, disc, header, crc32, storage)
@@ -378,7 +389,7 @@ class PlayerActivity : Activity() {
         when (Console.current) {
             Console.NDS -> { NativeLibs.load(Console.NDS); DsSettings.apply(this) }
             // PS1: the performance settings and BIOS choice, before the core first reads its options.
-            Console.PSX -> { NativeLibs.load(Console.PSX); PsxSettings.apply(this) }
+            Console.PSX -> { NativeLibs.load(Console.PSX); PsxSettings.start(this, storage.settings, header.gameCode) }
             // N64: the picture and performance settings, before the core first reads its options.
             // If the last N64 start closed the app before the game got going, this one starts with safe settings.
             Console.N64 -> {
@@ -524,6 +535,10 @@ class PlayerActivity : Activity() {
                     return
                 }
                 if (emu.loaded) {
+                    if (Console.current == Console.PSX && NativeCore.psxOnSwanStation() && !NativeCore.psxOnGpu()) {
+                        Toast.makeText(this@PlayerActivity, "SwanStation couldn't use Vulkan on this device, so HD textures and the higher resolution are off.",
+                            Toast.LENGTH_LONG).show()
+                    }
                     quickMenu = QuickMenu(
                         context = this@PlayerActivity,
                         emu = emu,

@@ -89,6 +89,7 @@
         <activity android:name=".settings.PsxBiosActivity" android:exported="false" />
         <activity android:name=".settings.PsxPerformanceActivity" android:exported="false" />
         <activity android:name=".settings.N64TexturesActivity" android:exported="false" />
+        <activity android:name=".settings.PsxTexturesActivity" android:exported="false" />
         <activity android:name=".settings.N64PerformanceActivity" android:exported="false" />
         <activity android:name=".artwork.ArtworkActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />

@@ -168,4 +168,15 @@ class GameStorageTest {
         assertEquals("lcd", storage.settings.getString("shader"))
         assertEquals(4, storage.currentSlot)
     }
+
+    @Test
+    fun `a PS1 game on SwanStation keeps its states apart, and the same save`() {
+        val filesDir = tempFilesDir()
+        val before = GameStorage.forGame(filesDir, Platform.PSX, "GAME", "SCUS-94163", 0x1L).ensureDirs()
+        before.settings.put(GameSettingsKeys.PSX_CORE, GameSettingsKeys.PSX_CORE_SWANSTATION)
+        val after = GameStorage.forGame(filesDir, Platform.PSX, "GAME", "SCUS-94163", 0x1L)
+        assertEquals("states", before.statesDir.name) // the game that runs keeps its own
+        assertEquals("states-swanstation", after.statesDir.name)
+        assertEquals(before.saveFile, after.saveFile)
+    }
 }

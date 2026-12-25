@@ -83,12 +83,13 @@ class RewindTimeline<P : Any>(
             takePicture: () -> P?,
             sizeOf: (P) -> Int,
             backend: RewindBackend = RewindNative,
+            bigStates: Boolean = console == Console.NDS || console == Console.N64,
         ): RewindTimeline<P>? {
             if (settings == null || !settings.enabled || !settings.screen || hardcore) return null
             // The memory chosen in Settings, shared: a quarter for the pictures, the rest for the states.
             val pictures = settings.bufferBytes / 4
-            // One whole state is always kept; the DS's and N64's alone would fill the smaller buffers.
-            val whole = if (console == Console.NDS || console == Console.N64) WHOLE_STATE_BYTES else 0
+            // One whole state is always kept; the DS's, N64's and SwanStation's alone would fill the smaller buffers.
+            val whole = if (bigStates) WHOLE_STATE_BYTES else 0
             if (!backend.start(settings.bufferBytes - pictures + whole)) return null
             return RewindTimeline(backend, everyFrames(console), pictures, takePicture, sizeOf)
         }

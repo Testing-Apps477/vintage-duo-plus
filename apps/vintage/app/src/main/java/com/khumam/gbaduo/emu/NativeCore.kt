@@ -59,7 +59,7 @@ object NativeCore {
     external fun setLidClosed(closed: Boolean)
 
     /**
-     * DS/PS1: sets a core option. PS1: a `pcsx_rearmed_*` name (see PsxSettings); null goes back to the core's
+     * DS/PS1: sets a core option. PS1: a `pcsx_rearmed_*` or `swanstation_*` name (see PsxSettings); null goes back to the core's
      * default. DS (see DsSettings): "renderer" software|opengl, "scale" 1-8, "better_polygons", "threaded",
      * "jit" (from the next game) and "interpolation" on|off. Any thread, with or without a game: a running game picks
      * it up at its next frame.
@@ -67,7 +67,19 @@ object NativeCore {
     external fun setOption(key: String, value: String?)
 
     /**
-     * PS1, any thread: saves the pictures the game draws with as PNG files under [folder], in a folder named after
+     * PS1, before [loadDisc]: the emulator the next game runs on, SwanStation or PCSX ReARMed. For SwanStation, the
+     * folder of the game's HD textures (null: none) and one for its compiled shaders.
+     */
+    external fun setPsxEmulator(swanStation: Boolean, hdTextures: String?, cacheDir: String)
+
+    /** PS1: whether the running game is on SwanStation. */
+    external fun psxOnSwanStation(): Boolean
+
+    /** PS1: whether the running game is drawn by the GPU; false on SwanStation means Vulkan didn't start. */
+    external fun psxOnGpu(): Boolean
+
+    /**
+     * PS1 on PCSX ReARMed, any thread: saves the pictures the game draws with as PNG files under [folder], in a folder named after
      * the game's serial; null stops. Starts at the running game's next frame, or with the next game.
      */
     external fun setTextureDump(folder: String?)

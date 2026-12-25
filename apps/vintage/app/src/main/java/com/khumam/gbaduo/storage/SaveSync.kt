@@ -11,7 +11,7 @@ import java.util.TimeZone
 
 /**
  * Keeps one game's folder in private storage in step with its copy in the save folder
- * the player picked: `game.sav`, `states/slotN.ss` and `pack.json`. Pure, no Android.
+ * the player picked: `game.sav`, `states/slotN.ss` (and `states-swanstation/`) and `pack.json`. Pure, no Android.
  *
  * The game always runs on the private copy (mGBA needs a file path). This copies
  * whichever side changed since the last sync to the other side:
@@ -65,7 +65,7 @@ class SaveSync(
     fun sync(direction: Direction): Result {
         remoteDirs.clear()
         recoverInterrupted(remote)
-        remoteSubdir(STATES, create = false)?.let(::recoverInterrupted)
+        for (states in STATE_DIRS) remoteSubdir(states, create = false)?.let(::recoverInterrupted)
 
         val base = loadBase()
         val out = mutableListOf<String>()
@@ -106,7 +106,7 @@ class SaveSync(
 
         // A state that still has the size and time of its last sync is unchanged: no need to read hundreds of them each time.
         val localHash = l?.let {
-            if (dirName == STATES && b != null && it.size == b.localSize && it.modified == b.localModified) b.hash
+            if (dirName in STATE_DIRS && b != null && it.size == b.localSize && it.modified == b.localModified) b.hash
             else hash(localDir!!, name)
         }
         val localChanged = l != null && (b == null || localHash != b.hash)
@@ -259,8 +259,10 @@ class SaveSync(
         }
         scan(local, null)
         scan(remote, null)
-        scan(local.subdir(STATES, create = false), STATES)
-        scan(remoteSubdir(STATES, create = false), STATES)
+        for (states in STATE_DIRS) {
+            scan(local.subdir(states, create = false), states)
+            scan(remoteSubdir(states, create = false), states)
+        }
         // Files the record knows about but which are gone on both sides drop out by themselves.
         return paths
     }
@@ -321,6 +323,10 @@ class SaveSync(
         const val SAVE = "game.sav"
         const val PACK = "pack.json"
         const val STATES = "states"
+
+        /** A PS1 game's states on SwanStation. */
+        const val SWANSTATION_STATES = "states-swanstation"
+        private val STATE_DIRS = listOf(STATES, SWANSTATION_STATES)
         const val BASE_FILE = ".sync.json"
         private const val PARTIAL = ".partial"
         private const val OLD = ".old"
@@ -331,8 +337,8 @@ class SaveSync(
             fun files(dir: SyncDir): Map<String, Long> {
                 val out = mutableMapOf<String, Long>()
                 for (e in dir.entries()) if (!e.isDir && (e.name == SAVE || e.name == PACK)) out[e.name] = e.size
-                dir.subdir(STATES, create = false)?.entries()?.forEach { e ->
-                    if (!e.isDir && STATE_NAME.matches(e.name)) out["$STATES/${e.name}"] = e.size
+                for (states in STATE_DIRS) dir.subdir(states, create = false)?.entries()?.forEach { e ->
+                    if (!e.isDir && STATE_NAME.matches(e.name)) out["$states/${e.name}"] = e.size
                 }
                 return out
             }

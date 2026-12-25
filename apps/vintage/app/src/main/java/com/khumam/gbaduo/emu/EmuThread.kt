@@ -295,14 +295,17 @@ class EmuThread(
         loadAutoState()
         // A DS state is ~19 MB: one point every DS_REWIND_FRAMES at most, added to the history on a worker thread, and
         // every frame's picture kept besides, so the rewind goes back one frame at a time (see nds/rewind_jni.c).
+        val bigStates = console == Console.N64 || (console == Console.PSX && NativeCore.psxOnSwanStation())
         rewinder = if (dsScreens) {
             Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(DS_REWIND_FRAMES)) }, hardcore,
                 pictures = true, pictureStep = rewind?.granularity ?: 1)
-        } else if (console == Console.N64) {
+        } else if (bigStates) {
             // An N64 state is ~16 MB and saving one took ~5 ms: one every N64_REWIND_FRAMES at most, not every frame.
+            // SwanStation's are ~12 MB, and come back from the GPU.
             Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(N64_REWIND_FRAMES)) }, hardcore)
         } else Rewinder.start(rewind, hardcore)
-        timeline = RewindTimeline.start(rewind, hardcore, console, RewindPicture::take, RewindPicture::bytes)
+        timeline = RewindTimeline.start(rewind, hardcore, console, RewindPicture::take, RewindPicture::bytes,
+            bigStates = dsScreens || bigStates)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2
         var hintThreads = intArrayOf(emuTid)

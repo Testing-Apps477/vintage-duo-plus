@@ -1,0 +1,142 @@
+add_library(core
+    bios.c
+    bios.h
+    bus.c
+    bus.h
+    c_bridge.cpp
+    c_bridge.h
+    c_types.h
+    cdrom.c
+    cdrom.h
+    cdrom_async_reader.c
+    cdrom_async_reader.h
+    cheats.c
+    cheats.h
+    controller.c
+    controller.h
+    cpu_code_cache.cpp
+    cpu_code_cache.h
+    cpu_core.cpp
+    cpu_core.h
+    cpu_core_private.h
+    cpu_types.cpp
+    cpu_types.h
+    dma.c
+    dma.h
+    exe_loader.c
+    exe_loader.h
+    gpu.cpp
+    gpu.h
+    gpu_backend.cpp
+    gpu_backend.h
+    gpu_commands.cpp
+    gpu_hw.cpp
+    gpu_hw.h
+    gpu_hw_opengl.cpp
+    gpu_hw_opengl.h
+    gpu_hw_shadergen.cpp
+    gpu_hw_shadergen.h
+    gpu_hw_vulkan.cpp
+    gpu_hw_vulkan.h
+    gpu_sw.cpp
+    gpu_sw.h
+    gpu_sw_backend.cpp
+    gpu_sw_backend.h
+    gpu_types.h
+    gte.cpp
+    gte.h
+    gte_types.h
+    host_display.cpp
+    host_display.h
+    host_interface.cpp
+    host_interface.h
+    interrupt_controller.c
+    interrupt_controller.h
+    libcrypt_game_codes.c
+    libcrypt_game_codes.h
+    mdec.c
+    mdec.h
+    memory_card.c
+    memory_card.h
+    pad.c
+    pad.h
+    pgxp.cpp
+    pgxp.h
+    resources.c
+    resources.h
+    save_state_version.h
+    settings.c
+    settings.h
+    shader_cache_version.h
+    shadergen.cpp
+    shadergen.h
+    sio.c
+    sio.h
+    spu.c
+    spu.h
+    system.cpp
+    system.h
+    hd_textures.cpp
+    hd_textures.h
+    texture_replacements.cpp
+    texture_replacements.h
+    timers.c
+    timers.h
+    timing_event.c
+    timing_event.h
+    types.h
+)
+
+set(RECOMPILER_SRCS
+    cpu_recompiler_code_generator.cpp
+    cpu_recompiler_code_generator.h
+    cpu_recompiler_code_generator_generic.cpp
+    cpu_recompiler_register_cache.cpp
+    cpu_recompiler_register_cache.h
+    cpu_recompiler_thunks.h
+    cpu_recompiler_types.h
+)
+
+target_include_directories(core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_include_directories(core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(core PUBLIC Threads::Threads common libretro-common)
+target_link_libraries(core PRIVATE openbios)
+
+if(WIN32)
+  target_sources(core PRIVATE
+    gpu_hw_d3d11.cpp
+    gpu_hw_d3d11.h
+  )
+  if(USE_D3D12)
+    target_sources(core PRIVATE
+      gpu_hw_d3d12.cpp
+      gpu_hw_d3d12.h
+    )
+  endif()
+  target_link_libraries(core PRIVATE winmm.lib)
+endif()
+
+if(${CPU_ARCH} STREQUAL "x64")
+  target_include_directories(core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../../dep/xbyak/xbyak")
+  target_compile_definitions(core PUBLIC "WITH_RECOMPILER=1" "WITH_MMAP_FASTMEM=1")
+  target_sources(core PRIVATE ${RECOMPILER_SRCS}
+    cpu_recompiler_code_generator_x64.cpp
+  )
+  message("Building x64 recompiler")
+elseif(${CPU_ARCH} STREQUAL "aarch32")
+  target_compile_definitions(core PUBLIC "WITH_RECOMPILER=1")
+  target_sources(core PRIVATE ${RECOMPILER_SRCS}
+    cpu_recompiler_code_generator_aarch32.cpp
+  )
+  target_link_libraries(core PUBLIC vixl)
+  message("Building AArch32 recompiler")
+elseif(${CPU_ARCH} STREQUAL "aarch64")
+  target_compile_definitions(core PUBLIC "WITH_RECOMPILER=1" "WITH_MMAP_FASTMEM=1")
+  target_sources(core PRIVATE ${RECOMPILER_SRCS}
+    cpu_recompiler_code_generator_aarch64.cpp
+  )
+  target_link_libraries(core PUBLIC vixl)
+  message("Building AArch64 recompiler")
+else()
+  message("Not building recompiler")
+endif()

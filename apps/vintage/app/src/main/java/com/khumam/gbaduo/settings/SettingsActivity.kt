@@ -106,6 +106,10 @@ class SettingsActivity : PixelPage() {
         psxPerformanceSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, getString(R.string.psx_performance_title), "") {
             startActivity(Intent(this, PsxPerformanceActivity::class.java))
         }.second
+        menuCard(R.drawable.ic_folders, Pixel.YELLOW, "PS1 texture packs",
+            "HD textures for PS1 games (PNG folders or .zip, DuckStation packs too). They run on SwanStation.") {
+            startActivity(Intent(this, PsxTexturesActivity::class.java))
+        }
 
         // Nintendo 64: the renderer and its picture settings, and texture packs.
         group(R.string.settings_group_n64)

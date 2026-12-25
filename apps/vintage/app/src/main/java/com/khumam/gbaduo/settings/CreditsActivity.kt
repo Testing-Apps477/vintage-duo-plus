@@ -41,6 +41,7 @@ class CreditsActivity : PixelPage() {
         link("melonDS", "https://github.com/melonDS-emu/melonDS")
         link("melonDS-android-lib", "https://github.com/rafaelvcaetano/melonDS-android-lib")
         link("PCSX ReARMed", "https://github.com/libretro/pcsx_rearmed")
+        link("SwanStation", "https://github.com/libretro/swanstation")
 
         section(R.string.credits_built_with_title, R.string.credits_built_with)
         link("rcheevos", "https://github.com/RetroAchievements/rcheevos")
