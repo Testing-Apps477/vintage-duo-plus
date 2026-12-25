@@ -18,6 +18,9 @@ struct lua_State;
 #define SCRIPT_WRITE_MAX_PER_CALL 64u
 /** Most bytes one tap (one action call) may write in total. */
 #define SCRIPT_WRITE_MAX_PER_TAP 256u
+/** Most bytes one mem.copy call may copy (an item's 32 x 32 picture), and one tap in total. */
+#define SCRIPT_COPY_MAX_PER_CALL 4096u
+#define SCRIPT_COPY_MAX_PER_TAP 16384u
 /** Most bytes one game.lua frame() may write in total. */
 #define SCRIPT_WRITE_MAX_PER_FRAME 256u
 
