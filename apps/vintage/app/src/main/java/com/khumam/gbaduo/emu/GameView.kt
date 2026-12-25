@@ -219,6 +219,14 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
      * Call from the emu thread after each frame, with the size the core drew it at ([NativeCore.frameWidth] x
      * [NativeCore.frameHeight]); keeps a copy of it and schedules a redraw on the GL thread.
      */
+    /**
+     * Call from the emu thread after a frame whose picture is the same as the last one posted (N64), instead of
+     * [postFrame]: nothing is copied, but the clock that times the pictures keeps its frame-by-frame beat.
+     */
+    fun frameRepeated() {
+        postClock.tick()
+    }
+
     fun postFrame(textureWidth: Int, textureHeight: Int, camera: FloatArray? = null) {
         val source = frameBuffer
         val (width, height) = renderer.videoSize

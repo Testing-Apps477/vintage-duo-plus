@@ -52,6 +52,7 @@ class EmuThread(
     /** Both DS screens to draw (the main one and the other); the other consoles have one picture. */
     private val dsScreens = console == Console.NDS
     private val frameCamera = FloatArray(CAMERA_VALUES)  // N64: each picture's camera, for 3D smoothing
+    private var postedSerial = -1                         // N64: the picture last posted (NativeCore.pictureSerial)
 
     /**
      * Which DS screen [gameView] shows ([NativeCore.TOP_SCREEN] or [NativeCore.BOTTOM_SCREEN]); [secondView] and
@@ -398,11 +399,17 @@ class EmuThread(
             val pictureWidth = NativeCore.frameWidth()
             val pictureHeight = NativeCore.frameHeight()
             val pictureStart = System.nanoTime()
-            if (dsScreens) routeScreens()
-            val camera = if (console == Console.N64 && gameView.wantsCamera) frameCamera.takeIf { NativeCore.frameCamera(it) != 0 } else null
-            gameView.postFrame(pictureWidth, pictureHeight, camera)
-            secondView?.postFrame(pictureWidth, pictureHeight)
-            shownPip?.postFrame(pictureWidth, pictureHeight)
+            // N64: a game at 20 or 30 fps shows each picture for several frames; the repeats (and frames whose picture
+            // is still on its way back from the GPU) aren't copied and posted again.
+            val serial = if (console == Console.N64) NativeCore.pictureSerial() else 0
+            if (console != Console.N64 || serial != postedSerial) {
+                postedSerial = serial
+                if (dsScreens) routeScreens()
+                val camera = if (console == Console.N64 && gameView.wantsCamera) frameCamera.takeIf { NativeCore.frameCamera(it) != 0 } else null
+                gameView.postFrame(pictureWidth, pictureHeight, camera)
+                secondView?.postFrame(pictureWidth, pictureHeight)
+                shownPip?.postFrame(pictureWidth, pictureHeight)
+            } else gameView.frameRepeated()
             FrameStats.pictureOut(System.nanoTime() - pictureStart)
 
             serviceCompanion(activePack)
@@ -424,9 +431,12 @@ class EmuThread(
             val sleepNanos = nextFrameAt - System.nanoTime()
             if (sleepNanos > 0) {
                 Thread.sleep(sleepNanos / 1_000_000, (sleepNanos % 1_000_000).toInt())
-            } else {
+            } else if (console != Console.N64 || -sleepNanos > CATCH_UP_FRAMES * frameNanos) {
                 nextFrameAt = System.nanoTime()
             }
+            // N64: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones running
+            // without a pause, as long as it is less than [CATCH_UP_FRAMES] behind: dropping the lost time made the
+            // game a little slow after each hitch and the sound, which can't stretch that far, ran dry.
         }
 
         writeAutoState() // before the core is unloaded
@@ -932,6 +942,7 @@ class EmuThread(
 
         /** PS1: frames run past a rewind point at most, looking for one with a new picture. */
         const val PSX_REWIND_EXTRA_FRAMES = 3
+        const val CATCH_UP_FRAMES = 4
 
         /** How often (in frames) the performance hint session's thread list is looked at again. */
         const val HINT_THREADS_EVERY_FRAMES = 60L
