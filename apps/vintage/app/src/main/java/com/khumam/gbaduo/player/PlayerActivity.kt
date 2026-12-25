@@ -99,6 +99,7 @@ class PlayerActivity : Activity() {
     private var quickMenu: QuickMenu? = null
     private var hotkeys: HotkeyActions? = null
     private var playerNotes: PlayerNotes? = null
+    private var rewindScreen: RewindScreen? = null
     private var companionScreen: CompanionController? = null
     private var companionPresentation: CompanionPresentation? = null
     private var companionActivity: CompanionActivity.Session? = null
@@ -162,7 +163,8 @@ class PlayerActivity : Activity() {
                 secondSurface = screens?.second, pipSurface = screens?.pip,
                 onSwapMainScreen = { screens?.swapMain() },
                 onKeys = { keys ->
-                if (::input.isInitialized) {
+                if (rewindScreen?.isShowing == true) rewindScreen?.onTouchKeys(keys)
+                else if (::input.isInitialized) {
                     input.touchKeys = keys
                     if (input.peekKeys() and directionMask == 0) requestCompanionDraw()
                 }
@@ -474,7 +476,7 @@ class PlayerActivity : Activity() {
     /** Settings > Controller > Touch controller: the on-screen GBA buttons, just above the game picture. */
     private fun addTouchController(gameView: GameView) {
         val root = gameView.parent as ViewGroup
-        val view = TouchControllerView(this, onKeys = { input.touchKeys = it }, onMenu = ::openQuickMenu)
+        val view = TouchControllerView(this, onKeys = { if (rewindScreen?.isShowing == true) rewindScreen?.onTouchKeys(it) else input.touchKeys = it }, onMenu = ::openQuickMenu)
         root.addView(view, root.indexOfChild(gameView) + 1, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         touchController = view
     }
@@ -585,9 +587,14 @@ class PlayerActivity : Activity() {
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
+                    if (emu.rewind?.let { it.enabled && it.screen } == true && !hardcore) rewindScreen = RewindScreen(
+                        activity = this@PlayerActivity, emu = emu, gameView = gameView,
+                        mayResume = { resumed && quickMenu?.isShowing != true && companionOverlay?.isShowing != true && consentDialog?.isShowing != true },
+                        note = { notes.show(getString(it)) }, gameButton = input::gameButton,
+                    )
                     hotkeys = HotkeyActions(
                         activity = this@PlayerActivity, emu = emu, states = SaveStates(storage), storage = storage, hardcore = hardcore,
-                        rewindOn = emu.rewind?.enabled == true,
+                        rewindOn = emu.rewind?.enabled == true, rewindScreen = rewindScreen,
                         quickMenu = quickMenu!!, notes = notes, onQuit = { finish() },
                     )
                     setUpCompanion(header, crc32, storage)
@@ -871,6 +878,9 @@ class PlayerActivity : Activity() {
             else -> return false
         }
         if (companionOverlay?.isShowing == true) return overlayKey(event, down)
+        rewindScreen?.takeIf { it.isShowing }?.let {
+            return it.onKey(com.khumam.gbaduo.controls.PadInput.codeOf(event), down, event.repeatCount)
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (down && event.repeatCount == 0) showQuickMenu()
             return true
@@ -891,7 +901,8 @@ class PlayerActivity : Activity() {
                     else if (host.companionPackShowing) host.toggleCompanionShowing() else dsScreens?.swapMain()
                 }
                 else {
-                    if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT || result.action == com.khumam.gbaduo.controls.HotkeyAction.CHEATS) {
+                    if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT || result.action == com.khumam.gbaduo.controls.HotkeyAction.CHEATS ||
+                        (result.action == com.khumam.gbaduo.controls.HotkeyAction.REWIND && rewindScreen != null)) {
                         input.releaseAll(); padInput.releaseAll(); singleScreen?.releaseControls()
                     }
                     hotkeys?.perform(result.action)
@@ -1220,7 +1231,8 @@ class PlayerActivity : Activity() {
      * pad's d-pad) and the triggers as keys, and the left stick as a d-pad when the console has no analog stick.
      */
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
-        val analog = com.khumam.gbaduo.n64.N64Analog.onMotion(event)
+        // On the rewind screen the stick is a d-pad, on the N64 too.
+        val analog = com.khumam.gbaduo.n64.N64Analog.onMotion(event) && rewindScreen?.isShowing != true
         val changes = padInput.onMotion(event, useStick = !analog) ?: return analog || super.dispatchGenericMotionEvent(event)
         val now = android.os.SystemClock.uptimeMillis()
         for ((code, down) in changes) {
@@ -1242,6 +1254,7 @@ class PlayerActivity : Activity() {
             return
         }
         if (quickMenu?.isShowing == true) return
+        rewindScreen?.cancel()
         if (::input.isInitialized) input.releaseAll()
         padInput.releaseAll()
         com.khumam.gbaduo.n64.N64Analog.releaseAll()
@@ -1261,6 +1274,7 @@ class PlayerActivity : Activity() {
         // A key released after focus moved elsewhere would never reach us and stay held.
         if (!hasFocus && ::input.isInitialized) input.releaseAll()
         if (!hasFocus) padInput.releaseAll()
+        if (!hasFocus) rewindScreen?.release()
         if (!hasFocus) com.khumam.gbaduo.n64.N64Analog.releaseAll()
         if (!hasFocus) singleScreen?.releaseControls()
     }
@@ -1371,7 +1385,7 @@ class PlayerActivity : Activity() {
         super.onResume()
         resumed = true
         resumedAtMs = SystemClock.elapsedRealtime()
-        if (::emu.isInitialized) emu.paused = quickMenu?.isShowing == true || companionOverlay?.isShowing == true
+        if (::emu.isInitialized) emu.paused = quickMenu?.isShowing == true || companionOverlay?.isShowing == true || rewindScreen?.isShowing == true
         refreshWritePermission?.invoke()
         if (singleScreen != null) {
             findViewById<GameView>(R.id.game_view).onResume()

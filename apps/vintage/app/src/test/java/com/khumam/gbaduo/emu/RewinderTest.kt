@@ -25,7 +25,7 @@ class RewinderTest {
         override fun resume(apply: Boolean) { resumes += apply }
     }
 
-    private val on = RewindSettings(enabled = true, bufferMb = 32, granularity = 3)
+    private val on = RewindSettings(enabled = true, bufferMb = 32, granularity = 3, screen = false)
 
     @Test fun recordsEveryGranularityFrames() {
         val backend = FakeBackend()
@@ -50,6 +50,7 @@ class RewinderTest {
         val backend = FakeBackend()
         assertNull(Rewinder.start(on, hardcore = true, backend = backend))
         assertNull(Rewinder.start(on.copy(enabled = false), hardcore = false, backend = backend))
+        assertNull(Rewinder.start(on.copy(screen = true), hardcore = false, backend = backend)) // the rewind screen's
         assertNull(Rewinder.start(null, hardcore = false, backend = backend))
         assertNull(backend.started)
         assertNull(Rewinder.start(on, hardcore = false, backend = FakeBackend(starts = false)))
