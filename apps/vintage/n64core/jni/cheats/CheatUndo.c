@@ -16,3 +16,9 @@ __attribute__((visibility("default"))) void retro_gbaduo_cheat_undo(unsigned ind
     snprintf(name, sizeof(name), "cheat_%u", index); /* retro_cheat_set's name for it */
     if (cheat_set_enabled(&g_cheat_ctx, name, 0)) cheat_apply_cheats(&g_cheat_ctx, &g_dev.r4300, ENTRY_VI);
 }
+
+/* The app changed the game's code at [address] itself: the core must not go on running what it made of the old code. */
+__attribute__((visibility("default"))) void retro_gbaduo_code_changed(uint32_t address, uint32_t bytes)
+{
+    invalidate_r4300_cached_code(&g_dev.r4300, address, bytes);
+}

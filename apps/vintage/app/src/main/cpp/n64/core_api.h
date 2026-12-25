@@ -58,4 +58,10 @@ void gbaduo_cheat_set(unsigned index, bool enabled, const char* code);
 /** Turns cheat [index] off and puts back what its codes had overwritten; removing it alone leaves its values in the game. */
 void gbaduo_cheat_undo(unsigned index);
 
+/** Whether [gbaduo_code_changed] works: a core built without it must not have its game's code changed. */
+bool gbaduo_can_change_code(void);
+
+/** After changing the game's own code in [gbaduo_ram]: the core drops what it had compiled from it. Between frames only. */
+void gbaduo_code_changed(uint32_t address, uint32_t bytes);
+
 #endif
