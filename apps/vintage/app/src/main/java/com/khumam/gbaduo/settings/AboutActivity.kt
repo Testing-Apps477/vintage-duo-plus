@@ -118,6 +118,8 @@ class AboutActivity : PixelPage() {
                 listOf("Sponsor Rafael Caetano on GitHub" to "https://github.com/sponsors/rafaelvcaetano")),
             Thanks("The PCSX ReARMed authors", "PCSX ReARMed, the PS1 emulator, built on PCSX and PCSX-Reloaded.",
                 "PCSX ReARMed on GitHub", "https://github.com/libretro/pcsx_rearmed"),
+            Thanks("Stenzek, DuckStation's contributors and the SwanStation authors", "SwanStation, the PS1 emulator for HD textures: libretro's fork of DuckStation, from when it was GPL.",
+                "SwanStation on GitHub", "https://github.com/libretro/swanstation"),
             Thanks("RetroArch and libretro", "The core interface the SNES, NES and PS1 emulators run through, the cheat database, the slang shaders, and the idea for the achievement popups.",
                 "RetroArch on GitHub", "https://github.com/libretro/RetroArch",
                 listOf("Support libretro on Patreon" to "https://www.patreon.com/libretro", "Sponsor libretro on GitHub" to "https://github.com/sponsors/libretro")),

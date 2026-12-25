@@ -16,3 +16,6 @@
 [submodule "apps/vintage/engine/mupen64plus"]
 	path = apps/vintage/engine/mupen64plus
 	url = https://github.com/libretro/mupen64plus-libretro-nx.git
+[submodule "apps/vintage/engine/swanstation"]
+	path = apps/vintage/engine/swanstation
+	url = https://github.com/libretro/swanstation.git

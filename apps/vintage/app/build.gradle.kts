@@ -122,6 +122,8 @@ android {
 dependencies {
     // The PlayStation core (libretro.so), which cpp/psx/core.c opens with dlopen.
     implementation(project(":psxcore"))
+    // The other PlayStation core, for HD textures (libswanstation.so), opened the same way.
+    implementation(project(":swancore"))
     // The N64 core (libmupen64plus_next.so), which cpp/n64/core.c opens with dlopen.
     implementation(project(":n64core"))
     implementation("androidx.documentfile:documentfile:1.0.1")

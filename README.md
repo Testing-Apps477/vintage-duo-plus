@@ -52,7 +52,7 @@ in-app catalog.
 
 **Vintage Duo Plus** ([`apps/vintage/`](apps/vintage/)) is one app for GBA, GB, GBC, SNES, NES, DS and PS1 games. It picks
 the emulator core from the game's file type: mGBA for GBA, GB and GBC, Snes9x for SNES, FCEUmm for NES, melonDS for
-DS and PCSX ReARMed for PS1. Download it from this repository's [Releases](../../releases); its **Settings > About > Check for updates** looks
+DS and PCSX ReARMed for PS1 (or SwanStation, picked per game, for HD texture packs). Download it from this repository's [Releases](../../releases); its **Settings > About > Check for updates** looks
 for new builds here.
 
 A push to `main` that changes an app builds and publishes its next release (`.github/workflows/*-release.yml`).
@@ -99,6 +99,7 @@ Each edition shares the same app and swaps in a different emulator core:
 | NES | [FCEUmm](https://github.com/libretro/libretro-fceumm) (libretro core) | The FCE Ultra, FCEUmm and libretro contributors | GPL v2 or later |
 | DS | [melonDS](https://melonds.kuribo64.net/) ([source](https://github.com/melonDS-emu/melonDS)), through [melonDS-android-lib](https://github.com/rafaelvcaetano/melonDS-android-lib) | Arisotura and the melonDS team; Android library by rafaelvcaetano | GPL v3 |
 | PS1 | [PCSX ReARMed](https://github.com/libretro/pcsx_rearmed) (libretro core), with [libchdr](https://github.com/rtissera/libchdr) for `.chd` discs | The PCSX, PCSX-Reloaded and PCSX ReARMed authors; Romain Tisserand and contributors | GPL v2 or later; BSD-3-Clause |
+| PS1, for HD textures | [SwanStation](https://github.com/libretro/swanstation) (libretro core, a fork of [DuckStation](https://github.com/stenzek/duckstation)), changed to load HD textures ([`swancore/overlay`](apps/vintage/swancore/overlay)) | Stenzek and the DuckStation contributors; the SwanStation authors | GPL v3 |
 
 All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to run pack scripts and
 [rcheevos](https://github.com/RetroAchievements/rcheevos) (RetroAchievements.org, MIT) for achievements. The PS1 texture

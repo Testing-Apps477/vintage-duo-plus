@@ -1,5 +1,5 @@
 # PS1: PCSX ReARMed's libretro core is built by the :psxcore module (libretro.so, from its own jni/Android.mk) and opened
-# by core.c with dlopen. Builds libvdp_psx.so, and libvdp_disc.so: the library's disc reader (serials), which loads
+# by core.c with dlopen; so is SwanStation's, by :swancore (libswanstation.so). Builds libvdp_psx.so, and libvdp_disc.so: the library's disc reader (serials), which loads
 # beside any console's core.
 get_filename_component(PCSX_DIR "${ENGINE_DIR}/pcsx_rearmed" ABSOLUTE)
 
@@ -31,14 +31,14 @@ set_target_properties(chdr PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(chdr z)
 
 add_library(vdp_psx SHARED core.c script.c memwrite.c wide.c achievements.c
-    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c disc.c fdfile.c)
+    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c disc.c fdfile.c ../n64/vulkan.c)
 
 target_include_directories(vdp_psx PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${LIBRETRO_INCLUDE}"
     "${LUA_DIR}/src")
 
-target_link_libraries(vdp_psx lua rcheevos chdr vdp_slang slang_toolchain GLESv3 android log dl)
+target_link_libraries(vdp_psx lua rcheevos chdr vdp_slang slang_toolchain GLESv3 vulkan android log dl)
 
 add_library(vdp_disc SHARED disc.c fdfile.c)
 target_compile_definitions(vdp_disc PRIVATE VDP_DISC_JNI)

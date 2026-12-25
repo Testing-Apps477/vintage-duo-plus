@@ -366,6 +366,20 @@ class SaveSyncTest {
     }
 
     @Test
+    fun swanStationStatesTravelInTheirOwnFolder() {
+        val files = tempDir("files")
+        val folder = tempDir("folder")
+        val game = GameStorage.forGame(files, Platform.PSX, "GAME", "SCUS-94163", 0x12345678L).ensureDirs()
+        write(game.dir, "states/slot1.ss", "pcsx")
+        write(game.dir, "states-swanstation/slot1.ss", "swan")
+
+        assertTrue(SaveLibrary.moveAll(File(files, "games"), FileSyncDir(folder), root).ok)
+
+        assertEquals("pcsx", read(folder, "psx/GAME [SCUS-94163-12345678]/states/slot1.ss"))
+        assertEquals("swan", read(folder, "psx/GAME [SCUS-94163-12345678]/states-swanstation/slot1.ss"))
+    }
+
+    @Test
     fun firstTimeMoveReportsGamesThatFailed() {
         val files = tempDir("files")
         val folder = tempDir("folder")

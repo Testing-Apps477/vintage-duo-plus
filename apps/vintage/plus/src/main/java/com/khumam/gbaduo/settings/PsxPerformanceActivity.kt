@@ -9,7 +9,7 @@ import com.khumam.gbaduo.player.PixelMenuDialog
 
 /**
  * Settings > PS1 performance: lighter on the tablet (frame skipping, underclocking, lighter sound) or a
- * better game (2x resolution, overclocking, best sound). The same settings are in the quick menu in game.
+ * better game (2x resolution, overclocking, best sound), and SwanStation's own settings. The same settings are in the quick menu in game.
  */
 class PsxPerformanceActivity : PixelPage() {
 
@@ -37,11 +37,16 @@ class PsxPerformanceActivity : PixelPage() {
             else "Off. Saves the pictures a game draws with as PNG files while you play, for making custom textures.") {
             PsxTextureDump.set(this, !PsxTextureDump.isOn(this)); render()
         }
-        menuCard(R.drawable.ic_settings, Pixel.CORAL, "Back to defaults", "Every setting as PCSX ReARMed starts it.") {
+        menuCard(R.drawable.ic_settings, Pixel.CORAL, "Back to defaults", "Every setting, for both emulators, as it started.") {
             PsxSettings.reset(this); render()
         }
-        note("Texture filtering and smoothing: Settings > Shader (its smoothing and upscaling filters) works on PS1 games too. " +
-            "Widescreen and PGXP need a GPU-accelerated core, which this app doesn't have yet.")
+        note("Texture filtering and smoothing: Settings > Shader (its smoothing and upscaling filters) works on PS1 games too.")
+        note("SwanStation is a second PS1 emulator, for HD texture packs and a sharper picture. Pick it for a game from the quick menu " +
+            "while it runs: PS1 performance, then Emulator. These are its settings.", top = 24)
+        for (setting in PsxSettings.SWANSTATION) {
+            menuCard(R.drawable.ic_settings, Pixel.YELLOW, "SwanStation: ${setting.title}",
+                "${PsxSettings.current(this, setting).label}. ${setting.help}") { choose(setting) }
+        }
         focusFirst(first)
     }
 

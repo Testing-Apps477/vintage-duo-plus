@@ -2,6 +2,11 @@
 // (engine/pcsx_rearmed), which is built as its own shared library (libretro.so, by the
 // :psxcore module) and opened with dlopen, the way RetroArch loads cores.
 //
+// A game can run on SwanStation instead (engine/swanstation with our changes, libswanstation.so
+// from the :swancore module): slower, but it draws on the GPU at higher resolutions and loads HD
+// textures. It draws through Vulkan (n64/vulkan.c), so its picture arrives one frame later. Both
+// keep the same memory card; their save states are their own.
+//
 // One game at a time, process-global. Every NativeCore call that touches the core runs
 // on the emu thread, between frames, except setOption, which any thread may call.
 //
@@ -32,18 +37,23 @@
 #include "fdfile.h"
 #include "script.h"
 #include "wide.h"
+#include "../n64/vulkan.h"
 
 #define LOG_TAG "PS1DuoCore"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 #define CORE_LIBRARY "libretro.so"
+#define SWAN_LIBRARY "libswanstation.so"
 
 #define FRAME_W GBADUO_FRAME_W
 #define FRAME_H GBADUO_FRAME_H
 /* The largest picture the core draws: VOUT_MAX_WIDTH x VOUT_MAX_HEIGHT in its libretro.c (2x enhanced). */
 #define VIDEO_MAX_W 1024
 #define VIDEO_MAX_H 512
+/* SwanStation's: a 640x480 (PAL: 512) mode at the 4x the app offers. */
+#define SWAN_VIDEO_MAX_W 2880
+#define SWAN_VIDEO_MAX_H 2048
 
 /* PlayStation main RAM (2 MB) on the bus (see bus.h): physical 0x000000, mirrored in KUSEG/KSEG0/KSEG1. */
 #define RAM_SIZE 0x200000u
@@ -55,7 +65,7 @@
 
 #define AUDIO_IN_CAP 16384 /* stereo frames waiting to be resampled */
 
-#define MAX_OPTIONS 160
+#define MAX_OPTIONS 320 /* both cores', when a game of each ran */
 #define MAX_DISCS 16
 
 struct LibretroApi {
@@ -82,17 +92,26 @@ struct LibretroApi {
     void (*unload_game)(void);
     void* (*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
-    /* Ours (psxcore/jni/texdump.c). */
+    /* Ours, in PCSX ReARMed only (psxcore/jni/texdump.c). */
     int (*texdump_start)(const char*);
     void (*texdump_stop)(void);
     int (*texdump_frame)(void);
+    /* Ours, in SwanStation only (swancore/overlay). */
+    void (*hd_textures_folder)(const char*);
 };
 
 struct CoreState {
     bool loaded;
     struct LibretroApi api;
+    bool swan;                    /* SwanStation runs it, not PCSX ReARMed */
+    bool vulkan;                  /* the core draws with Vulkan: its frames are fetched from the GPU */
+    bool pictureThisRun;          /* the core showed a frame in this retro_run */
+    struct retro_hw_render_callback hw;
+    const struct retro_hw_render_context_negotiation_interface_vulkan* negotiation;
+    char cacheDir[1024];          /* where SwanStation keeps its compiled shaders between games */
     enum retro_pixel_format pixelFormat;
-    uint32_t* video;              /* videoW x videoH, rows packed, RGBA8888; room for VIDEO_MAX_W x VIDEO_MAX_H */
+    uint32_t* video;              /* videoW x videoH, rows packed, RGBA8888; room for videoMaxW x videoMaxH */
+    unsigned videoMaxW, videoMaxH;
     unsigned videoW, videoH;      /* the last frame's size */
     uint32_t crc32;               /* the game's identity (see load) */
     char serial[16];              /* "SLUS-00892", or empty */
@@ -188,6 +207,13 @@ static char g_dumpBase[900];   /* the folder every game's own folder goes in; em
 static bool g_dumpChanged;
 static int g_dumpCount;        /* pictures saved this session; -1 when the folder can't be written */
 
+/* ---- which emulator -----------------------------------------------------------------------
+ * Chosen before a game loads; a running one keeps its own. */
+
+static bool g_useSwan;
+static char g_hdFolder[1024];  /* the HD textures of the game about to load; empty: none */
+static char g_cacheDir[1024];
+
 /* ---- libretro callbacks -------------------------------------------------------------------- */
 
 static void core_log(enum retro_log_level level, const char* fmt, ...) {
@@ -199,7 +225,7 @@ static void core_log(enum retro_log_level level, const char* fmt, ...) {
     int priority = level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR
         : level == RETRO_LOG_WARN ? ANDROID_LOG_WARN
         : level == RETRO_LOG_INFO ? ANDROID_LOG_INFO : ANDROID_LOG_DEBUG;
-    __android_log_print(priority, "pcsx_rearmed", "%s", line);
+    __android_log_print(priority, g.swan ? "swanstation" : "pcsx_rearmed", "%s", line);
 }
 
 static void apply_av_info(const struct retro_system_av_info* info) {
@@ -235,6 +261,36 @@ static bool environment(unsigned cmd, void* data) {
     case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
         *(const char**) data = g.saveDir[0] ? g.saveDir : NULL;
         return g.saveDir[0] != '\0';
+    case RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
+        *(const char**) data = g.cacheDir[0] ? g.cacheDir : NULL;
+        return g.cacheDir[0] != '\0';
+    case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+        const struct retro_hw_render_callback* hw = data;
+        if (!g.swan || !hw || hw->context_type != RETRO_HW_CONTEXT_VULKAN) return false;
+        g.hw = *hw;
+        g.vulkan = true;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+        const struct retro_hw_render_context_negotiation_interface* n = data;
+        if (!n || n->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) return false;
+        g.negotiation = data;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+        const struct retro_hw_render_interface_vulkan* vulkan = n64vk_interface();
+        if (!g.vulkan || !vulkan) return false;
+        *(const struct retro_hw_render_interface**) data = (const struct retro_hw_render_interface*) vulkan;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+        if (!g.swan) return false;
+        *(unsigned*) data = RETRO_HW_CONTEXT_VULKAN;
+        return true;
+    case RETRO_ENVIRONMENT_GET_JIT_CAPABLE:
+        if (!g.swan) return false;
+        *(bool*) data = true;
+        return true;
     case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
         return true;
     case RETRO_ENVIRONMENT_GET_CAN_DUPE:
@@ -313,12 +369,30 @@ static inline uint32_t pixel_at(const uint8_t* row, unsigned x) {
     }
 }
 
+/* The GPU's picture that was on its way, into [g.video]. */
+static void take_picture(void) {
+    unsigned w = 0, h = 0;
+    if (g.video && n64vk_take(g.video, g.videoMaxW, g.videoMaxH, &w, &h)) {
+        g.videoW = w;
+        g.videoH = h;
+        g.presented = true;
+    }
+}
+
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+        if (!g.vulkan || width == 0 || height == 0) return;
+        /* The last picture's copy is done by now; this one's starts, and is taken next frame. */
+        take_picture();
+        n64vk_advance(n64vk_frame(width, height));
+        g.pictureThisRun = true;
+        return;
+    }
     if (!data || !g.video || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
     g.presented = true;
     /* Kept as drawn; anything larger than the buffer (never, at the core's own limits) keeps its top-left part. */
-    unsigned outW = width < VIDEO_MAX_W ? width : VIDEO_MAX_W;
-    unsigned outH = height < VIDEO_MAX_H ? height : VIDEO_MAX_H;
+    unsigned outW = width < g.videoMaxW ? width : g.videoMaxW;
+    unsigned outH = height < g.videoMaxH ? height : g.videoMaxH;
     const uint8_t* base = (const uint8_t*) data;
     for (unsigned y = 0; y < outH; y++) {
         uint32_t* out = g.video + (size_t) y * outW;
@@ -380,11 +454,12 @@ static int16_t input_state(unsigned port, unsigned device, unsigned index, unsig
 
 /* ---- the core library ---------------------------------------------------------------------- */
 
-static bool open_core(struct LibretroApi* api) {
+static bool open_core(struct LibretroApi* api, bool swan) {
+    const char* library = swan ? SWAN_LIBRARY : CORE_LIBRARY;
     memset(api, 0, sizeof(*api));
-    api->handle = dlopen(CORE_LIBRARY, RTLD_NOW | RTLD_LOCAL);
+    api->handle = dlopen(library, RTLD_NOW | RTLD_LOCAL);
     if (!api->handle) {
-        LOGE("dlopen %s: %s", CORE_LIBRARY, dlerror());
+        LOGE("dlopen %s: %s", library, dlerror());
         return false;
     }
 #define SYM(field, name) \
@@ -414,9 +489,13 @@ static bool open_core(struct LibretroApi* api) {
     SYM(unload_game, "retro_unload_game");
     SYM(get_memory_data, "retro_get_memory_data");
     SYM(get_memory_size, "retro_get_memory_size");
-    SYM(texdump_start, "retro_texdump_start");
-    SYM(texdump_stop, "retro_texdump_stop");
-    SYM(texdump_frame, "retro_texdump_frame");
+    if (swan) {
+        SYM(hd_textures_folder, "retro_hd_textures_folder");
+    } else {
+        SYM(texdump_start, "retro_texdump_start");
+        SYM(texdump_stop, "retro_texdump_stop");
+        SYM(texdump_frame, "retro_texdump_frame");
+    }
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -525,7 +604,10 @@ bool gbaduo_state_save(void* buffer, size_t size) {
 }
 
 bool gbaduo_state_load(const void* buffer, size_t size) {
-    return g.loaded && g.api.unserialize(buffer, size);
+    if (!g.loaded || !g.api.unserialize(buffer, size)) return false;
+    /* The picture still on its way from the GPU is from before the jump. */
+    if (g.vulkan) n64vk_drop_pending();
+    return true;
 }
 
 void gbaduo_cheats_reset(void) {
@@ -606,6 +688,96 @@ static void copy_jstring(JNIEnv* env, jstring value, char* out, size_t size) {
     }
 }
 
+static void stop_core(void) {
+    /* While the core still has its game: it lets go of what it made on the GPU. */
+    if (n64vk_is_up() && g.hw.context_destroy) g.hw.context_destroy();
+    g.api.unload_game();
+    g.api.deinit();
+    n64vk_down();
+    dlclose(g.api.handle);
+    memset(&g.api, 0, sizeof(g.api));
+    memset(&g.hw, 0, sizeof(g.hw));
+    g.negotiation = NULL;
+    g.vulkan = false;
+}
+
+/* Opens the core and loads the game in it, up to the point where frames can run. */
+static bool start_core(void) {
+    if (!open_core(&g.api, g.swan)) return false;
+    g.pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
+    g.api.set_environment(environment);
+    g.api.set_video_refresh(video_refresh);
+    g.api.set_audio_sample(audio_sample);
+    g.api.set_audio_sample_batch(audio_batch);
+    g.api.set_input_poll(input_poll);
+    g.api.set_input_state(input_state);
+    g.api.init();
+    if (g.api.hd_textures_folder) g.api.hd_textures_folder(g_hdFolder);
+
+    struct retro_game_info game = {
+        .path = g.gamePath,
+        .data = NULL,
+        .size = 0,
+        .meta = NULL,
+    };
+    if (!g.api.load_game(&game)) {
+        g.api.deinit();
+        dlclose(g.api.handle);
+        memset(&g.api, 0, sizeof(g.api));
+        g.vulkan = false;
+        return false;
+    }
+    if (g.vulkan) {
+        if (!n64vk_up(g.negotiation)) {
+            LOGE("Vulkan could not start for SwanStation");
+            stop_core();
+            return false;
+        }
+        if (g.hw.context_reset) g.hw.context_reset();
+    }
+    return true;
+}
+
+static void set_option(const char* key, const char* value) {
+    pthread_mutex_lock(&g_optionsLock);
+    struct Option* option = add_option(key);
+    if (option) {
+        snprintf(option->value, sizeof(option->value), "%s", value);
+        option->overridden = true;
+        g_optionsChanged = true;
+    }
+    pthread_mutex_unlock(&g_optionsLock);
+}
+
+static bool start_core_without_gpu(void) {
+    set_option("swanstation_GPU_Renderer", "Software");
+    return start_core();
+}
+
+/*
+ * Which emulator the next game runs on: SwanStation if [swan], with the HD textures in [hdFolder] (null for none)
+ * and its compiled shaders kept in [cacheDir]; else PCSX ReARMed. Before loadDisc.
+ */
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_setPsxEmulator(JNIEnv* env, jobject thiz, jboolean swan, jstring hdFolder,
+                                                 jstring cacheDir) {
+    g_useSwan = swan == JNI_TRUE;
+    copy_jstring(env, hdFolder, g_hdFolder, sizeof(g_hdFolder));
+    copy_jstring(env, cacheDir, g_cacheDir, sizeof(g_cacheDir));
+}
+
+/* Whether the running game is on SwanStation. */
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_psxOnSwanStation(JNIEnv* env, jobject thiz) {
+    return g.loaded && g.swan ? JNI_TRUE : JNI_FALSE;
+}
+
+/* Whether the running game draws with the GPU: false when SwanStation had to do without Vulkan. */
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_psxOnGpu(JNIEnv* env, jobject thiz) {
+    return g.loaded && g.vulkan ? JNI_TRUE : JNI_FALSE;
+}
+
 /*
  * Starts the game at [gamePath] (a disc image the core opens itself), with its memory card at [savePath]
  * and the BIOS files in [systemDir]. [serial] ("SLUS-00892", or "") and [crc32] are the game's identity
@@ -617,12 +789,16 @@ Java_com_khumam_gbaduo_emu_NativeCore_loadDisc(JNIEnv* env, jobject thiz, jstrin
     if (g.loaded) return JNI_FALSE;
     reset_state();
 
-    g.video = calloc((size_t) VIDEO_MAX_W * VIDEO_MAX_H, sizeof(uint32_t));
+    g.swan = g_useSwan;
+    snprintf(g.cacheDir, sizeof(g.cacheDir), "%s", g_cacheDir);
+    g.videoMaxW = g.swan ? SWAN_VIDEO_MAX_W : VIDEO_MAX_W;
+    g.videoMaxH = g.swan ? SWAN_VIDEO_MAX_H : VIDEO_MAX_H;
+    g.video = calloc((size_t) g.videoMaxW * g.videoMaxH, sizeof(uint32_t));
     if (!g.video) {
         reset_state();
         return JNI_FALSE;
     }
-    for (size_t i = 0; i < (size_t) VIDEO_MAX_W * VIDEO_MAX_H; i++) g.video[i] = 0xFF000000u;
+    for (size_t i = 0; i < (size_t) FRAME_W * FRAME_H; i++) g.video[i] = 0xFF000000u;
     g.videoW = FRAME_W;
     g.videoH = FRAME_H;
 
@@ -640,29 +816,9 @@ Java_com_khumam_gbaduo_emu_NativeCore_loadDisc(JNIEnv* env, jobject thiz, jstrin
         return JNI_FALSE;
     }
 
-    if (!open_core(&g.api)) {
-        reset_state();
-        return JNI_FALSE;
-    }
-    g.pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
-    g.api.set_environment(environment);
-    g.api.set_video_refresh(video_refresh);
-    g.api.set_audio_sample(audio_sample);
-    g.api.set_audio_sample_batch(audio_batch);
-    g.api.set_input_poll(input_poll);
-    g.api.set_input_state(input_state);
-    g.api.init();
-
-    struct retro_game_info game = {
-        .path = g.gamePath,
-        .data = NULL,
-        .size = 0,
-        .meta = NULL,
-    };
-    if (!g.api.load_game(&game)) {
+    /* SwanStation without Vulkan still plays, drawn by the CPU: no HD textures then, but the same states. */
+    if (!start_core() && !(g.swan && start_core_without_gpu())) {
         LOGE("not a PlayStation disc the core can run: %s", g.gamePath);
-        g.api.deinit();
-        dlclose(g.api.handle);
         reset_state();
         return JNI_FALSE;
     }
@@ -700,7 +856,7 @@ static void apply_texture_dump(void) {
     if (g_dumpBase[0] && g.serial[0]) snprintf(folder, sizeof(folder), "%s/%s", g_dumpBase, g.serial);
     else if (g_dumpBase[0]) snprintf(folder, sizeof(folder), "%s/game-%08X", g_dumpBase, g.crc32);
     pthread_mutex_unlock(&g_dumpLock);
-    if (!changed) return;
+    if (!changed || !g.api.texdump_start) return;
     g.dumping = false;
     g.api.texdump_stop();
     if (folder[0]) {
@@ -717,8 +873,11 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     report_audio_status();
     apply_texture_dump();
     g.presented = false;
+    g.pictureThisRun = false;
     double started = now_seconds();
     g.api.run();
+    /* A frame with no new picture: the one on its way is ready by now. */
+    if (g.vulkan && !g.pictureThisRun) take_picture();
     if (g.dumping) set_dump_count(g.api.texdump_frame());
     g.lastRunSeconds = now_seconds() - started;
     g.frameCounter++;
@@ -729,7 +888,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
 }
 
 /*
- * Sets core option [key] (a pcsx_rearmed_* name) to [value]; null [value] goes back to the core's default
+ * Sets core option [key] (a pcsx_rearmed_* or swanstation_* name) to [value]; null [value] goes back to the core's default
  * at the next game. Any thread, game loaded or not: a running game picks it up at its next frame.
  */
 JNIEXPORT void JNICALL
@@ -738,15 +897,14 @@ Java_com_khumam_gbaduo_emu_NativeCore_setOption(JNIEnv* env, jobject thiz, jstri
     copy_jstring(env, key, k, sizeof(k));
     copy_jstring(env, value, v, sizeof(v));
     if (!k[0]) return;
+    if (value) {
+        set_option(k, v);
+        return;
+    }
     pthread_mutex_lock(&g_optionsLock);
     struct Option* option = add_option(k);
     if (option) {
-        if (value) {
-            snprintf(option->value, sizeof(option->value), "%s", v);
-            option->overridden = true;
-        } else {
-            option->overridden = false;
-        }
+        option->overridden = false;
         g_optionsChanged = true;
     }
     pthread_mutex_unlock(&g_optionsLock);
@@ -849,10 +1007,10 @@ Java_com_khumam_gbaduo_emu_NativeCore_framePresented(JNIEnv* env, jobject thiz) 
 JNIEXPORT jobject JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoBuffer(JNIEnv* env, jobject thiz) {
     if (!g.video) return NULL;
-    return (*env)->NewDirectByteBuffer(env, g.video, (jlong) VIDEO_MAX_W * VIDEO_MAX_H * 4);
+    return (*env)->NewDirectByteBuffer(env, g.video, (jlong) g.videoMaxW * g.videoMaxH * 4);
 }
 
-/* The size of the frame now in videoBuffer: 256 to 1024 wide, 224 to 512 tall. */
+/* The size of the frame now in videoBuffer: 256 to 1024 wide, 224 to 512 tall (SwanStation: up to four times that). */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_frameWidth(JNIEnv* env, jobject thiz) {
     return g.loaded ? (jint) g.videoW : 0;
@@ -1043,10 +1201,8 @@ JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_unload(JNIEnv* env, jobject thiz) {
     if (!g.loaded) return;
     flush_save(false);
-    g.api.texdump_stop();
-    g.api.unload_game();
-    g.api.deinit();
-    dlclose(g.api.handle);
+    if (g.api.texdump_stop) g.api.texdump_stop();
+    stop_core();
     reset_state();
 }
 
@@ -1055,7 +1211,7 @@ JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_selfTest(JNIEnv* env, jobject thiz) {
     if (g.loaded) return JNI_TRUE;
     struct LibretroApi api;
-    if (!open_core(&api)) return JNI_FALSE;
+    if (!open_core(&api, false)) return JNI_FALSE;
     dlclose(api.handle);
     return JNI_TRUE;
 }

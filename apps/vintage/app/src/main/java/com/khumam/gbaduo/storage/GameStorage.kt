@@ -15,7 +15,12 @@ import java.io.File
 class GameStorage private constructor(val dir: File) {
 
     val saveFile: File get() = File(dir, "game.sav")
-    val statesDir: File get() = File(dir, "states")
+
+    /**
+     * Where the save states go. A PS1 game on SwanStation has a folder of its own, as neither PS1 emulator loads the
+     * other's. Settled once, so picking another emulator while a game runs doesn't move that game's states.
+     */
+    val statesDir: File = File(dir, statesFolder(settings.getString(GameSettingsKeys.PSX_CORE)))
     private val packFile: File get() = File(dir, "pack.json")
 
     fun stateFile(slot: Int): File = File(statesDir, "slot$slot.ss")
@@ -107,6 +112,9 @@ class GameStorage private constructor(val dir: File) {
         private const val MEMORY_WRITE = "memory-write"
         private const val ALLOWED = "allowed"
         private const val FINGERPRINT = "fingerprint"
+
+        private fun statesFolder(psxCore: String?) =
+            if (psxCore == GameSettingsKeys.PSX_CORE_SWANSTATION) SaveSync.SWANSTATION_STATES else SaveSync.STATES
 
         /** Finds this game's existing folder by CRC (even if its title part differs), or names a new one. Doesn't create it. */
         fun forGame(filesDir: File, platform: Platform, title: String, gameCode: String, crc32: Long): GameStorage {

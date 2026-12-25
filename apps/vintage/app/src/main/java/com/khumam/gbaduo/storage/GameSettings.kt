@@ -38,6 +38,11 @@ object GameSettingsKeys {
     const val SHADER = "shader"
     const val COLOR = "color"
 
+    /** PS1: the emulator the player picked (see PsxEmulator), or absent for PCSX ReARMed. */
+    const val PSX_CORE = "psx_core"
+    const val PSX_CORE_PCSX = "pcsx"
+    const val PSX_CORE_SWANSTATION = "swanstation"
+
     /** Wide view (a wider picture painted from the pack's game.lua): `on`, or absent for off. */
     const val WIDE = "wide"
     const val WIDE_ON = "on"
