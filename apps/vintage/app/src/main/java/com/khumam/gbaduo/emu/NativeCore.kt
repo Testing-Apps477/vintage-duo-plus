@@ -79,6 +79,13 @@ object NativeCore {
     external fun psxOnGpu(): Boolean
 
     /**
+     * PS1 on SwanStation, emu thread: how the scene in [videoBuffer]'s picture moved since the one before, from the shapes
+     * the game drew, into [out] (direct, [SCENE_MOTION_BYTES] long). Returns the scene's number, one more for each scene
+     * that moved, or 0 when it isn't known.
+     */
+    external fun sceneMotion(out: ByteBuffer): Int
+
+    /**
      * PS1 on PCSX ReARMed, any thread: saves the pictures the game draws with as PNG files under [folder], in a folder named after
      * the game's serial; null stops. Starts at the running game's next frame, or with the next game.
      */

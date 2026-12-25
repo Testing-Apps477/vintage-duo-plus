@@ -105,6 +105,14 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private var readyDistinctSeq = 0L   // the last of those that wasn't a repeat of the one before, and when it came
     private var readyDistinctNanos = 0L
     private var readyDistinctChange = 1f  // how much of it changed (0 to 1)
+    private var readySceneSeq = 0L      // the last different one that moved the scene, not only what is over it (see [SceneBeat])
+    private var readySceneNanos = 0L
+    // PS1 on SwanStation: how that scene moved since the one numbered readyMotionFrom (-1: not known). Handed over like
+    // the frames are.
+    private var backMotion: ByteBuffer? = null  // emu thread only
+    private var readyMotion: ByteBuffer? = null
+    private var readyMotionFrom = -1L
+    private var motionSerial = 0                // emu thread only
     // The camera that frame was drawn with (N64 on GLideN64, see NativeCore.frameCamera), when readyDistinctCameraOk.
     private val readyDistinctCamera = FloatArray(CAMERA_VALUES)
     private var readyDistinctCameraOk = false
@@ -117,6 +125,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private val fingerprint = IntArray(FINGERPRINT_SAMPLES)
     private var fingerprintInts = 0
     private val postClock = SteadyClock()
+    private val sceneBeat = if (Console.current == Console.PSX) SceneBeat() else null
 
     /**
      * A steadied clock for something that happens at a regular rate (the emulator's frames, the screen's refreshes):
@@ -247,6 +256,16 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             val smooth = smoothing
             val change = if (smooth) differs(copy, bytes) else 1f
             val distinct = change > 0f
+            val beat = if (smooth) sceneBeat?.tick(change) else null
+            val scene = if (beat != null) beat == SceneBeat.Kind.SCENE else distinct
+            var moved = false
+            if (scene && sceneBeat != null && !renderer.smoothSprites) {
+                val motion = backMotion ?: ByteBuffer.allocateDirect(SCENE_MOTION_BYTES).also { backMotion = it }
+                val serial = NativeCore.sceneMotion(motion)
+                // One scene on from the last posted: exactly what happened between the two pictures.
+                moved = serial != 0 && serial == motionSerial + 1
+                motionSerial = serial
+            }
             // [age]: how many frames ago the game drew it (N64 pictures come back from the GPU a frame or two late,
             // not always the same): timed by when it was drawn, so the smoothing plays the game at an even speed.
             val now = postClock.tick() - age * postClock.period
@@ -264,6 +283,12 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     readyDistinctChange = change
                     readyDistinctCameraOk = camera != null
                     if (camera != null) camera.copyInto(readyDistinctCamera, 0, 0, CAMERA_VALUES)
+                }
+                if (scene) {
+                    readyMotionFrom = if (moved) readySceneSeq else -1L
+                    if (moved) backMotion = readyMotion.also { readyMotion = backMotion }
+                    readySceneSeq = readySeq
+                    readySceneNanos = now
                 }
             }
             if (smooth && distinct) setContinuous(true)
@@ -396,11 +421,16 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         private val smoother2d = SpriteSmoother()
         private var smoothingSprites = false // which of the two holds the frames now
         private var smoothedSeq = -1L    // the different frame the smoother has last been given
+        private var smoothedSceneSeq = -1L
         private var smoothActive = false
         private var smoothKey = -2L     // counts down per smoothed picture, so the library chain filters each one
         private var glDistinctSeq = 0L
         private var glDistinctNanos = 0L
         private var glDistinctChange = 1f
+        private var glSceneSeq = 0L
+        private var glSceneNanos = 0L
+        private var glMotion: ByteBuffer? = null
+        private var glMotionFrom = -1L
         private val glDistinctCamera = FloatArray(CAMERA_VALUES)
         private var glDistinctCameraOk = false
         private val drawClock = SteadyClock()
@@ -597,6 +627,12 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     glDistinctSeq = readyDistinctSeq
                     glDistinctNanos = readyDistinctNanos
                     glDistinctChange = readyDistinctChange
+                    if (glSceneSeq != readySceneSeq) {
+                        glMotionFrom = readyMotionFrom
+                        if (glMotionFrom >= 0) glMotion = readyMotion.also { readyMotion = glMotion }
+                    }
+                    glSceneSeq = readySceneSeq
+                    glSceneNanos = readySceneNanos
                     glDistinctCameraOk = readyDistinctCameraOk
                     if (glDistinctCameraOk) readyDistinctCamera.copyInto(glDistinctCamera)
                 }
@@ -639,6 +675,10 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 }
                 if (glDistinctSeq != smoothedSeq) {
                     smoothedSeq = glDistinctSeq
+                    // A scene this thread never got to draw is still in the picture that followed it.
+                    val scene = glSceneSeq != smoothedSceneSeq
+                    val motion = glMotion.takeIf { glMotionFrom >= 0 && glMotionFrom == smoothedSceneSeq }
+                    smoothedSceneSeq = glSceneSeq
                     smoothActive = if (sprites) {
                         smoother2d.strength = smoothStrength
                         smoother2d.push(buffer, textureWidth, textureHeight, glDistinctNanos)
@@ -646,9 +686,10 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                         smoother3d.strength = smoothStrength
                         smoother3d.crisp = smoothCrisp
                         smoother3d.aggressive = smoothAggressive
-                        smoother3d.push(buffer, textureWidth, textureHeight, glDistinctNanos, glDistinctCamera.takeIf { glDistinctCameraOk })
+                        if (scene) smoother3d.push(buffer, textureWidth, textureHeight, glSceneNanos, glDistinctCamera.takeIf { glDistinctCameraOk }, motion)
+                        else smoother3d.overlay(buffer, textureWidth, textureHeight, glDistinctNanos)
                     }
-                    FrameStats.smoothPush()
+                    if (sprites || scene) FrameStats.smoothPush()
                 }
                 val now = drawClock.tick()
                 val smoothed = if (!smoothActive) 0 else if (sprites) smoother2d.render(now) else smoother3d.render(now)

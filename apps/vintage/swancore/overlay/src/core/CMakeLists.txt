@@ -65,6 +65,8 @@ add_library(core
     resources.c
     resources.h
     save_state_version.h
+    scene_motion.cpp
+    scene_motion.h
     settings.c
     settings.h
     shader_cache_version.h

@@ -97,7 +97,17 @@ struct LibretroApi {
     void (*texdump_stop)(void);
     int (*texdump_frame)(void);
     /* Ours, in SwanStation only (swancore/overlay). */
+    void (*scene_motion_enable)(bool);
+    unsigned (*scene_motion_serial)(void);
+    const void* (*scene_motion)(int);
     void (*hd_textures_folder)(const char*);
+};
+
+/* How the scene moved up to one picture, for the frame smoothing (SceneMotion in swancore/overlay). */
+#define MOTION_BYTES (160 * 120 * 4)
+struct SceneMotion {
+    unsigned serial;
+    uint8_t cells[2][MOTION_BYTES];
 };
 
 struct CoreState {
@@ -136,6 +146,10 @@ struct CoreState {
 };
 
 static struct CoreState g;
+
+/* [0]: the picture in g.video's, [1]: the one's still on its way from the GPU. */
+static struct SceneMotion g_motion[2];
+static bool g_wantsMotion;
 
 static int16_t g_audioIn[AUDIO_IN_CAP * 2];
 static int g_audioInFrames;
@@ -376,6 +390,19 @@ static void take_picture(void) {
         g.videoW = w;
         g.videoH = h;
         g.presented = true;
+        if (g_motion[0].serial != g_motion[1].serial) g_motion[0] = g_motion[1];
+    }
+}
+
+/* The scene's motion for the picture the core just finished. */
+static void keep_motion(void) {
+    if (!g_wantsMotion || !g.api.scene_motion) return;
+    unsigned serial = g.api.scene_motion_serial();
+    if (serial == g_motion[1].serial) return;
+    g_motion[1].serial = serial;
+    for (int d = 0; d < 2; d++) {
+        const void* cells = g.api.scene_motion(d);
+        if (cells) memcpy(g_motion[1].cells[d], cells, MOTION_BYTES);
     }
 }
 
@@ -385,6 +412,7 @@ static void video_refresh(const void* data, unsigned width, unsigned height, siz
         /* The last picture's copy is done by now; this one's starts, and is taken next frame. */
         take_picture();
         n64vk_advance(n64vk_frame(width, height));
+        keep_motion();
         g.pictureThisRun = true;
         return;
     }
@@ -491,6 +519,9 @@ static bool open_core(struct LibretroApi* api, bool swan) {
     SYM(get_memory_size, "retro_get_memory_size");
     if (swan) {
         SYM(hd_textures_folder, "retro_hd_textures_folder");
+        SYM(scene_motion_enable, "retro_scene_motion_enable");
+        SYM(scene_motion_serial, "retro_scene_motion_serial");
+        SYM(scene_motion, "retro_scene_motion");
     } else {
         SYM(texdump_start, "retro_texdump_start");
         SYM(texdump_stop, "retro_texdump_stop");
@@ -674,6 +705,8 @@ static void reset_state(void) {
     free(g.video);
     free(g.sramShadow);
     memset(&g, 0, sizeof(g));
+    memset(g_motion, 0, sizeof(g_motion));
+    g_wantsMotion = false;
     g_audioInFrames = 0;
     g_audioPos = 0.0;
 }
@@ -874,6 +907,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     apply_texture_dump();
     g.presented = false;
     g.pictureThisRun = false;
+    if (g.vulkan) g.api.scene_motion_enable(g_wantsMotion);
     double started = now_seconds();
     g.api.run();
     /* A frame with no new picture: the one on its way is ready by now. */
@@ -924,6 +958,21 @@ Java_com_khumam_gbaduo_emu_NativeCore_setTextureDump(JNIEnv* env, jobject thiz, 
         g_dumpChanged = true;
     }
     pthread_mutex_unlock(&g_dumpLock);
+}
+
+/*
+ * How the scene in videoBuffer's picture moved since the scene before it, into [out] (direct, 2 * 160 * 120 * 4 bytes, see
+ * SceneMotion::GetMotion): returns the scene's number, one more for each scene that moved. 0 when it isn't known (PCSX
+ * ReARMed, no Vulkan). Emu thread, between frames; it is kept from the first call on.
+ */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_sceneMotion(JNIEnv* env, jobject thiz, jobject out) {
+    if (!g.loaded || !g.vulkan || !g.api.scene_motion) return 0;
+    g_wantsMotion = true;
+    uint8_t* to = (*env)->GetDirectBufferAddress(env, out);
+    if (!to || (*env)->GetDirectBufferCapacity(env, out) < (jlong) sizeof(g_motion[0].cells)) return 0;
+    memcpy(to, g_motion[0].cells, sizeof(g_motion[0].cells));
+    return (jint) (g_motion[0].serial & 0x7FFFFFFF);
 }
 
 /* How many pictures the dump has saved since the game started or it was turned on; -1 when it can't write them. */
