@@ -90,6 +90,7 @@ struct LibretroApi {
     void* (*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
     uint32_t (*frame_camera)(float*);   /* ours, in GLideN64 (may be missing): see FrameCamera.h */
+    uint32_t (*frame_changes)(void);    /* ours, in GLideN64 (may be missing): see FrameCamera.h */
 };
 
 struct Gl {
@@ -130,6 +131,9 @@ struct CoreState {
     bool vulkan;                  /* ParaLLEl-RDP on Vulkan (as Gopher64), not GLideN64 on OpenGL ES */
     float videoCamera[CAMERA_VALUES]; /* the camera [video] was drawn with (GLideN64 only), when videoCameraSerial != 0 */
     uint32_t videoCameraSerial;
+    uint32_t pictureSerial;       /* counts the pictures put into g.video */
+    uint32_t lastChanges;         /* GLideN64's change count at the last picture read back (see FrameCamera.h) */
+    bool haveChanges;             /* lastChanges holds one: false after a state is loaded, so the next picture is read */
     const struct retro_hw_render_context_negotiation_interface_vulkan* negotiation;
 };
 
@@ -342,12 +346,14 @@ static retro_proc_address_t hw_proc_address(const char* name) {
 }
 
 /*
- * The pictures come back from the GPU without the emu thread waiting on it: each new frame is copied into one of two
- * pixel buffers on the GPU's own time, and the previous one is taken into [g.video] (by then long done). The core
- * runs on while the GPU draws, as Gopher64 does; the picture shows one game frame later. Waiting for each frame
- * (glReadPixels into memory) used to hold the emu thread for the whole of the GPU's drawing, every frame.
+ * The pictures come back from the GPU without the emu thread waiting on it: each new frame is copied into one of
+ * three pixel buffers on the GPU's own time, and the newest copy that is done is taken into [g.video]. The core runs
+ * on while the GPU draws, as Gopher64 does; the picture shows a game frame or two later. Waiting for each frame
+ * (glReadPixels into memory) used to hold the emu thread for the whole of the GPU's drawing, every frame; waiting for
+ * the frame before (two buffers) still held it whenever the GPU was busy (frame smoothing shares it), and the sound
+ * ran dry. Now it waits only when all three copies are still on their way.
  */
-#define READ_SLOTS 2
+#define READ_SLOTS 3
 static struct {
     GLuint pbo[READ_SLOTS];
     size_t size[READ_SLOTS];
@@ -356,8 +362,9 @@ static struct {
     float camera[READ_SLOTS][CAMERA_VALUES]; /* the camera each picture was drawn with, travelling with it */
     uint32_t cameraSerial[READ_SLOTS];
     int next;
-    int pending;                  /* the slot whose picture is on its way, or -1 */
-} g_read = {.pending = -1};
+    int pending[READ_SLOTS];      /* the slots whose pictures are on their way, oldest first */
+    int pendingCount;
+} g_read;
 
 static void read_free(void) {
     for (int i = 0; i < READ_SLOTS; i++) {
@@ -366,30 +373,38 @@ static void read_free(void) {
     }
     glDeleteBuffers(READ_SLOTS, g_read.pbo);
     memset(&g_read, 0, sizeof(g_read));
-    g_read.pending = -1;
 }
 
-/* The picture on its way, into [g.video]: the framebuffer has its first row at the bottom (the core asks for
- * bottom_left_origin), so rows are flipped on the way; alpha is made opaque. */
-static void take_pending(void) {
+/* The newest picture whose copy is done, into [g.video] (older done ones are skipped); with [wait], the oldest one on
+ * its way is waited for first. The framebuffer has its first row at the bottom (the core asks for bottom_left_origin),
+ * so rows are flipped on the way; alpha is made opaque. */
+static void take_pending_wait(bool wait) {
     if (g.vulkan) {
         unsigned w = 0, h = 0;
         if (g.video && n64vk_take(g.video, VIDEO_MAX_W, VIDEO_MAX_H, &w, &h)) {
             g.videoW = w;
             g.videoH = h;
             g.presented = true;
+            g.pictureSerial++;
         }
         return;
     }
-    int i = g_read.pending;
-    if (i < 0 || !g.video) return;
-    g_read.pending = -1;
-    unsigned width = g_read.w[i], height = g_read.h[i];
-    if (g_read.fence[i]) {
-        glClientWaitSync(g_read.fence[i], GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull);
-        glDeleteSync(g_read.fence[i]);
-        g_read.fence[i] = 0;
+    int i = -1;
+    while (g_read.pendingCount > 0) {
+        int k = g_read.pending[0];
+        if (g_read.fence[k]) {
+            GLenum r = glClientWaitSync(g_read.fence[k], wait ? GL_SYNC_FLUSH_COMMANDS_BIT : 0, wait ? 100000000ull : 0);
+            if (r == GL_TIMEOUT_EXPIRED && !wait) break;
+            glDeleteSync(g_read.fence[k]);
+            g_read.fence[k] = 0;
+        }
+        wait = false;
+        memmove(g_read.pending, g_read.pending + 1, (size_t) (g_read.pendingCount - 1) * sizeof(int));
+        g_read.pendingCount--;
+        i = k;
     }
+    if (i < 0 || !g.video) return;
+    unsigned width = g_read.w[i], height = g_read.h[i];
     glBindBuffer(GL_PIXEL_PACK_BUFFER, g_read.pbo[i]);
     const uint32_t* in = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) width * height * 4, GL_MAP_READ_BIT);
     if (in) {
@@ -402,19 +417,23 @@ static void take_pending(void) {
         g.videoW = width;
         g.videoH = height;
         g.presented = true;
+        g.pictureSerial++;
         memcpy(g.videoCamera, g_read.camera[i], sizeof(g.videoCamera));
         g.videoCameraSerial = g_read.cameraSerial[i];
     }
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 }
 
-/* The frame the core just drew: starts its copy back from the GPU, and takes the one before it. */
+static void take_pending(void) { take_pending_wait(false); }
+
+/* The frame the core just drew: starts its copy back from the GPU, and takes the newest one that is back. */
 static void read_frame(unsigned width, unsigned height) {
     if (!g.gl.fbo || !g.video) return;
     if (width > (unsigned) g.gl.fboW) width = (unsigned) g.gl.fboW;
     if (height > (unsigned) g.gl.fboH) height = (unsigned) g.gl.fboH;
     if (width == 0 || height == 0) return;
-    take_pending();
+    // Every buffer still on its way (a GPU far behind): wait for the oldest, the only time the emu thread waits.
+    take_pending_wait(g_read.pendingCount >= READ_SLOTS);
     int i = g_read.next;
     g_read.next = (i + 1) % READ_SLOTS;
     size_t need = (size_t) width * height * 4;
@@ -437,7 +456,7 @@ static void read_frame(unsigned width, unsigned height) {
     g_read.w[i] = width;
     g_read.h[i] = height;
     g_read.cameraSerial[i] = g.api.frame_camera ? g.api.frame_camera(g_read.camera[i]) : 0;
-    g_read.pending = i;
+    g_read.pending[g_read.pendingCount++] = i;
 }
 
 /* ---- libretro callbacks -------------------------------------------------------------------- */
@@ -563,6 +582,14 @@ static void video_refresh(const void* data, unsigned width, unsigned height, siz
         g.presented = true; /* not shown (fast-forward), but a picture all the same */
         return;
     }
+    // A 20 fps game shows each picture for three VIs: the repeats are the same picture, so they aren't read back again
+    // (two copies out of three saved: the read, the flip, the copy to the screen and its upload).
+    if (g.api.frame_changes) {
+        uint32_t changes = g.api.frame_changes();
+        if (g.haveChanges && changes == g.lastChanges) return; /* the copies on their way are taken after the run */
+        g.lastChanges = changes;
+        g.haveChanges = true;
+    }
     g.readThisRun = true;
     read_frame(width, height);
 }
@@ -666,6 +693,7 @@ static bool open_core(struct LibretroApi* api) {
     SYM(get_memory_data, "retro_get_memory_data");
     SYM(get_memory_size, "retro_get_memory_size");
     *(void**) (&api->frame_camera) = dlsym(api->handle, "retro_gbaduo_frame_camera");
+    *(void**) (&api->frame_changes) = dlsym(api->handle, "retro_gbaduo_frame_changes");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -834,8 +862,9 @@ bool gbaduo_state_save(void* buffer, size_t size) {
 
 bool gbaduo_state_load(const void* buffer, size_t size) {
     /* The picture on its way is from before the load: the next one shown is the loaded state's. */
-    g_read.pending = -1;
+    g_read.pendingCount = 0; /* their fences are deleted when the buffers are used again */
     n64vk_drop_pending();
+    g.haveChanges = false;
     return g.loaded && g.api.unserialize(buffer, size);
 }
 
@@ -1121,6 +1150,12 @@ Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jint
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_framePresented(JNIEnv* env, jobject thiz) {
     return g.presented ? JNI_TRUE : JNI_FALSE;
+}
+
+/* A number that changes with each new picture put into videoBuffer: the same number means the same picture. */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_pictureSerial(JNIEnv* env, jobject thiz) {
+    return (jint) g.pictureSerial;
 }
 
 /* The camera the picture in videoBuffer was drawn with, into out (22 floats, see FrameCamera.h): a number that changes

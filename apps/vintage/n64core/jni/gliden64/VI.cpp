@@ -287,6 +287,8 @@ void VI_UpdateScreen()
 		}
 
 		const bool bCFB = (gDP.changed&CHANGED_CPU_FB_WRITE) == CHANGED_CPU_FB_WRITE;
+		if (bCFB)
+			FrameCamera_Changed();
 		bool bNeedSwap = false;
 		switch (config.frameBufferEmulation.bufferSwapMode) {
 		case Config::bsOnVerticalInterrupt:
@@ -326,6 +328,7 @@ void VI_UpdateScreen()
 			VI.lastOrigin = *REG.VI_ORIGIN;
 		}
 	} else {
+		FrameCamera_Changed();
 		bool bNeedRender = false;
 		switch (config.frameBufferEmulation.bufferSwapMode) {
 		case Config::bsOnVerticalInterrupt:

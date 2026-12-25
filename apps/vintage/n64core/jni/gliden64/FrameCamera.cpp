@@ -32,6 +32,8 @@ Camera kept[KEPT];
 int keptNext = 0;
 u32 serial = 0;
 Camera presented;
+u32 changes = 0;
+u32 lastOrigin = 0xFFFFFFFF;
 
 bool perspective(float m[4][4])
 {
@@ -82,6 +84,7 @@ void FrameCamera_Vertices(u32 count)
 
 void FrameCamera_EndDList()
 {
+	++changes;
 	int best = -1;
 	for (int i = 0; i < bucketCount; ++i) {
 		if (best < 0 || buckets[i].vertices > buckets[best].vertices)
@@ -112,8 +115,17 @@ void FrameCamera_EndDList()
 		c.serial = serial = 1;
 }
 
+void FrameCamera_Changed()
+{
+	++changes;
+}
+
 void FrameCamera_Present(u32 origin)
 {
+	if (origin != lastOrigin) {
+		lastOrigin = origin;
+		++changes;
+	}
 	// The VI shows a frame buffer from a little past its start (a line or so in): the nearest one at or below it.
 	int best = -1;
 	for (int i = 0; i < KEPT; ++i) {
@@ -124,6 +136,11 @@ void FrameCamera_Present(u32 origin)
 	}
 	if (best >= 0)
 		presented = kept[best];
+}
+
+extern "C" u32 retro_gbaduo_frame_changes(void)
+{
+	return changes;
 }
 
 extern "C" u32 retro_gbaduo_frame_camera(float *out)

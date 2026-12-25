@@ -43,6 +43,9 @@ object NativeCore {
     /** PS1 and N64: whether the last [runFrame] drew a new picture (false for a repeated one). */
     external fun framePresented(): Boolean
 
+    /** N64: a number that changes with each new picture in the video buffer (the same number, the same picture). */
+    external fun pictureSerial(): Int
+
     /** DS and N64, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
     external fun skipNextReadback()
 

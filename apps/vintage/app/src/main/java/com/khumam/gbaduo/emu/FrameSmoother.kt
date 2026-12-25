@@ -11,6 +11,10 @@ private const val TAG = "FrameSmoother"
 
 /** Longest side of the small grey copy the motion is searched in (kept small: the search shares the GPU with the game). */
 private const val WORK_SIDE = 240
+// The two moved frames are drawn at most this big (their longer side), every screen refresh: at an upscaled
+// resolution (GLideN64 at 960 or more) full size cost the GPU more than the game itself. Only what moves is taken from
+// them, and that is soft anyway; what stays put comes from the full-size frames.
+private const val MOVED_SIDE = 960
 
 /** Levels of the motion search, each half the size of the one before (level 0 is the work size). */
 private const val LEVELS = 4
@@ -343,6 +347,8 @@ class FrameSmoother {
     private var lumaFbo = 0
     private var workWidth = 0
     private var workHeight = 0
+    private var movedWidth = 0
+    private var movedHeight = 0
     private val levelWidth = IntArray(LEVELS)
     private val levelHeight = IntArray(LEVELS)
     private val pyramid = IntArray(LEVELS * 2)      // two work textures per level
@@ -485,7 +491,7 @@ class FrameSmoother {
         GLES20.glUseProgram(p)
         for (k in 0..1) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, movedFbos[k])
-            GLES20.glViewport(0, 0, frameWidth, frameHeight)
+            GLES20.glViewport(0, 0, movedWidth, movedHeight)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             bind(p, "uField", 0, last[k])
             bind(p, "uQual", 1, doubt[k])
@@ -495,7 +501,7 @@ class FrameSmoother {
             GLES20.glUniform2f(loc(p, "uWork"), workWidth.toFloat(), workHeight.toFloat())
             GLES20.glUniform1f(loc(p, "uK"), if (k == 0) t else 1f - t)
             valid[k].let { GLES20.glUniform4f(loc(p, "uValid"), it[0], it[1], it[2], it[3]) }
-            GLES20.glUniform2f(loc(p, "uFrameSize"), frameWidth.toFloat(), frameHeight.toFloat())
+            GLES20.glUniform2f(loc(p, "uFrameSize"), movedWidth.toFloat(), movedHeight.toFloat())
             GLES20.glUniform2f(loc(p, "uStretch"), 0.15f, 0.6f)
             GLES20.glUniform2f(loc(p, "uTrust"), low, high)
             GLES30.glBindVertexArray(mesh)
@@ -519,8 +525,9 @@ class FrameSmoother {
         GLES20.glUseProgram(c)
         bind(c, "uA", 0, frames[0], smooth = true)
         bind(c, "uB", 1, frames[1], smooth = true)
-        bind(c, "uWa", 2, moved[0])
-        bind(c, "uWb", 3, moved[1])
+        val scaled = movedWidth != frameWidth || movedHeight != frameHeight
+        bind(c, "uWa", 2, moved[0], smooth = scaled)
+        bind(c, "uWb", 3, moved[1], smooth = scaled)
         bind(c, "uTorn", 4, torn, smooth = true)
         GLES20.glUniform1f(loc(c, "uT"), t)
         GLES20.glUniform1f(loc(c, "uCrisp"), if (crisp) 1f else 0f)
@@ -781,6 +788,9 @@ class FrameSmoother {
         release()
         frameWidth = width
         frameHeight = height
+        val shrink = minOf(1f, MOVED_SIDE.toFloat() / maxOf(width, height))
+        movedWidth = maxOf(16, (width * shrink).toInt())
+        movedHeight = maxOf(16, (height * shrink).toInt())
         val scale = maxOf(1, (maxOf(width, height) + WORK_SIDE - 1) / WORK_SIDE)
         workWidth = (width / scale).coerceAtLeast(16)
         workHeight = (height / scale).coerceAtLeast(16)
@@ -803,7 +813,7 @@ class FrameSmoother {
         // through [linear].
         for (f in frames) texture(f, width, height)
         texture(out, width, height)
-        for (m in moved) texture(m, width, height)
+        for (m in moved) texture(m, movedWidth, movedHeight)
         texture(torn, workWidth, workHeight)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, luma)
         GLES30.glTexStorage2D(GLES20.GL_TEXTURE_2D, LEVELS, GLES30.GL_RG8, workWidth, workHeight)
@@ -823,7 +833,7 @@ class FrameSmoother {
         GLES20.glGenRenderbuffers(1, rb, 0)
         depth = rb[0]
         GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, depth)
-        GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, width, height)
+        GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, movedWidth, movedHeight)
         GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, 0)
 
         val fboCount = 2 + LEVELS * 2 + 6 + 2 + 1
