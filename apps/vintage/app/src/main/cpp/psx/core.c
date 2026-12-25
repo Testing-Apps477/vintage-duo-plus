@@ -82,6 +82,10 @@ struct LibretroApi {
     void (*unload_game)(void);
     void* (*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
+    /* Ours (psxcore/jni/texdump.c). */
+    int (*texdump_start)(const char*);
+    void (*texdump_stop)(void);
+    int (*texdump_frame)(void);
 };
 
 struct CoreState {
@@ -108,6 +112,7 @@ struct CoreState {
     bool hasDisk;
     retro_audio_buffer_status_callback_t audioStatus;
     double lastRunSeconds;        /* how long the last retro_run took, for auto frameskip */
+    bool dumping;                 /* the texture dump is running */
     bool presented;               /* the last retro_run drew a new picture (not a duplicate) */
 };
 
@@ -174,6 +179,14 @@ static bool get_option(struct retro_variable* var) {
     pthread_mutex_unlock(&g_optionsLock);
     return var->value != NULL;
 }
+
+/* ---- texture dump -------------------------------------------------------------------------
+ * Asked for from any thread, started and stopped on the emu thread before the next frame. */
+
+static pthread_mutex_t g_dumpLock = PTHREAD_MUTEX_INITIALIZER;
+static char g_dumpBase[900];   /* the folder every game's own folder goes in; empty: off */
+static bool g_dumpChanged;
+static int g_dumpCount;        /* pictures saved this session; -1 when the folder can't be written */
 
 /* ---- libretro callbacks -------------------------------------------------------------------- */
 
@@ -401,6 +414,9 @@ static bool open_core(struct LibretroApi* api) {
     SYM(unload_game, "retro_unload_game");
     SYM(get_memory_data, "retro_get_memory_data");
     SYM(get_memory_size, "retro_get_memory_size");
+    SYM(texdump_start, "retro_texdump_start");
+    SYM(texdump_stop, "retro_texdump_stop");
+    SYM(texdump_frame, "retro_texdump_frame");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -660,9 +676,38 @@ Java_com_khumam_gbaduo_emu_NativeCore_loadDisc(JNIEnv* env, jobject thiz, jstrin
     apply_av_info(&av);
     g.outRate = 48000.0;
     g.loaded = true;
+    pthread_mutex_lock(&g_dumpLock);
+    g_dumpChanged = g_dumpBase[0] != '\0';
+    g_dumpCount = 0;
+    pthread_mutex_unlock(&g_dumpLock);
     read_save_file();
     LOGI("loaded %s (%s, crc32 %08X), %.4f fps, %.0f Hz", g.gamePath, g.serial, g.crc32, g.fps, g.sampleRate);
     return JNI_TRUE;
+}
+
+static void set_dump_count(int count) {
+    pthread_mutex_lock(&g_dumpLock);
+    g_dumpCount = count;
+    pthread_mutex_unlock(&g_dumpLock);
+}
+
+/* Starts or stops the texture dump when that was asked for since the last frame. */
+static void apply_texture_dump(void) {
+    char folder[1000] = "";
+    pthread_mutex_lock(&g_dumpLock);
+    bool changed = g_dumpChanged;
+    g_dumpChanged = false;
+    if (g_dumpBase[0] && g.serial[0]) snprintf(folder, sizeof(folder), "%s/%s", g_dumpBase, g.serial);
+    else if (g_dumpBase[0]) snprintf(folder, sizeof(folder), "%s/game-%08X", g_dumpBase, g.crc32);
+    pthread_mutex_unlock(&g_dumpLock);
+    if (!changed) return;
+    g.dumping = false;
+    g.api.texdump_stop();
+    if (folder[0]) {
+        g.dumping = g.api.texdump_start(folder) != 0;
+        if (!g.dumping) LOGE("cannot dump textures to %s", folder);
+    }
+    set_dump_count(folder[0] && !g.dumping ? -1 : 0);
 }
 
 JNIEXPORT void JNICALL
@@ -670,9 +715,11 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     if (!g.loaded) return;
     g.keys = (uint32_t) keys;
     report_audio_status();
+    apply_texture_dump();
     g.presented = false;
     double started = now_seconds();
     g.api.run();
+    if (g.dumping) set_dump_count(g.api.texdump_frame());
     g.lastRunSeconds = now_seconds() - started;
     g.frameCounter++;
     if (++g.framesSinceFlush >= SAVE_FLUSH_FRAMES) {
@@ -703,6 +750,31 @@ Java_com_khumam_gbaduo_emu_NativeCore_setOption(JNIEnv* env, jobject thiz, jstri
         g_optionsChanged = true;
     }
     pthread_mutex_unlock(&g_optionsLock);
+}
+
+/*
+ * Saves the pictures the game draws with as PNG files under [folder], in a folder named after the game's serial;
+ * null stops. Any thread, game loaded or not: it starts at the next frame.
+ */
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_setTextureDump(JNIEnv* env, jobject thiz, jstring folder) {
+    char base[sizeof(g_dumpBase)];
+    copy_jstring(env, folder, base, sizeof(base));
+    pthread_mutex_lock(&g_dumpLock);
+    if (strcmp(base, g_dumpBase) != 0) {
+        memcpy(g_dumpBase, base, sizeof(base));
+        g_dumpChanged = true;
+    }
+    pthread_mutex_unlock(&g_dumpLock);
+}
+
+/* How many pictures the dump has saved since the game started or it was turned on; -1 when it can't write them. */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_textureDumpCount(JNIEnv* env, jobject thiz) {
+    pthread_mutex_lock(&g_dumpLock);
+    int count = g_dumpCount;
+    pthread_mutex_unlock(&g_dumpLock);
+    return count;
 }
 
 /* The emulated machine's frames a second (59.94 NTSC, 50 PAL); 0 without a game. */
@@ -971,6 +1043,7 @@ JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_unload(JNIEnv* env, jobject thiz) {
     if (!g.loaded) return;
     flush_save(false);
+    g.api.texdump_stop();
     g.api.unload_game();
     g.api.deinit();
     dlclose(g.api.handle);
