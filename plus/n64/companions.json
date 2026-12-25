@@ -1,4 +1,25 @@
 {
   "formatVersion": 1,
-  "companions": []
+  "companions": [
+    {
+      "id": "ocarina-of-time-companion",
+      "title": "Ocarina of Time Companion",
+      "description": "Ocarina of Time in the pause menu's own stone, drawn from your cartridge: the world map with what's left to find, every dungeon floor with its chests, what you can do now, C button swaps, tunics and boots, the quest, songs and missable achievements.",
+      "version": "1.0.0",
+      "author": "BlazeRunner2019",
+      "official": false,
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/n64/ocarina-of-time-companion-1.0.0.zip",
+      "sha256": "1af90a7f7adc9dd8a1d68ee6805851e5f0b98b2a68bcb6973fd6e65195a6ac8a",
+      "games": [
+        {
+          "title": "The Legend of Zelda: Ocarina of Time",
+          "region": "US",
+          "crc32": [
+            "CD16C529"
+          ]
+        }
+      ],
+      "canModifyGame": true
+    }
+  ]
 }
