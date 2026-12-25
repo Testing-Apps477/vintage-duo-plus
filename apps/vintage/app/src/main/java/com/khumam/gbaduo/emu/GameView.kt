@@ -259,7 +259,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             val beat = if (smooth) sceneBeat?.tick(change) else null
             val scene = if (beat != null) beat == SceneBeat.Kind.SCENE else distinct
             var moved = false
-            if (scene && sceneBeat != null && !renderer.smoothSprites) {
+            if (smooth && scene && sceneBeat != null && !renderer.smoothSprites) {
                 val motion = backMotion ?: ByteBuffer.allocateDirect(SCENE_MOTION_BYTES).also { backMotion = it }
                 val serial = NativeCore.sceneMotion(motion)
                 // One scene on from the last posted: exactly what happened between the two pictures.
