@@ -86,6 +86,15 @@ class EmuThread(
     @Volatile var rewind: RewindSettings? = null
     private var rewinder: Rewinder? = null
 
+    /** The rewind screen's history; null when rewind is off or set to hold. */
+    private var timeline: RewindTimeline<RewindPicture>? = null
+    private val pendingRewind = ConcurrentLinkedQueue<() -> Unit>()
+
+    /** DS: the moment picked on the rewind screen, shown on the screens it doesn't cover; null shows the game. */
+    @Volatile var rewindPreview: RewindPicture? = null
+    private var shownPreview: RewindPicture? = null
+    private var previewBuffer: java.nio.ByteBuffer? = null
+
     /** This game's cheats, from the quick menu's Cheats screen; never applied in hardcore. */
     val cheats = com.khumam.gbaduo.cheats.CheatSession(
         undone = { console == Console.N64 && com.khumam.gbaduo.n64.SixtyFps.isCheat(it) })
@@ -98,7 +107,7 @@ class EmuThread(
         private set
 
     /** One emulated frame's time; set from the game's own rate (NTSC or PAL) once it is loaded. */
-    private var frameNanos = (1_000_000_000.0 / 59.7275).toLong()
+    @Volatile private var frameNanos = (1_000_000_000.0 / 59.7275).toLong()
 
     /** Only until the core has its own copy: a whole ROM (up to 32 MB) shouldn't be held twice. */
     @Volatile private var romBytes: ByteArray? = romBytes
@@ -293,6 +302,7 @@ class EmuThread(
             // An N64 state is ~16 MB and saving one took ~5 ms: one every N64_REWIND_FRAMES at most, not every frame.
             Rewinder.start(rewind?.let { it.copy(granularity = it.granularity.coerceAtLeast(N64_REWIND_FRAMES)) }, hardcore)
         } else Rewinder.start(rewind, hardcore)
+        timeline = RewindTimeline.start(rewind, hardcore, console, RewindPicture::take, RewindPicture::bytes)
         val emuTid = Process.myTid()
         var hintThreadsCheckedAt = Long.MIN_VALUE / 2
         var hintThreads = intArrayOf(emuTid)
@@ -317,6 +327,7 @@ class EmuThread(
             RetroAchievements.serviceCommands()
             cheats.service(hardcore)
             sixtyFps?.service(framesRun)
+            serviceRewindScreen()
             if (paused) {
                 if (!audioPaused) {
                     audioPaused = true
@@ -403,6 +414,7 @@ class EmuThread(
                 audioOut.pump(speed, tempo)
                 val rewindStart = System.nanoTime()
                 rewinder?.afterFrame()
+                timeline?.afterFrame()
                 FrameStats.rewind(System.nanoTime() - rewindStart)
             }
             if (lightingRequested) {
@@ -466,6 +478,9 @@ class EmuThread(
             audioOut.stop()
             rewinder?.stop() // its history is made of this core's states
             rewinder = null
+            timeline?.stop()
+            timeline = null
+            runRewindRequests() // answered with nothing: the game is over
             sixtyFps?.stopped()
             NativeCore.unload()
             loaded = false
@@ -505,6 +520,47 @@ class EmuThread(
             saveSeen = now
             onSaveDataChanged?.invoke()
         }
+    }
+
+    /** The game's frames a second. Any thread. */
+    val framesPerSecond: Float get() = 1_000_000_000f / frameNanos
+
+    /** Thread-safe, with the game paused: the moments the rewind screen offers (see [RewindTimeline.shots]), on this thread. */
+    fun requestRewindShots(ready: (List<RewindShot<RewindPicture>>?) -> Unit) {
+        pendingRewind += { ready(timeline?.shots()) }
+    }
+
+    /** Thread-safe: goes back to a moment from [requestRewindShots]; [finished] gets the outcome on this thread. */
+    fun requestRewindTo(shot: RewindShot<RewindPicture>, finished: (Boolean) -> Unit) {
+        pendingRewind += {
+            val ok = timeline?.goTo(shot) == true
+            if (ok) retainedScriptSnapshot.clear()
+            finished(ok)
+        }
+    }
+
+    private fun runRewindRequests() {
+        while (true) (pendingRewind.poll() ?: return)()
+    }
+
+    private fun serviceRewindScreen() {
+        runRewindRequests()
+        val preview = rewindPreview
+        if (preview === shownPreview) return
+        shownPreview = preview
+        if (!dsScreens) return
+        val views = listOfNotNull(secondView, pipView)
+        if (preview == null) {
+            shownMain = -1 // the views get the game's own pictures back
+            routeScreens()
+            if (paused) views.forEach { it.postFrame(NativeCore.frameWidth(), NativeCore.frameHeight()) }
+            return
+        }
+        val picture = preview.screen(1 - mainScreen)
+        val buffer = previewBuffer?.takeIf { it.capacity() >= picture.width * picture.height * 4 }
+            ?: java.nio.ByteBuffer.allocateDirect(picture.width * picture.height * 4).also { previewBuffer = it }
+        RewindPicture.fill(picture, buffer)
+        views.forEach { it.frameBuffer = buffer; it.postFrame(picture.width, picture.height) }
     }
 
     /** Points each view at the screen it shows now ([mainScreen], [pipView]); a no-op when nothing changed. */

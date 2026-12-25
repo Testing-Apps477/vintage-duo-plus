@@ -8,9 +8,11 @@ import android.content.Context
  *
  * @param bufferMb memory the history may use; more reaches further back.
  * @param granularity a point is recorded every this many frames; more reaches further back
- *   with the same memory, and each step back jumps further.
+ *   with the same memory, and each step back jumps further. Only for holding to rewind.
+ * @param screen the rewind button opens the rewind screen (pictures of the last moments to pick from, see
+ *   [RewindTimeline]); false: the game runs backwards while the button is held ([Rewinder]).
  */
-data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granularity: Int) {
+data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granularity: Int, val screen: Boolean = true) {
 
     val bufferBytes: Long get() = bufferMb.toLong() * 1024 * 1024
 
@@ -23,6 +25,7 @@ data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granulari
         private const val KEY_ON = "rewind"
         private const val KEY_BUFFER = "rewind_buffer_mb"
         private const val KEY_GRANULARITY = "rewind_granularity"
+        private const val KEY_SCREEN = "rewind_screen"
 
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -33,6 +36,7 @@ data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granulari
                 enabled = p.getBoolean(KEY_ON, DEFAULT.enabled),
                 bufferMb = p.getInt(KEY_BUFFER, DEFAULT.bufferMb).takeIf { it in BUFFER_SIZES } ?: DEFAULT.bufferMb,
                 granularity = p.getInt(KEY_GRANULARITY, DEFAULT.granularity).takeIf { it in GRANULARITIES } ?: DEFAULT.granularity,
+                screen = p.getBoolean(KEY_SCREEN, DEFAULT.screen),
             )
         }
 
@@ -41,6 +45,7 @@ data class RewindSettings(val enabled: Boolean, val bufferMb: Int, val granulari
                 .putBoolean(KEY_ON, settings.enabled)
                 .putInt(KEY_BUFFER, settings.bufferMb)
                 .putInt(KEY_GRANULARITY, settings.granularity)
+                .putBoolean(KEY_SCREEN, settings.screen)
                 .apply()
         }
     }
@@ -58,6 +63,15 @@ interface RewindBackend {
     fun pop(): Int
 
     fun stop()
+
+    /** Records the core's state now and returns its number, or -1 when it couldn't (see [loadPoint]). */
+    fun mark(): Long = -1
+
+    /** The number of the oldest point still kept; past every number [mark] gave when there is none. */
+    fun oldestPoint(): Long = Long.MAX_VALUE
+
+    /** Loads the point [mark] gave the number of and forgets the ones after it; false when it is gone. */
+    fun loadPoint(point: Long): Boolean = false
 
     /** DS: keeps the picture and input of the frame just played. */
     fun record() {}
@@ -79,6 +93,9 @@ object RewindNative : RewindBackend {
     external fun clear()
     external override fun push(): Boolean
     external override fun pop(): Int
+    external override fun mark(): Long
+    external override fun oldestPoint(): Long
+    external override fun loadPoint(point: Long): Boolean
 
     /** Memory the history holds now. */
     external fun bytes(): Long
@@ -177,7 +194,7 @@ class Rewinder(
             pictures: Boolean = false,
             pictureStep: Int = 1,
         ): Rewinder? {
-            if (settings == null || !settings.enabled || hardcore) return null
+            if (settings == null || !settings.enabled || settings.screen || hardcore) return null
             if (!backend.start(settings.bufferBytes)) return null
             return Rewinder(backend, settings.granularity.coerceAtLeast(1), holdFrames.coerceAtLeast(1), pictures, pictureStep.coerceAtLeast(1))
         }

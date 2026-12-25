@@ -280,6 +280,36 @@ Java_com_khumam_gbaduo_emu_RewindNative_pop(JNIEnv* env, jobject thiz) {
     return result;
 }
 
+/* Records a point for the rewind screen: its number, or -1 when there is none (the worker is busy, or the core refused). */
+JNIEXPORT jlong JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_mark(JNIEnv* env, jobject thiz) {
+    if (!g_buffer || gbaduo_state_size() != g_size) return -1;
+    pthread_mutex_lock(&g_lock);
+    bool busy = g_pending;
+    pthread_mutex_unlock(&g_lock);
+    if (busy) return -1;
+    int64_t number = plus_rewind_newest(g_buffer) + 1; /* the worker is idle: the next point is this one */
+    return take_point(g_frameNo, NULL) ? (jlong) number : -1;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_oldestPoint(JNIEnv* env, jobject thiz) {
+    wait_idle();
+    return (jlong) plus_rewind_oldest(g_buffer);
+}
+
+/* Goes back to a point [mark] gave the number of; the points after it are forgotten. */
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_RewindNative_loadPoint(JNIEnv* env, jobject thiz, jlong point) {
+    if (!g_buffer || gbaduo_state_size() != g_size) return JNI_FALSE;
+    wait_idle();
+    if (!plus_rewind_seek(g_buffer, point, g_loaded)) return JNI_FALSE;
+    g_pointCount = plus_rewind_points(g_buffer);
+    if (!gbaduo_state_load(g_loaded, g_size)) return JNI_FALSE;
+    dsduo_audio_discard();
+    return JNI_TRUE;
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_khumam_gbaduo_emu_RewindNative_bytes(JNIEnv* env, jobject thiz) {
     wait_idle();

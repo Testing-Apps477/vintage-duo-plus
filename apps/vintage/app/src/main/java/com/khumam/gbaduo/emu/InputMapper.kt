@@ -119,6 +119,9 @@ class InputMapper(
         return KeyResult.Consumed
     }
 
+    /** The game button [keyCode] is mapped to (a `GbaKeys` bit), or null. */
+    fun gameButton(keyCode: Int): Int? = scheme.gameBitFor(keyCode)
+
     private fun handles(keyCode: Int): Boolean =
         keyCode == scheme.hotkeyButton || hotkeyDown || keyCode in swallowed ||
             scheme.singleActionFor(keyCode) != null || scheme.gameBitFor(keyCode) != null
