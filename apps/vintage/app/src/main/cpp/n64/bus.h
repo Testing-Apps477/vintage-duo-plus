@@ -17,7 +17,8 @@ enum {
     GBADUO_BUS_GB = 2,   // GB and GBC
     GBADUO_BUS_SNES = 3, // work RAM at 0x7E0000-0x7FFFFF (first 8 KB mirrored in banks 00-3F/80-BF), cartridge RAM from 0x1000000
     GBADUO_BUS_PSX = 4,  // main RAM (2 MB) at 0x000000-0x1FFFFF, and at 0x80000000 / 0xA0000000 where the CPU sees it
-    GBADUO_BUS_N64 = 5,  // RDRAM (8 MB) at 0x80000000 / 0xA0000000 (and physical 0x000000), bytes in the N64's big-endian order
+    GBADUO_BUS_N64 = 5,  // RDRAM (8 MB) at 0x80000000 / 0xA0000000 (and physical 0x000000), bytes in the N64's big-endian order;
+                         // the cartridge, read-only, at 0xB0000000 (and physical 0x10000000)
 };
 
 // ---- backend -----------------------------------------------------------------

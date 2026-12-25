@@ -10,6 +10,7 @@
 #include <lauxlib.h>
 #include <lualib.h>
 
+#include "art.h"
 #include "bus.h"
 #include "script.h"
 
@@ -54,7 +55,7 @@
 /* Decoded images kept at once, and their total size: a pack showing a full item
  * grid (each icon its own image) plus a map stays cached instead of re-decoding
  * every tick, and the pixels stay bounded (4M px = 16 MB). */
-#define IMAGE_CACHE_SIZE 96
+#define IMAGE_CACHE_SIZE 192 /* 96 on the other consoles: an N64 pack shows about 90 item pictures alone */
 #define IMAGE_CACHE_MAX_PIXELS (4u * 1024u * 1024u)
 /* Caps on pack-controlled sizes: these buffers live outside the Lua memory limit
  * and are filled by C loops the instruction budget doesn't count. */
@@ -84,6 +85,7 @@ struct GbaDuoScript {
      * (see gbaduo_script_action); tapBytesLeft is that call's remaining allowance. */
     bool writeWindow;
     uint32_t tapBytesLeft;
+    uint32_t copyBytesLeft; /* the same for mem.copy */
     /* game.lua: consecutive errors of frame() / wide(); five of either switch it off. */
     int errorStreak[3];
     bool disabled;
@@ -1432,6 +1434,375 @@ static int l_gfx_sprite(lua_State* L) {
     return 1;
 }
 
+/* ------------------------------------------------------------------------ */
+/* N64: yaz0(), gfx.texture, gfx.relief, gfx.has, mem.copy                  */
+/* ------------------------------------------------------------------------ */
+
+#define ART_MAX_WIDTH 640
+#define ART_MAX_HEIGHT 480
+#define ART_MAX_PARTS 24
+
+/** yaz0(addr): Nintendo's Yaz0-packed data at [addr] (the ROM, usually) unpacked, as a string. At most 1 MB. */
+static int l_yaz0(lua_State* L) {
+    uint32_t addr = (uint32_t) luaL_checkinteger(L, 1);
+    uint32_t size = gbaduo_bus_read32(addr) == 0x59617A30u ? gbaduo_bus_read32(addr + 4) : 0;
+    if (size == 0 || size > LZ77_MAX_OUTPUT) return luaL_error(L, "yaz0: no valid Yaz0 data there (or larger than 1 MB)");
+    charge(L, size);
+    /* at worst every byte is a literal: 9 bytes for 8, after the 16-byte header */
+    size_t most = 16 + (size_t) size + (size_t) size / 8 + 1;
+    uint8_t* in = malloc(most);
+    uint8_t* out = malloc(size);
+    bool ok = in && out;
+    if (ok) {
+        for (size_t i = 0; i < most; i++) in[i] = gbaduo_bus_read8(addr + (uint32_t) i);
+        ok = art_yaz0(in, most, out, size);
+    }
+    free(in);
+    if (!ok) {
+        free(out);
+        return luaL_error(L, "yaz0: damaged data, or out of memory");
+    }
+    lua_pushlstring(L, (const char*) out, size);
+    free(out);
+    return 1;
+}
+
+static int field_int(lua_State* L, int table, const char* name, int fallback) {
+    lua_getfield(L, table, name);
+    int v = lua_isnil(L, -1) ? fallback : (int) luaL_checkinteger(L, -1);
+    lua_pop(L, 1);
+    return v;
+}
+
+/** [count] whole numbers from the array at the top of the stack, each [lo] to [hi]. */
+static void read_ints(lua_State* L, int* out, int count, int lo, int hi, const char* what) {
+    luaL_checktype(L, -1, LUA_TTABLE);
+    for (int i = 0; i < count; i++) {
+        lua_rawgeti(L, -1, i + 1);
+        lua_Integer v = luaL_checkinteger(L, -1);
+        lua_pop(L, 1);
+        if (v < lo || v > hi) luaL_error(L, "%s: a number is out of range", what);
+        out[i] = (int) v;
+    }
+}
+
+/** Finishes a gfx call: stores [pixels] (owned from here on) under [key] and pushes the key. */
+static int art_store(lua_State* L, uint32_t key, int width, int height, uint32_t* pixels) {
+    pthread_mutex_lock(&g_imageLock);
+    image_cache_store(key, width, height, pixels);
+    pthread_mutex_unlock(&g_imageLock);
+    push_image_key(L, key);
+    return 1;
+}
+
+static bool art_cached(uint32_t key) {
+    pthread_mutex_lock(&g_imageLock);
+    bool cached = image_cache_find(key) != NULL;
+    pthread_mutex_unlock(&g_imageLock);
+    return cached;
+}
+
+/** gfx.has(key): whether that picture is still kept. A pack that remembers its keys asks this before using one. */
+static int l_gfx_has(lua_State* L) {
+    const char* key = luaL_checkstring(L, 1);
+    lua_pushboolean(L, strncmp(key, "gfx:", 4) == 0 && art_cached((uint32_t) strtoul(key + 4, NULL, 16)));
+    return 1;
+}
+
+/*
+ * gfx.texture{ data, format, width, height, offset, palette, parts, tint, frame } -> "gfx:..." key.
+ *
+ * A picture from the game's own textures. [data]: an address, or a string (from yaz0). [format]: rgba32, rgba16, ia16,
+ * ia8, ia4, i8, i4, ci8 or ci4 (these two with [palette]: RGBA16 colours, an address or a string). [offset]: bytes into
+ * the data. [parts]: up to 24 { x, y, w, h, offset, stride, sx, sy, data }, for a picture kept in pieces (stride: texels
+ * per row, sx / sy: where in the piece to start). [tint]: colours { r, g, b } spread from left to right that multiply
+ * the picture. [frame]: { width, height, src = { l, t, r, b }, dst = { l, t, r, b } }: stretched to another size with
+ * its borders kept.
+ */
+static int l_gfx_texture(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua_settop(L, 1);
+    int width = field_int(L, 1, "width", 0), height = field_int(L, 1, "height", 0);
+    if (width < 1 || height < 1 || width > ART_MAX_WIDTH || height > ART_MAX_HEIGHT) {
+        return luaL_error(L, "gfx.texture: the picture must be 1 x 1 to %d x %d", ART_MAX_WIDTH, ART_MAX_HEIGHT);
+    }
+    lua_getfield(L, 1, "format");
+    int format = art_format(luaL_checkstring(L, -1));
+    if (format < 0) return luaL_error(L, "gfx.texture: unknown format");
+    lua_settop(L, 1);
+
+    struct Piece { int x, y, w, h, stride, sx, sy, offset; uint32_t addr; const uint8_t* str; size_t len; } pieces[ART_MAX_PARTS];
+    memset(pieces, 0, sizeof(pieces));
+    int count = 1;
+    lua_getfield(L, 1, "data");  /* 2: strings stay valid while they are on the stack */
+    lua_getfield(L, 1, "parts"); /* 3 */
+    if (!lua_isnil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        count = (int) lua_rawlen(L, 3);
+        if (count < 1 || count > ART_MAX_PARTS) return luaL_error(L, "gfx.texture: 1 to %d parts", ART_MAX_PARTS);
+    }
+    luaL_checkstack(L, count * 2 + 16, NULL);
+    size_t work = (size_t) width * (size_t) height;
+    for (int i = 0; i < count; i++) {
+        struct Piece* p = &pieces[i];
+        int t = 1;
+        if (lua_istable(L, 3)) {
+            lua_rawgeti(L, 3, i + 1);
+            luaL_checktype(L, -1, LUA_TTABLE);
+            t = lua_gettop(L);
+            p->x = field_int(L, t, "x", 0);
+            p->y = field_int(L, t, "y", 0);
+            p->w = field_int(L, t, "w", 0);
+            p->h = field_int(L, t, "h", 0);
+        } else {
+            p->w = width;
+            p->h = height;
+        }
+        p->offset = field_int(L, t, "offset", 0);
+        p->stride = field_int(L, t, "stride", p->w);
+        p->sx = field_int(L, t, "sx", 0);
+        p->sy = field_int(L, t, "sy", 0);
+        if (p->x < 0 || p->y < 0 || p->w < 1 || p->h < 1 || p->x > width - p->w || p->y > height - p->h || p->offset < 0 ||
+            p->offset > 0x4000000 || p->stride < 1 || p->stride > 4096 || p->sx < 0 || p->sx > 4096 || p->sy < 0 || p->sy > 4096) {
+            return luaL_error(L, "gfx.texture: part %d is outside the picture", i + 1);
+        }
+        lua_getfield(L, t, "data");
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            lua_pushvalue(L, 2);
+        }
+        if (lua_type(L, -1) == LUA_TSTRING) p->str = (const uint8_t*) lua_tolstring(L, -1, &p->len);
+        else p->addr = (uint32_t) luaL_checkinteger(L, -1);
+        work += (size_t) p->w * (size_t) p->h;
+    }
+
+    uint16_t palette[256];
+    memset(palette, 0, sizeof(palette));
+    if (format == ART_CI8 || format == ART_CI4) {
+        int colors = format == ART_CI8 ? 256 : 16;
+        lua_getfield(L, 1, "palette");
+        size_t len = 0;
+        const uint8_t* s = lua_type(L, -1) == LUA_TSTRING ? (const uint8_t*) lua_tolstring(L, -1, &len) : NULL;
+        uint32_t addr = s ? 0 : (uint32_t) luaL_checkinteger(L, -1);
+        for (int i = 0; i < colors; i++) {
+            if (!s) palette[i] = gbaduo_bus_read16(addr + (uint32_t) i * 2);
+            else if ((size_t) i * 2 + 1 < len) palette[i] = (uint16_t) (s[i * 2] << 8 | s[i * 2 + 1]);
+        }
+    }
+    int tints[8][3], tintCount = 0;
+    lua_getfield(L, 1, "tint");
+    if (!lua_isnil(L, -1)) {
+        luaL_checktype(L, -1, LUA_TTABLE);
+        tintCount = (int) lua_rawlen(L, -1);
+        if (tintCount < 1 || tintCount > 8) return luaL_error(L, "gfx.texture: 1 to 8 tint colours");
+        for (int i = 0; i < tintCount; i++) {
+            lua_rawgeti(L, -1, i + 1);
+            read_ints(L, tints[i], 3, 0, 512, "gfx.texture: tint");
+            lua_pop(L, 1);
+        }
+    }
+    struct ArtFrame frame;
+    memset(&frame, 0, sizeof(frame));
+    lua_getfield(L, 1, "frame");
+    if (!lua_isnil(L, -1)) {
+        int f = lua_gettop(L);
+        luaL_checktype(L, f, LUA_TTABLE);
+        frame.width = field_int(L, f, "width", 0);
+        frame.height = field_int(L, f, "height", 0);
+        if (frame.width < 1 || frame.height < 1 || frame.width > ART_MAX_WIDTH || frame.height > ART_MAX_HEIGHT) {
+            return luaL_error(L, "gfx.texture: the frame must be 1 x 1 to %d x %d", ART_MAX_WIDTH, ART_MAX_HEIGHT);
+        }
+        lua_getfield(L, f, "src");
+        read_ints(L, frame.src, 4, 0, ART_MAX_WIDTH, "gfx.texture: frame.src");
+        lua_getfield(L, f, "dst");
+        read_ints(L, frame.dst, 4, 0, ART_MAX_WIDTH, "gfx.texture: frame.dst");
+        if (frame.src[0] + frame.src[2] > width || frame.src[1] + frame.src[3] > height ||
+            frame.dst[0] + frame.dst[2] > frame.width || frame.dst[1] + frame.dst[3] > frame.height) {
+            return luaL_error(L, "gfx.texture: the frame's borders are wider than the picture");
+        }
+        work += (size_t) frame.width * (size_t) frame.height;
+    }
+
+    /* The key: every number, and a string's length and the texels taken from it. */
+    uint32_t key = 0x811C9DC5u ^ 0x7e64u;
+    int head[4] = {width, height, format, count};
+    key = hash_bytes(key, head, sizeof(head));
+    key = hash_bytes(key, palette, sizeof(palette));
+    key = hash_bytes(key, tints, sizeof(tints[0]) * (size_t) tintCount);
+    key = hash_bytes(key, &frame, sizeof(frame));
+    for (int i = 0; i < count; i++) {
+        const struct Piece* p = &pieces[i];
+        int numbers[9] = {p->x, p->y, p->w, p->h, p->stride, p->sx, p->sy, p->offset, (int) p->addr};
+        key = hash_bytes(key, numbers, sizeof(numbers));
+        if (!p->str) continue;
+        size_t bytes = ((size_t) p->stride * (size_t) (p->sy + p->h) * (size_t) art_bits(format) + 7) / 8;
+        size_t from = (size_t) p->offset < p->len ? (size_t) p->offset : p->len;
+        if (bytes > p->len - from) bytes = p->len - from;
+        charge(L, bytes / 4);
+        key = hash_bytes(key, p->str + from, bytes);
+    }
+    if (art_cached(key)) {
+        push_image_key(L, key);
+        return 1;
+    }
+    if (gbaduo_bus_platform() == GBADUO_BUS_NONE) return luaL_error(L, "gfx.texture: no game loaded");
+    charge(L, work);
+
+    uint32_t* pixels = calloc((size_t) width * (size_t) height, sizeof(uint32_t));
+    if (!pixels) return luaL_error(L, "gfx.texture: out of memory");
+    for (int i = 0; i < count; i++) {
+        const struct Piece* p = &pieces[i];
+        for (int y = 0; y < p->h; y++) {
+            for (int x = 0; x < p->w; x++) {
+                size_t index = (size_t) (p->sy + y) * (size_t) p->stride + (size_t) (p->sx + x);
+                uint32_t* to = &pixels[(size_t) (p->y + y) * (size_t) width + (size_t) (p->x + x)];
+                if (p->str) {
+                    size_t from = (size_t) p->offset < p->len ? (size_t) p->offset : p->len;
+                    *to = art_texel(format, p->str + from, p->len - from, index, palette);
+                } else {
+                    /* the bytes of this texel alone, off the bus */
+                    size_t bits = (size_t) art_bits(format), bytes = (bits + 7) / 8;
+                    uint32_t at = p->addr + (uint32_t) p->offset + (uint32_t) (bits == 4 ? index / 2 : index * bytes);
+                    uint8_t raw[4];
+                    for (size_t k = 0; k < bytes; k++) raw[k] = gbaduo_bus_read8(at + (uint32_t) k);
+                    uint32_t c = art_texel(format, raw, bytes, 0, palette);
+                    if (bits == 4 && (index & 1)) {
+                        raw[0] = (uint8_t) (raw[0] << 4);
+                        c = art_texel(format, raw, bytes, 0, palette);
+                    }
+                    *to = c;
+                }
+            }
+        }
+    }
+    for (int x = 0; tintCount > 0 && x < width; x++) {
+        float at = tintCount > 1 && width > 1 ? (float) x * (float) (tintCount - 1) / (float) (width - 1) : 0.f;
+        int a = (int) at, b = a + 1 < tintCount ? a + 1 : a;
+        uint32_t mul[3];
+        for (int k = 0; k < 3; k++) mul[k] = (uint32_t) ((float) tints[a][k] + (float) (tints[b][k] - tints[a][k]) * (at - (float) a));
+        for (int y = 0; y < height; y++) {
+            uint32_t* p = &pixels[(size_t) y * (size_t) width + (size_t) x];
+            uint32_t c = *p & 0xFF000000u;
+            for (int k = 0; k < 3; k++) {
+                uint32_t v = (*p >> (16 - k * 8) & 255u) * mul[k] / 255u;
+                c |= (v > 255u ? 255u : v) << (16 - k * 8);
+            }
+            *p = c;
+        }
+    }
+    if (frame.width > 0) {
+        uint32_t* framed = malloc((size_t) frame.width * (size_t) frame.height * sizeof(uint32_t));
+        if (!framed) {
+            free(pixels);
+            return luaL_error(L, "gfx.texture: out of memory");
+        }
+        art_frame(pixels, width, height, &frame, framed);
+        free(pixels);
+        return art_store(L, key, frame.width, frame.height, framed);
+    }
+    return art_store(L, key, width, height, pixels);
+}
+
+static float field_number(lua_State* L, const char* name) {
+    lua_getfield(L, 1, name);
+    float v = (float) luaL_checknumber(L, -1);
+    lua_pop(L, 1);
+    return v;
+}
+
+/*
+ * gfx.relief{ data, verts, vertCount, polys, polyCount, types, water, waterCount, x, z, scale, yMin, yMax, width,
+ *             height, colors } -> "gfx:..." key.
+ *
+ * A 3D area seen from above, drawn from its collision (the format of the N64 Zelda games). [data]: the scene file, a
+ * string; the offsets count from its start. ([x], [z]) is the picture's top-left in the world and [scale] its world
+ * units per pixel. Floors above [yMax] are left out and floors under [yMin] are dark, so one storey can be shown.
+ * [colors]: 16 { r, g, b }, one per ground material.
+ */
+static int l_gfx_relief(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua_settop(L, 1);
+    struct ArtRelief r;
+    memset(&r, 0, sizeof(r));
+    r.verts = (uint32_t) field_int(L, 1, "verts", 0);
+    r.vertCount = (uint32_t) field_int(L, 1, "vertCount", 0);
+    r.polys = (uint32_t) field_int(L, 1, "polys", 0);
+    r.polyCount = (uint32_t) field_int(L, 1, "polyCount", 0);
+    r.types = (uint32_t) field_int(L, 1, "types", 0);
+    r.water = (uint32_t) field_int(L, 1, "water", 0);
+    r.waterCount = (uint32_t) field_int(L, 1, "waterCount", 0);
+    r.width = field_int(L, 1, "width", 0);
+    r.height = field_int(L, 1, "height", 0);
+    r.x = field_number(L, "x");
+    r.z = field_number(L, "z");
+    r.unitsPerPixel = field_number(L, "scale");
+    r.yMin = field_number(L, "yMin");
+    r.yMax = field_number(L, "yMax");
+    lua_getfield(L, 1, "colors");
+    luaL_checktype(L, -1, LUA_TTABLE);
+    for (int i = 0; i < 16; i++) {
+        int c[3];
+        lua_rawgeti(L, -1, i + 1);
+        read_ints(L, c, 3, 0, 255, "gfx.relief: colors");
+        lua_pop(L, 1);
+        for (int k = 0; k < 3; k++) r.colors[i][k] = (uint8_t) c[k];
+    }
+    lua_pop(L, 1);
+
+    uint32_t numbers[7] = {r.verts, r.vertCount, r.polys, r.polyCount, r.types, r.water, r.waterCount};
+    float places[5] = {r.x, r.z, r.unitsPerPixel, r.yMin, r.yMax};
+    int size[2] = {r.width, r.height};
+    uint32_t key = 0x811C9DC5u ^ 0x5e11u;
+    key = hash_bytes(key, numbers, sizeof(numbers));
+    key = hash_bytes(key, places, sizeof(places));
+    key = hash_bytes(key, size, sizeof(size));
+    key = hash_bytes(key, r.colors, sizeof(r.colors));
+
+    lua_getfield(L, 1, "data"); /* stays on the stack: the pointer stays valid */
+    r.data = (const uint8_t*) luaL_checklstring(L, -1, &r.size);
+    if (r.width > ART_MAX_WIDTH || r.height > ART_MAX_HEIGHT || !art_relief_valid(&r)) {
+        return luaL_error(L, "gfx.relief: numbers outside the file, or a picture over %d x %d", ART_MAX_WIDTH, ART_MAX_HEIGHT);
+    }
+    charge(L, r.vertCount * 6 / 4);
+    key = hash_bytes(key, r.data + r.verts, r.vertCount * 6);
+    if (art_cached(key)) {
+        push_image_key(L, key);
+        return 1;
+    }
+    charge(L, (size_t) r.width * (size_t) r.height * 2 + r.polyCount * 16);
+    uint32_t* pixels = malloc((size_t) r.width * (size_t) r.height * sizeof(uint32_t));
+    if (!pixels || !art_relief(&r, pixels)) {
+        free(pixels);
+        return luaL_error(L, "gfx.relief: out of memory");
+    }
+    return art_store(L, key, r.width, r.height, pixels);
+}
+
+/*
+ * mem.copy(to, from, size): copies the game's own bytes ([from]: the ROM or RAM) into RAM, for what is too big for
+ * mem.write, like the picture of an item on the game's screen. Same rules as mem.write (a tap, the player's permission,
+ * the manifest's `writes`, RAM only), with its own size limits.
+ */
+static int l_mem_copy(lua_State* L) {
+    lua_Integer to = luaL_checkinteger(L, 1), from = luaL_checkinteger(L, 2), size = luaL_checkinteger(L, 3);
+    if (!g_script.writeWindow) return write_refused(L, "writing is only allowed from a tap, with the player's permission");
+    if (to < 0 || to > (lua_Integer) UINT32_MAX || from < 0 || from > (lua_Integer) UINT32_MAX) {
+        return write_refused(L, "address out of range");
+    }
+    if (size < 1 || size > (lua_Integer) SCRIPT_COPY_MAX_PER_CALL) return write_refused(L, "a copy must be 1 to 4096 bytes");
+    if (size > (lua_Integer) g_script.copyBytesLeft) return write_refused(L, "at most 16384 bytes copied per tap");
+    if (!write_declared((uint32_t) to, (size_t) size)) {
+        return write_refused(L, "outside the addresses the pack's manifest declares in 'writes'");
+    }
+    uint8_t bytes[SCRIPT_COPY_MAX_PER_CALL];
+    for (lua_Integer i = 0; i < size; i++) bytes[i] = gbaduo_bus_read8((uint32_t) (from + i));
+    if (!gbaduo_write_bytes((uint32_t) to, bytes, (size_t) size)) return write_refused(L, "not writable RAM");
+    g_script.copyBytesLeft -= (uint32_t) size;
+    LOG_PRINT(LOG_INFO, "Companion", "pack copied %u byte(s) to 0x%08X", (unsigned) size, (unsigned) to);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 /* For tests: a copy of the decoded image for [key] ("gfx:..."), or NULL. Caller frees. */
 uint32_t* gbaduo_script_image(const char* key, int* width, int* height) {
     activate(SCRIPT_COMPANION);
@@ -1836,7 +2207,7 @@ static void register_api(lua_State* L) {
         {"u32", l_mem_u32}, {"s32", l_mem_s32},
         {"read", l_mem_read},
         {"write8", l_mem_write8}, {"write16", l_mem_write16},
-        {"write32", l_mem_write32}, {"write", l_mem_write},
+        {"write32", l_mem_write32}, {"write", l_mem_write}, {"copy", l_mem_copy},
         {NULL, NULL},
     };
     luaL_newlib(L, memFuncs);
@@ -1847,6 +2218,9 @@ static void register_api(lua_State* L) {
         {"tilemap", l_gfx_tilemap},
         {"sprite", l_gfx_sprite},
         {"layers", l_gfx_layers},
+        {"texture", l_gfx_texture},
+        {"relief", l_gfx_relief},
+        {"has", l_gfx_has},
         {NULL, NULL},
     };
     luaL_newlib(L, gfxFuncs);
@@ -1861,6 +2235,9 @@ static void register_api(lua_State* L) {
 
     lua_pushcfunction(L, l_lz77);
     lua_setglobal(L, "lz77");
+
+    lua_pushcfunction(L, l_yaz0);
+    lua_setglobal(L, "yaz0");
 
     lua_pushcfunction(L, l_log);
     lua_setglobal(L, "log");
@@ -1943,6 +2320,7 @@ static bool load_active(const char* source, const char* packDir) {
     g_script.lastError[0] = '\0';
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
     memset(g_script.errorStreak, 0, sizeof(g_script.errorStreak));
     g_script.disabled = false;
     g_script.loggedWrite = false;
@@ -2094,6 +2472,7 @@ bool gbaduo_game_frame(int64_t frameCounter, int width, int height, int left, in
     int status = lua_pcall(L, 1, 0, 0);
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
     if (status != LUA_OK) {
         hook_failed(HOOK_FRAME, "frame()", lua_tostring(L, -1));
         lua_pop(L, 1);
@@ -2359,6 +2738,7 @@ bool gbaduo_game_wide(int width, int height, int left, int top, float match, str
     start_budget(INSTRUCTION_BUDGET_PER_FRAME, TIME_BUDGET_PER_FRAME_MS);
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
     if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
         hook_failed(HOOK_WIDE, "wide()", lua_tostring(L, -1));
         lua_pop(L, 1);
@@ -2478,6 +2858,7 @@ int gbaduo_game_ambient(float* look) {
     start_budget(INSTRUCTION_BUDGET_PER_FRAME, TIME_BUDGET_PER_FRAME_MS);
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
     if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
         hook_failed(HOOK_AMBIENT, "ambient()", lua_tostring(L, -1));
         lua_pop(L, 1);
@@ -2596,11 +2977,13 @@ char* gbaduo_script_action(const char* name, gbaduo_push_args push, void* userda
      * so it's always closed again below. */
     g_script.writeWindow = may_write;
     g_script.tapBytesLeft = SCRIPT_WRITE_MAX_PER_TAP;
+    g_script.copyBytesLeft = SCRIPT_COPY_MAX_PER_TAP;
     input_action_active = true;
     int status = lua_pcall(L, 1, 1, 0);
     input_action_active = false;
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
 
     if (status != LUA_OK) {
         reset_companion_input();
@@ -2625,6 +3008,7 @@ static void unload_active(void) {
     g_script.memUsed = 0;
     g_script.writeWindow = false;
     g_script.tapBytesLeft = 0;
+    g_script.copyBytesLeft = 0;
 }
 
 void gbaduo_script_unload(void) {

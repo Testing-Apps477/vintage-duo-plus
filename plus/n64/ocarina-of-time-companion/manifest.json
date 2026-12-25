@@ -1,0 +1,26 @@
+{
+  "id": "ocarina-of-time-companion",
+  "name": "Ocarina of Time",
+  "version": "1.0.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 3,
+  "match": {
+    "crc32": ["CD16C529"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua",
+  "permissions": ["memory-write"],
+  "writes": [
+    ["8011A639", "8011A63B"],
+    ["8011A63C", "8011A63E"],
+    ["8011A640", "8011A641"],
+    "801DAB6C",
+    "801DAB6F",
+    ["801C6ECA", "801C6F2F"],
+    ["801C7322", "801C7323"],
+    ["801C75E8", "801C75EF"],
+    ["80210000", "8027FFFF"]
+  ]
+}
