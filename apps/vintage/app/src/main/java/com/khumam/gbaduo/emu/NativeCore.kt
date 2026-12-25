@@ -66,6 +66,15 @@ object NativeCore {
      */
     external fun setOption(key: String, value: String?)
 
+    /**
+     * PS1, any thread: saves the pictures the game draws with as PNG files under [folder], in a folder named after
+     * the game's serial; null stops. Starts at the running game's next frame, or with the next game.
+     */
+    external fun setTextureDump(folder: String?)
+
+    /** PS1, any thread: how many pictures the dump has saved so far; -1 when it can't write to its folder. */
+    external fun textureDumpCount(): Int
+
     /** N64, any thread: stick [stick] (0 the control stick, 1 the C buttons) at [x], [y] in -1..1, y down. */
     external fun setAnalog(stick: Int, x: Float, y: Float)
 

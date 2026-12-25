@@ -126,6 +126,10 @@ object PsxSettings {
         // Only the PS1 library has these options; a game loaded later reads them then.
         if (com.khumam.gbaduo.emu.NativeLibs.loaded != com.khumam.gbaduo.emu.Console.PSX) return
         for (setting in ALL) current(context, setting).options.forEach { (key, value) -> NativeCore.setOption(key, value) }
+        // The dump watches the game's drawing on the emulation thread, so nothing may be drawn on another.
+        val dumping = PsxTextureDump.isOn(context)
+        if (dumping) NativeCore.setOption(P + "gpu_thread_rendering", "disabled")
+        NativeCore.setTextureDump(if (dumping) PsxTextureDump.folder(context).absolutePath else null)
         NativeCore.setOption(P + "bios", if (Bios.useHle(context)) "HLE" else "auto")
         NativeCore.setOption(P + "show_bios_bootlogo", if (Bios.showBootLogo(context)) "enabled_no_pcsx" else "disabled")
     }
@@ -140,6 +144,10 @@ object PsxSettings {
     fun showMenu(context: Context, onClosed: () -> Unit = {}) {
         val rows = ArrayList<Pair<String, () -> Unit>>()
         for (setting in ALL) rows += "${setting.title}: ${current(context, setting).label}" to { showSetting(context, setting, onClosed) }
+        rows += PsxTextureDump.label(context) to {
+            PsxTextureDump.set(context, !PsxTextureDump.isOn(context))
+            showMenu(context, onClosed)
+        }
         rows += "Lighter on the tablet (all)" to { preset(context, lighter = true); showMenu(context, onClosed) }
         rows += "Best picture and sound (all)" to { preset(context, lighter = false); showMenu(context, onClosed) }
         rows += "Back to defaults" to { reset(context); showMenu(context, onClosed) }

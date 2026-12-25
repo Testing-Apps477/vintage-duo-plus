@@ -101,7 +101,8 @@ Each edition shares the same app and swaps in a different emulator core:
 | PS1 | [PCSX ReARMed](https://github.com/libretro/pcsx_rearmed) (libretro core), with [libchdr](https://github.com/rtissera/libchdr) for `.chd` discs | The PCSX, PCSX-Reloaded and PCSX ReARMed authors; Romain Tisserand and contributors | GPL v2 or later; BSD-3-Clause |
 
 All editions also use [Lua 5.4](https://www.lua.org/) (Lua.org, PUC-Rio, MIT) to run pack scripts and
-[rcheevos](https://github.com/RetroAchievements/rcheevos) (RetroAchievements.org, MIT) for achievements.
+[rcheevos](https://github.com/RetroAchievements/rcheevos) (RetroAchievements.org, MIT) for achievements. The PS1 texture
+dump uses [xxHash](https://github.com/Cyan4973/xxHash) (Yann Collet, BSD-2-Clause).
 
 ### Help taken from other projects
 

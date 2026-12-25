@@ -3,6 +3,7 @@ package com.khumam.gbaduo.settings
 import android.os.Bundle
 import com.khumam.gbaduo.R
 import com.khumam.gbaduo.disc.PsxSettings
+import com.khumam.gbaduo.disc.PsxTextureDump
 import com.khumam.gbaduo.library.ui.Pixel
 import com.khumam.gbaduo.player.PixelMenuDialog
 
@@ -30,6 +31,11 @@ class PsxPerformanceActivity : PixelPage() {
         for (setting in PsxSettings.ALL) {
             menuCard(R.drawable.ic_settings, Pixel.PURPLE_LIGHT, setting.title,
                 "${PsxSettings.current(this, setting).label}. ${setting.help}") { choose(setting) }
+        }
+        menuCard(R.drawable.ic_save, Pixel.MINT, "Dump textures",
+            if (PsxTextureDump.isOn(this)) "On. Pictures are saved to ${PsxTextureDump.place(this)}."
+            else "Off. Saves the pictures a game draws with as PNG files while you play, for making custom textures.") {
+            PsxTextureDump.set(this, !PsxTextureDump.isOn(this)); render()
         }
         menuCard(R.drawable.ic_settings, Pixel.CORAL, "Back to defaults", "Every setting as PCSX ReARMed starts it.") {
             PsxSettings.reset(this); render()
