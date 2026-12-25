@@ -92,6 +92,7 @@ struct LibretroApi {
     uint32_t (*frame_camera)(float*);   /* ours, in GLideN64 (may be missing): see FrameCamera.h */
     uint32_t (*frame_changes)(void);    /* ours, in GLideN64 (may be missing): see FrameCamera.h */
     void (*cheat_undo)(unsigned);       /* ours (may be missing): see n64core/jni/cheats/CheatUndo.c */
+    void (*code_changed)(uint32_t, uint32_t); /* the same */
 };
 
 struct Gl {
@@ -707,6 +708,7 @@ static bool open_core(struct LibretroApi* api) {
     *(void**) (&api->frame_camera) = dlsym(api->handle, "retro_gbaduo_frame_camera");
     *(void**) (&api->frame_changes) = dlsym(api->handle, "retro_gbaduo_frame_changes");
     *(void**) (&api->cheat_undo) = dlsym(api->handle, "retro_gbaduo_cheat_undo");
+    *(void**) (&api->code_changed) = dlsym(api->handle, "retro_gbaduo_code_changed");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -896,6 +898,14 @@ void gbaduo_cheat_set(unsigned index, bool enabled, const char* code) {
 
 void gbaduo_cheat_undo(unsigned index) {
     if (g.loaded && g.api.cheat_undo) g.api.cheat_undo(index);
+}
+
+bool gbaduo_can_change_code(void) {
+    return g.loaded && g.api.code_changed;
+}
+
+void gbaduo_code_changed(uint32_t address, uint32_t bytes) {
+    if (g.loaded && g.api.code_changed) g.api.code_changed(address, bytes);
 }
 
 /* ---- bus.h backend ------------------------------------------------------------------------- */

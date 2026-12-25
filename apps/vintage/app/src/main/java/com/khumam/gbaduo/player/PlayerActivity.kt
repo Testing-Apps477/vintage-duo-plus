@@ -386,7 +386,7 @@ class PlayerActivity : Activity() {
                         Toast.LENGTH_LONG).show()
                 }
                 val cheatsOn = if (hardcore) emptyList() else com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir).load().active()
-                com.khumam.gbaduo.n64.N64Settings.sixtyFpsGame = com.khumam.gbaduo.n64.SixtyFps.expected(this, crc32, cheatsOn)
+                com.khumam.gbaduo.n64.N64Settings.sixtyFpsGame = com.khumam.gbaduo.n64.SixtyFps.expected(this, crc32, cheatsOn, cheats = !hardcore)
                 com.khumam.gbaduo.n64.N64Settings.apply(this)
                 window.decorView.postDelayed({ com.khumam.gbaduo.n64.N64Settings.started(this) }, N64_STARTED_MS)
                 showN64TextureNote()
@@ -407,6 +407,11 @@ class PlayerActivity : Activity() {
             val app = applicationContext
             emu.sixtyFps = com.khumam.gbaduo.n64.SixtyFpsSession(com.khumam.gbaduo.n64.SixtyFps.saved(app, crc32),
                 save = { com.khumam.gbaduo.n64.SixtyFps.save(app, crc32, it) })
+                .also {
+                    if (!hardcore) it.ocarina = com.khumam.gbaduo.n64.SixtyFps.ocarina(app)
+                    it.fastProcessor = com.khumam.gbaduo.n64.N64Settings.fastProcessor(this)
+                }
+            sixtyFpsCrc = crc32
             sixtyFpsCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir)
         }
         emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
@@ -912,6 +917,7 @@ class PlayerActivity : Activity() {
 
     /** N64: where this game's cheats are kept, for its 60 fps codes; null on other consoles. */
     private var sixtyFpsCheats: com.khumam.gbaduo.cheats.CheatStore? = null
+    private var sixtyFpsCrc = 0L
 
     /** The quick menu's row; the game is paused while it is worked out. */
     private fun sixtyFpsLabel(): String {
@@ -920,6 +926,8 @@ class PlayerActivity : Activity() {
         val codes = sixtyFpsCheats?.load()?.cheats.orEmpty().filter(sixty::isCheat)
         return when {
             mode != sixty.NONE -> if (sixty.isOn(mode)) "60 fps: On" else "60 fps: Off"
+            emu.sixtyFps?.isOcarina == true && !hardcore && codes.none { it.enabled } ->
+                emu.sixtyFps?.ocarina.let { if (it == null || it == 0) "30 / 60 fps: Off" else "30 / 60 fps: $it (cheat)" }
             codes.isEmpty() || hardcore -> "60 fps: Not set up for this game"
             else -> if (codes.any { it.enabled }) "60 fps: On (cheat)" else "60 fps: Off (cheat)"
         }
@@ -939,13 +947,69 @@ class PlayerActivity : Activity() {
         session.toggle { mode ->
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (mode == com.khumam.gbaduo.n64.SixtyFps.NONE) toggleSixtyFpsCheats(done)
+                if (mode == com.khumam.gbaduo.n64.SixtyFps.NONE && session.isOcarina && !hardcore) {
+                    if (done != null) showOcarinaFps(done) else toggleOcarinaFps()
+                } else if (mode == com.khumam.gbaduo.n64.SixtyFps.NONE) toggleSixtyFpsCheats(done)
                 else {
                     playerNotes?.show(if (com.khumam.gbaduo.n64.SixtyFps.isOn(mode)) "60 fps on" else "60 fps off")
                     done?.invoke()
                 }
             }
         }
+    }
+
+    /** The hotkey in the unpatched Ocarina of Time: its cheat off, or on at the last chosen frame rate. */
+    private fun toggleOcarinaFps() {
+        val on = emu.sixtyFps?.ocarina != 0 ||
+            sixtyFpsCheats?.load()?.cheats.orEmpty().any { it.enabled && com.khumam.gbaduo.n64.SixtyFps.isCheat(it) }
+        setOcarinaFps(if (on) 0 else com.khumam.gbaduo.n64.SixtyFps.ocarinaChoice(this))
+    }
+
+    private fun setOcarinaFps(fps: Int) {
+        // A "60 fps" code of the player's own would fight with it over the same memory.
+        sixtyFpsCheats?.let { store ->
+            var list = store.load()
+            val own = list.cheats.filter { it.enabled && com.khumam.gbaduo.n64.SixtyFps.isCheat(it) }
+            if (own.isNotEmpty()) {
+                own.forEach { list = list.toggle(it.id) }
+                store.save(list)
+                emu.cheats.request(list.active())
+            }
+        }
+        com.khumam.gbaduo.n64.SixtyFps.saveOcarina(this, sixtyFpsCrc, fps)
+        emu.sixtyFps?.ocarina = fps
+        val settings = com.khumam.gbaduo.n64.N64Settings
+        playerNotes?.show(when {
+            fps == 0 -> "$ORIGINAL_FPS fps (original)"
+            fps == 30 || emu.sixtyFps?.fastProcessor == true -> "$fps fps on"
+            settings.current(this, settings.CPU).id == "normal" -> "30 fps on. 60 needs N64 processor speed at Auto or 2x"
+            else -> "30 fps on. Restart the game for 60"
+        })
+    }
+
+    private fun showOcarinaFps(done: () -> Unit) {
+        val rates = intArrayOf(0, 30, 60)
+        val names = arrayOf("Off: the original $ORIGINAL_FPS fps", "30 fps: enemies act up to 1.5x as fast", "60 fps: enemies act up to 3x as fast")
+        AlertDialog.Builder(this)
+            .setTitle("30 / 60 fps cheat")
+            .setSingleChoiceItems(names, rates.indexOf(emu.sixtyFps?.ocarina ?: 0)) { dialog, which ->
+                setOcarinaFps(rates[which])
+                dialog.dismiss()
+            }
+            .setNeutralButton("About") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("30 / 60 fps cheat")
+                    .setMessage("Works on the normal Ocarina of Time (USA 1.0). Walking, jumps and the time of day keep their speed.\n\n" +
+                        "It goes back to $ORIGINAL_FPS fps by itself in cutscenes and conversations, during countdowns and minigames, " +
+                        "at bosses, while you target an enemy, swim, ride or crawl, and with bombs, sticks, the hookshot or the boomerang out.\n\n" +
+                        "Enemies you aren't targeting, timed torches and timed switches still run fast. Turn it off for those " +
+                        "with the \"Toggle 60 fps\" hotkey.\n\nIt is a cheat, so hardcore mode blocks it.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+            .setNegativeButton("Cancel", null)
+            .setOnDismissListener { done() }
+            .show()
     }
 
     private fun toggleSixtyFpsCheats(done: (() -> Unit)?) {
@@ -977,7 +1041,8 @@ class PlayerActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("60 fps")
             .setMessage("Each game needs its own patch or code.\n\n" +
-                "Ocarina of Time (USA 1.0): patch your ROM with OoT HFR and add the new file to your library.\n\n" +
+                "Ocarina of Time (USA 1.0): the normal game has a 30 / 60 fps cheat here once it is running. For 60 fps at the " +
+                "right speed everywhere, patch your ROM with OoT HFR and add the new file to your library.\n\n" +
                 "Other games: add a cheat with \"60 fps\" in its name under Cheats. This row and the hotkey then switch it.")
             .setPositiveButton("OK", null)
             .setNeutralButton("Open OoT HFR") { _, _ ->
@@ -1382,6 +1447,8 @@ class PlayerActivity : Activity() {
         /** The game's [Console] id, when the caller knows it (the library does); else the file name decides. */
         const val EXTRA_CONSOLE = "console"
         private const val FOCUS_CHECK_DELAY_MS = 400L
+        /** Ocarina of Time's own frame rate. */
+        private const val ORIGINAL_FPS = 20
         /** How long an N64 game must run before its start counts as good (see N64Settings.beginStart). */
         private const val N64_STARTED_MS = 15_000L
         private const val REQUEST_PICK_CHEATS = 4107

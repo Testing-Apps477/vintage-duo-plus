@@ -71,6 +71,26 @@ class SixtyFpsTest {
     }
 
     @Test
+    fun ocarinaCheatWaitsForAFastProcessorBefore60() {
+        val asked = ArrayList<Int>()
+        val session = SixtyFpsSession(SixtyFps.SMOOTHED, {}, object : HfrBackend {
+            override fun mode() = SixtyFps.NONE
+            override fun setMode(mode: Int) = false
+            override fun ocarina(fps: Int): Int { asked += fps; return 20 }
+        })
+        assertFalse(session.isOcarina)
+        session.service(1)
+        assertTrue(session.isOcarina)
+        session.ocarina = 60
+        session.service(2)
+        session.fastProcessor = true
+        session.service(3)
+        session.ocarina = 30
+        session.service(4)
+        assertEquals(listOf(0, 30, 60, 30), asked)
+    }
+
+    @Test
     fun sixtyFpsCheatIsUndoneBeforeTheCoreForgetsIt() {
         val calls = ArrayList<String>()
         val session = CheatSession({

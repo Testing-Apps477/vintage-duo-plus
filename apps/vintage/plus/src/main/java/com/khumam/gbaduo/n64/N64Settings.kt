@@ -140,6 +140,13 @@ object N64Settings {
         apply(context)
     }
 
+    /** Whether the game being started gets a faster processor than the N64's, enough for 60 fps. Ask right after [apply]. */
+    fun fastProcessor(context: Context): Boolean = !safeStart && when (current(context, CPU).id) {
+        "auto" -> sixtyFpsGame
+        "normal" -> false
+        else -> true
+    }
+
     fun preset(context: Context, lighter: Boolean) {
         val editor = prefs(context).edit()
         for (setting in ALL) editor.putString(setting.id, if (lighter) setting.lighter else setting.better)
