@@ -39,6 +39,9 @@ const void* gbaduo_rom(size_t* size);
 /** The cartridge file the game was loaded from; NULL when no game is loaded. */
 const char* gbaduo_game_path(void);
 
+/** RDRAM as the core keeps it (32-bit words in this CPU's order) and its size in bytes; NULL without a game. */
+void* gbaduo_ram(size_t* size);
+
 /** A save state's size in bytes; 0 without a game. */
 size_t gbaduo_state_size(void);
 
@@ -51,5 +54,8 @@ void gbaduo_cheats_reset(void);
 
 /** Adds cheat [index]: [code] is one RetroArch .cht code (GameShark lines "XXXXXXXX YYYY", joined by '+'). */
 void gbaduo_cheat_set(unsigned index, bool enabled, const char* code);
+
+/** Turns cheat [index] off and puts back what its codes had overwritten; removing it alone leaves its values in the game. */
+void gbaduo_cheat_undo(unsigned index);
 
 #endif

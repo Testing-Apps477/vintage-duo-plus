@@ -18,6 +18,7 @@ enum class QuickMenuItem(val id: String, val label: String) {
     SWAP_DISC("disc", "Swap disc (PS1)"),
     PERFORMANCE("performance", "DS / PS1 performance"),
     SMOOTHING("smoothing", "Frame smoothing"),
+    SIXTY_FPS("sixty_fps", "60 fps (N64)"),
     SHADER("shader", "Shader"),
     TILT("tilt", "Tilt-shift"),
     SCALING("scaling", "Integer scaling"),

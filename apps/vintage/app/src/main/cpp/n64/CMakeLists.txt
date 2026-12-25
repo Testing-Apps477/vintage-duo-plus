@@ -10,7 +10,7 @@ endif()
 set(LIBRETRO_INCLUDE "${M64P_DIR}/libretro-common/include")
 
 add_library(vdp_n64 SHARED core.c script.c memwrite.c wide.c achievements.c
-    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c vulkan.c)
+    studio_memory.c rewind_buffer.c rewind_jni.c cheat_codes.c cheats_jni.c vulkan.c hfr.c hfr_jni.c)
 
 target_include_directories(vdp_n64 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"

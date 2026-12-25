@@ -80,6 +80,7 @@
     <string name="hotkey_prev_slot">Previous save slot</string>
     <string name="hotkey_exit">Exit game</string>
     <string name="hotkey_smoothing">Toggle frame smoothing</string>
+    <string name="hotkey_sixty_fps">Toggle 60 fps (N64)</string>
     <string name="slot_n">Slot %d</string>
     <string name="slot_picture_empty">Empty</string>
     <string name="slot_no_picture">No picture</string>

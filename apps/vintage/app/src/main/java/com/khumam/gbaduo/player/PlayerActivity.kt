@@ -385,6 +385,8 @@ class PlayerActivity : Activity() {
                     Toast.makeText(this, "N64 closed last time, so this start uses safe settings (GLideN64, no auto-load)",
                         Toast.LENGTH_LONG).show()
                 }
+                val cheatsOn = if (hardcore) emptyList() else com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir).load().active()
+                com.khumam.gbaduo.n64.N64Settings.sixtyFpsGame = com.khumam.gbaduo.n64.SixtyFps.expected(this, crc32, cheatsOn)
                 com.khumam.gbaduo.n64.N64Settings.apply(this)
                 window.decorView.postDelayed({ com.khumam.gbaduo.n64.N64Settings.started(this) }, N64_STARTED_MS)
                 showN64TextureNote()
@@ -401,6 +403,12 @@ class PlayerActivity : Activity() {
         }
         StudioConnectionSettings.applyTo(this, emu)
         emu.hardcore = hardcore
+        if (Console.current == Console.N64) {
+            val app = applicationContext
+            emu.sixtyFps = com.khumam.gbaduo.n64.SixtyFpsSession(com.khumam.gbaduo.n64.SixtyFps.saved(app, crc32),
+                save = { com.khumam.gbaduo.n64.SixtyFps.save(app, crc32, it) })
+            sixtyFpsCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir)
+        }
         emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
         emu.ffMultiplier = FastForwardSpeed.get(this)
         emu.gameSpeed = GameSpeed.get(this) / 100.0
@@ -567,6 +575,8 @@ class PlayerActivity : Activity() {
                             }
                         },
                         smoothing = Pair({ smoothingLabel() }, { done: () -> Unit -> showSmoothingMenu(done) }),
+                        sixtyFps = if (Console.current != Console.N64) null
+                            else Pair({ sixtyFpsLabel() }, { done: () -> Unit -> toggleSixtyFps(done) }),
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -868,6 +878,7 @@ class PlayerActivity : Activity() {
             is com.khumam.gbaduo.emu.KeyResult.Action -> {
                 if (result.action == com.khumam.gbaduo.controls.HotkeyAction.QUICK_MENU) showQuickMenu()
                 else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.SMOOTHING) toggleSmoothing()
+                else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.SIXTY_FPS) toggleSixtyFps()
                 else if (result.action == com.khumam.gbaduo.controls.HotkeyAction.COMPANION) {
                     // SS: the second frame trades the companion for the DS screen; with no pack, the DS screens swap.
                     val host = singleScreen
@@ -897,6 +908,83 @@ class PlayerActivity : Activity() {
         input.useScheme(ControlPrefs.load(this, Console.current, use).forConsole(Console.current))
         val name = event.device?.name ?: return
         playerNotes?.show(getString(if (use != null) R.string.controls_pad_switched_own else R.string.controls_pad_switched_any, name))
+    }
+
+    /** N64: where this game's cheats are kept, for its 60 fps codes; null on other consoles. */
+    private var sixtyFpsCheats: com.khumam.gbaduo.cheats.CheatStore? = null
+
+    /** The quick menu's row; the game is paused while it is worked out. */
+    private fun sixtyFpsLabel(): String {
+        val sixty = com.khumam.gbaduo.n64.SixtyFps
+        val mode = com.khumam.gbaduo.n64.HfrNative.mode()
+        val codes = sixtyFpsCheats?.load()?.cheats.orEmpty().filter(sixty::isCheat)
+        return when {
+            mode != sixty.NONE -> if (sixty.isOn(mode)) "60 fps: On" else "60 fps: Off"
+            codes.isEmpty() || hardcore -> "60 fps: Not set up for this game"
+            else -> if (codes.any { it.enabled }) "60 fps: On (cheat)" else "60 fps: Off (cheat)"
+        }
+    }
+
+    /**
+     * Real 60 fps on or off mid-game (see SixtyFps): the hotkey, or the quick menu with [done] to call when finished.
+     * The patch's switch is a setting of the game's own, so hardcore doesn't block it; a cheat code it does.
+     */
+    private fun toggleSixtyFps(done: (() -> Unit)? = null) {
+        val session = if (::emu.isInitialized) emu.sixtyFps else null
+        if (session == null) {
+            playerNotes?.show("60 fps is for N64 games")
+            done?.invoke()
+            return
+        }
+        session.toggle { mode ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (mode == com.khumam.gbaduo.n64.SixtyFps.NONE) toggleSixtyFpsCheats(done)
+                else {
+                    playerNotes?.show(if (com.khumam.gbaduo.n64.SixtyFps.isOn(mode)) "60 fps on" else "60 fps off")
+                    done?.invoke()
+                }
+            }
+        }
+    }
+
+    private fun toggleSixtyFpsCheats(done: (() -> Unit)?) {
+        val store = sixtyFpsCheats
+        var list = store?.load() ?: com.khumam.gbaduo.cheats.CheatList.EMPTY
+        val codes = list.cheats.filter(com.khumam.gbaduo.n64.SixtyFps::isCheat)
+        when {
+            store == null || codes.isEmpty() -> {
+                if (done != null) {
+                    showSixtyFpsHelp(done)
+                    return
+                }
+                playerNotes?.show("No 60 fps patch or cheat for this game (see the quick menu)")
+            }
+            hardcore -> playerNotes?.show(getString(R.string.hardcore_blocked))
+            else -> {
+                val on = codes.none { it.enabled }
+                codes.filter { it.enabled != on }.forEach { list = list.toggle(it.id) }
+                store.save(list)
+                emu.cheats.request(list.active())
+                playerNotes?.show(if (on) "60 fps on" else "60 fps off")
+            }
+        }
+        done?.invoke()
+    }
+
+    /** What a game needs for it, when it has neither. */
+    private fun showSixtyFpsHelp(done: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("60 fps")
+            .setMessage("Each game needs its own patch or code.\n\n" +
+                "Ocarina of Time (USA 1.0): patch your ROM with OoT HFR and add the new file to your library.\n\n" +
+                "Other games: add a cheat with \"60 fps\" in its name under Cheats. This row and the hotkey then switch it.")
+            .setPositiveButton("OK", null)
+            .setNeutralButton("Open OoT HFR") { _, _ ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.khumam.gbaduo.n64.SixtyFps.PATCH_PAGE))) }
+            }
+            .setOnDismissListener { done() }
+            .show()
     }
 
     /** The views frame smoothing runs on: the game's, and the DS's other screens. */
