@@ -75,11 +75,16 @@ class AudioOut(
 
     /**
      * The N64 core can make more sound than the game's time takes to play (the Tab S9 measured over a fifth more), and
-     * the track filled up and cut it: a crackle many times a second. Its sound always goes through the stretcher, which
-     * plays what is too much a little faster at the same pitch while the queue is well over the target.
+     * the track filled up and cut it: a crackle many times a second. Its sound always goes through the steady
+     * stretcher, at the same pitch, at a tempo that follows how much sound the core really makes ([madeRatio], measured
+     * every two seconds) plus a small nudge from the queue. It used to play normally until the queue was 120 ms over,
+     * then up to 1.5x until it was nearly back: heard as the sound speeding up and settling again, over and over.
      */
     private val catchUp = Console.current == Console.N64
-    private var catchingUp = false
+    private var madeRatio = 1.0       // N64: sound made per second of real time, over sound played (1.0: as it should)
+    private var madeMeasured = false  // N64: [madeRatio] has had its first whole window
+    private var windowStart = 0L      // N64: where this window of the count of sound made started (0: start again)
+    private var windowMade = 0L
 
     private val scratch = ShortArray(8192)
     private val stretch = AudioStretch()
@@ -113,7 +118,10 @@ class AudioOut(
      * the written / played count off (the Thor measured 210 ms queued for ~20 s after a resume); the few ms of sound
      * left from before the pause are not worth that.
      */
-    fun resume() = restart()
+    fun resume() {
+        windowStart = 0L // the pause is not a second in which no sound was made
+        restart()
+    }
 
     /** Empties the track and refills it to the target with silence, so playback starts with its slack in place. */
     private fun restart() {
@@ -182,6 +190,7 @@ class AudioOut(
             steadyStretch.reset()
             lastTempo = tempo
         }
+        if (changed) windowStart = 0L
         if (speed != lastSpeed) {
             stretch.reset()
             steadyStretch.reset()
@@ -212,12 +221,8 @@ class AudioOut(
             var source = scratch
             var count = frames
             if (catchUp || tempo > 1.0) {
-                // Start catching up 120 ms over the target and stop 30 ms over it; faster the further over it is.
-                val over = queuedBefore - targetFrames
-                catchingUp = if (!catchUp) false else if (over > sampleRate * 0.12) true else if (over < sampleRate * 0.03) false else catchingUp
-                val ratio = if (catchingUp) (1.0 + over.toDouble() / targetFrames * 0.5).coerceIn(1.05, 1.5) else 1.0
-                if (catchingUp) FrameStats.catchUp()
-                count = (if (tempo > 1.0) steadyStretch else stretch).process(scratch, frames, ratio * tempo, stretched)
+                val ratio = if (catchUp) n64Tempo(queuedBefore, frames, tempo) else 1.0
+                count = steadyStretch.process(scratch, frames, ratio * tempo, stretched)
                 source = stretched
             }
             val writeStart = System.nanoTime()
@@ -227,7 +232,8 @@ class AudioOut(
             FrameStats.audio(queuedBefore, targetFrames, sampleRate, ranDry, System.nanoTime() - writeStart)
             if (done > 0) written += done / 2
             if (done < count * 2) FrameStats.cut(count - maxOf(done, 0) / 2)
-            steer()
+            // N64: the tempo keeps the queue level, at the sound's own pitch; a second control on the same queue fought it.
+            if (!catchUp) steer()
             return
         }
         val out = stretch.process(scratch, frames, speed * tempo, stretched)
@@ -237,6 +243,34 @@ class AudioOut(
             val done = track.write(stretched, 0, out * 2, AudioTrack.WRITE_NON_BLOCKING)
             if (done > 0) written += done / 2
         }
+    }
+
+    /**
+     * N64: the tempo to play the core's sound at (1.0: as made). Mostly [madeRatio], the sound made per second of real
+     * time, measured over every two seconds; a nudge of up to 4% from the queue keeps it at its target. It changes slowly,
+     * so the music never audibly speeds up and settles.
+     */
+    private fun n64Tempo(queued: Long, frames: Int, tempo: Double): Double {
+        val now = System.nanoTime()
+        if (windowStart == 0L) {
+            windowStart = now
+            windowMade = 0
+        } else {
+            windowMade += frames
+            val elapsed = now - windowStart
+            if (elapsed >= (if (madeMeasured) MEASURE_NS else MEASURE_NS / 2)) { // the first sooner
+                val made = windowMade / (sampleRate * elapsed / 1e9) / tempo
+                madeRatio = if (madeMeasured) madeRatio + (made - madeRatio) * 0.15 else made
+                madeRatio = madeRatio.coerceIn(0.8, 1.5)
+                madeMeasured = true
+                windowStart = now
+                windowMade = 0
+            }
+        }
+        val error = ((queued - targetFrames).toDouble() / targetFrames).coerceIn(-1.0, 1.0)
+        val ratio = (madeRatio * (1.0 + 0.04 * error)).coerceIn(0.75, 1.6)
+        FrameStats.tempo(ratio)
+        return ratio
     }
 
     /** The speaker ran dry: allow [RAISE_MS] more slack, at most once per [RAISE_COOLDOWN_NS] (one stall, one step). */
@@ -278,5 +312,6 @@ class AudioOut(
         const val RAISE_MS = 10
         const val RAISE_COOLDOWN_NS = 2_000_000_000L
         const val LOWER_AFTER_NS = 10_000_000_000L
+        const val MEASURE_NS = 2_000_000_000L
     }
 }

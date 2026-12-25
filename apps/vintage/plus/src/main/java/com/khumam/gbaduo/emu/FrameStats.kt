@@ -35,6 +35,8 @@ object FrameStats {
     @Volatile private var madeFrames = 0L
     @Volatile private var madeCount = 0
     @Volatile private var catchUps = 0
+    @Volatile private var tempoSum = 0.0
+    @Volatile private var tempoCount = 0
     @Volatile private var cutFrames = 0L
 
     @Volatile private var draws = 0
@@ -74,6 +76,12 @@ object FrameStats {
     /** A game frame's sound played a little faster to bring an overfull queue back down. */
     fun catchUp() {
         catchUps++
+    }
+
+    /** N64: the tempo a game frame's sound was played at (1.0: as the core made it). */
+    fun tempo(ratio: Double) {
+        tempoSum += ratio
+        tempoCount++
     }
 
     /** A write to the speaker that didn't fit: [frames] of sound were left out (heard as a crackle). */
@@ -159,6 +167,7 @@ object FrameStats {
             if (madeCount > 0) lines[lines.size - 1] += "  made %.1f ms/frame  catch-up %d".format(
                 toMs(madeFrames) / madeCount, catchUps,
             )
+            if (tempoCount > 0) lines[lines.size - 1] += "  tempo %.3f".format(tempoSum / tempoCount)
         }
         if (draws > 0) {
             var screen = "Screen %d/s  missed %d  gap %.0f ms".format(draws, missed, ms(gapMax))
@@ -169,7 +178,7 @@ object FrameStats {
             }
             lines += screen
         }
-        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0; rewindSum = 0; pictureOutSum = 0; cuts = 0; cutFrames = 0; madeFrames = 0; madeCount = 0; catchUps = 0
+        coreSum = 0; coreCount = 0; workSum = 0; workCount = 0; late = 0; rewindSum = 0; pictureOutSum = 0; cuts = 0; cutFrames = 0; madeFrames = 0; madeCount = 0; catchUps = 0; tempoSum = 0.0; tempoCount = 0
         queuedSum = 0; queuedCount = 0; queuedMin = Long.MAX_VALUE; dry = 0; silent = 0; waitSum = 0; waitMax = 0
         draws = 0; missed = 0; gapMax = 0; pushes = 0
         motionSum = 0; motionCount = 0; motionMax = 0; pictureSum = 0; pictureCount = 0; pictureMax = 0
