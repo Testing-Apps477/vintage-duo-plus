@@ -60,6 +60,7 @@ sourceSets.main {
     }
     resources.srcDir(vintage.resolve("app/src/main/assets"))
     resources.srcDir(vintage.resolve("app/src/main/res/font"))
+    resources.srcDir(vintage.resolve("plus/src/main/res/drawable-nodpi"))
 }
 
 // PPSSPP's own files (fonts, compatibility list, texts), as pspcore packs them for the phone app.

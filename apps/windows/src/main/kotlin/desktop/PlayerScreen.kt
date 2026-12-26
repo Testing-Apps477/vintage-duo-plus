@@ -94,6 +94,7 @@ private fun Player(session: Session) {
         session.performance?.let {
             Label(it, Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xaa000000)).padding(8.dp, 4.dp), size = 12.sp, color = 0xFFFFFFFF.toInt(), bold = true)
         }
+        session.popups.complete?.let { SetComplete(it, session.played) { session.popups.close() } }
         session.rewinding?.let { RewindScreen(session, it) }
         if (bar && session.fullscreen && session.menu == null && session.rewinding == null) {
             CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) {

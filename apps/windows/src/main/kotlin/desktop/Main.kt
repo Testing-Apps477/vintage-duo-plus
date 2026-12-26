@@ -112,6 +112,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
         val code = event.awtEventOrNull?.keyCode
         when {
             waiting != null && code != null && event.key != Key.Escape -> { if (event.type == KeyEventType.KeyDown) { capture = null; waiting(code, null) }; true }
+            event.type == KeyEventType.KeyDown && popups.close() -> true
             isFullscreenKey(event) -> { kept.fullscreen = !kept.fullscreen; true }
             menu != null -> menu!!.onKey(event)
             event.type == KeyEventType.KeyDown && event.key == Key.Escape -> { back(); true }
@@ -133,6 +134,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
                 held = now
                 val waiting = capture
                 if (!active || new == 0) Unit
+                else if (popups.close()) Unit
                 else if (waiting != null) { capture = null; waiting(null, Integer.lowestOneBit(new)) }
                 else menu?.onPad(new) ?: run { if (new and Pad.B != 0) back() }
             } }
@@ -162,6 +164,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
                 Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp), size = 13.sp, color = Look.theme.onInk)
             }
             popups.card?.let { AchievementCard(it, Modifier.align(Alignment.TopCenter).padding(16.dp)) }
+            popups.complete?.let { SetComplete(it, 2 * 3_600_000L + 5 * 60_000L) { popups.close() } }
         }
         menu?.let { MenuWindow(it, onOutside = it.back) }
     }

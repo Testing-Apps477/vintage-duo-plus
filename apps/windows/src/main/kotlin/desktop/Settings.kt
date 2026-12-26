@@ -129,7 +129,7 @@ class Settings(
                 runCatching { if (Covers.find(game)) found++ }.onFailure { problem = it.message }
             }
             SwingUtilities.invokeLater {
-                say(if (found == 0 && problem != null) problem!! else "$found covers found" + if (found < missing.size && !stopped) ". Right-click a game to pick its picture yourself." else "")
+                say(if (found == 0 && problem != null) problem!! else "$found covers found" + (problem?.let { ". $it" } ?: "") + if (found < missing.size && !stopped) ". Right-click a game to pick its picture yourself." else "")
                 if (!stopped) changed()
             }
         }
@@ -138,7 +138,7 @@ class Settings(
     private fun steamGridDb() {
         val field = MenuField("Key", secret = true)
         open(MenuPage("SteamGridDB key", listOfNotNull(
-            "Save" to { if (field.value.isNotBlank()) { Covers.steamGridDbKey = field.value; if (Covers.steamGridDbKey == null) say("The key couldn't be kept safely, so it wasn't saved.") }; changed() },
+            "Save" to { if (field.value.isNotBlank()) { Covers.steamGridDbKey = field.value; if (Covers.steamGridDbKey == null) say("The key couldn't be kept safely, so it wasn't saved.") else background(Covers::checkKey, say) }; changed() },
             ("Remove the key" to { Covers.steamGridDbKey = null; changed() }).takeIf { Covers.steamGridDbKey != null },
             "Get a free key from their website" to { browse("https://www.steamgriddb.com/profile/preferences/api") },
         ), back = done, fields = listOf(field), text = "Only game titles are sent. The key is kept encrypted on this PC."))
@@ -313,6 +313,7 @@ class Settings(
             choice("Popup size", AchievementPopupStyle.Size.entries, AchievementPopupStyle.size(context), { it.displayName }) { AchievementPopupStyle.setSize(context, it) },
             choice("Popup opacity", AchievementPopupStyle.OPACITIES, AchievementPopupStyle.opacity(context), { "$it%" }) { AchievementPopupStyle.setOpacity(context, it) },
             SettingRow("Show a sample popup", "With its sound") { popups?.sample() },
+            SettingRow("Show the set complete popup", "The big one, for every achievement in a set") { popups?.sampleSet() },
         ))
     }
 
