@@ -2,20 +2,21 @@ name: Try
 on:
   push:
     branches: [windows-fullscreen-start]
+permissions:
+  contents: read
 jobs:
   try:
     runs-on: windows-2022
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download vintage-ss-full-218 --pattern Vintage-Duo-Plus-Windows.zip
-          Expand-Archive Vintage-Duo-Plus-Windows.zip app
-          $a = "app\Vintage Duo Plus\app"
-          $j = Get-ChildItem $a -Filter 'Vintage-Duo-Plus-Windows*.jar'; if (-not $j) { Get-ChildItem $a; throw 'jar' }
-          Copy-Item new.jar $j[0].FullName -Force
-          Copy-Item vdp_pad.dll "$a\resources\vdp_pad.dll" -Force
-          $env:VINTAGE_DUO_HOME = "$env:RUNNER_TEMP\home"
-          & "$env:JAVA_HOME_21_X64\bin\java" "-Dskiko.library.path=$a" "-Djava.library.path=$a\resources" -cp "$a\*" CoversTry.java
+          $time = [long](git show -s --format=%ct HEAD)
+          "TRY count $([math]::Floor(($time - 1796083200) / 60))"
+          foreach ($tag in 'vintage-ss-full-218', 'vintage-ss-full-206') { foreach ($v in '1.0.7000', '1.0.37000') {
+            $there = gh release view $tag --json assets --jq '.assets[]|select(.name=="Vintage-Duo-Plus-Windows-Setup.exe").label' | Select-String '\d+\.\d+\.\d+' | ForEach-Object { $_.Matches[0].Value }
+            if ($there -and [version]$there -gt [version]$v) { "TRY $tag has $there, newer than $v" } else { "TRY $tag has '$there', put $v" }
+          } }
+          "TRY same: $((gh release view vintage-ss-full-218 --json assets --jq '.assets[].label') -contains 'Vintage-Duo-Plus-Windows-Setup.exe (1.0.7474)')"
