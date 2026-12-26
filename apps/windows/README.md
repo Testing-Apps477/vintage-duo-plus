@@ -14,11 +14,17 @@ cmake --build build/native --target vdp_gba vdp_snes vdp_nes
 gradle classes
 ```
 
+The "Windows build" workflow makes the program itself: a folder with its own Java, packed as a zip. Unzip it anywhere and
+start `Vintage Duo Plus.exe`.
+
 ## Keys
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F10 shows
 or hides the companion, F11 is full screen.
+
+An Xbox controller (or one that Apollo or Steam presents as one) has the phone app's layout: L2 opens the menu, R2
+fast-forwards, and pressing the right stick shows or hides the companion.
 
 ## Playnite
 
@@ -43,5 +49,5 @@ Game only: on a tall screen it is drawn sideways, filling the turned tablet. Sho
 
 ## Not there yet
 
-Controllers, an installer, DS, PS1, N64, PSP, cheats, rewind, shaders and RetroAchievements. Packs can't change the
+An installer, changing the keys, DS, PS1, N64, PSP, cheats, rewind, shaders and RetroAchievements. Packs can't change the
 game yet. Frame smoothing is left out on purpose.

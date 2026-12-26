@@ -125,12 +125,13 @@ private fun play(rom: File, fullscreen: Boolean) {
         DisposableEffect(Unit) {
             val focus = KeyboardFocusManager.getCurrentKeyboardFocusManager()
             val keys = KeyEventDispatcher(session::onKey)
-            val left = PropertyChangeListener { if (it.newValue == null) session.releaseKeys() }
+            val left = PropertyChangeListener { session.away = it.newValue == null }
             focus.addKeyEventDispatcher(keys)
             focus.addPropertyChangeListener("activeWindow", left)
             onDispose { focus.removeKeyEventDispatcher(keys); focus.removePropertyChangeListener("activeWindow", left) }
         }
         val quit = { session.end(); exitApplication() }
+        SideEffect { session.onQuit = quit }
         val below = session.place == CompanionPlace.BELOW || session.place == CompanionPlace.AUTO
         // Tall enough for both, without going past the taskbar.
         val tallest = remember { minOf(1000, GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.height) }
@@ -145,7 +146,7 @@ private fun play(rom: File, fullscreen: Boolean) {
         LaunchedEffect(session.fullscreen) {
             state.placement = if (session.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
         }
-        Window(quit, state, title = session.title) { PlayerScreen(session, quit) }
+        Window(quit, state, title = session.title) { PlayerScreen(session) }
         if (session.companionShown && session.place == CompanionPlace.WINDOW) {
             Window({ session.choose(CompanionPlace.AUTO) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
                 title = "${session.title}: companion") { Companion(session) }

@@ -31,6 +31,9 @@ class Emulator(
     @Volatile var keys = 0
     @Volatile var paused = false
     @Volatile var fastForward = false
+    /** The controller's share of the two above. */
+    @Volatile var padKeys = 0
+    @Volatile var padFastForward = false
     @Volatile var ending = false
 
     private val requests = ConcurrentLinkedQueue<() -> Unit>()
@@ -106,9 +109,9 @@ class Emulator(
             }
             showNext = false
             if (silent) { speaker.resume(); silent = false }
-            val fast = fastForward
+            val fast = fastForward || padFastForward
             repeat(if (fast) FAST_FORWARD else 1) {
-                NativeCore.runFrame(keys)
+                NativeCore.runFrame(keys or padKeys)
                 speaker.pump(play = !fast || it == 0)
                 companion()
             }

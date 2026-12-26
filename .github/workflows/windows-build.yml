@@ -1,0 +1,68 @@
+name: Windows build
+# Builds the Windows version as a zip that runs without installing, and starts it once with a test game.
+on:
+  push:
+    branches: [main, windows-app]
+    paths:
+      - 'apps/windows/**'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cores:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 apps/vintage/engine/mgba apps/vintage/engine/snes9x apps/vintage/engine/fceumm
+      - run: sudo apt-get update -q && sudo apt-get install -yq mingw-w64 ninja-build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - working-directory: apps/windows
+        run: |
+          cmake -G Ninja -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake
+          cmake --build build/native --target vdp_gba vdp_snes vdp_nes vdp_pad
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cores
+          path: apps/windows/build/native/lib/*.dll
+          if-no-files-found: error
+          retention-days: 1
+  program:
+    needs: cores
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cores
+          path: apps/windows/build/libraries/windows-x64
+      - run: .\gradlew.bat createDistributable --no-daemon
+      - name: Start it with a test game
+        run: |
+          python test\make_test_rom.py "$env:RUNNER_TEMP\Tést game.nes"
+          $env:VINTAGE_DUO_HOME = "$env:RUNNER_TEMP\home"
+          .\test\start.ps1 "build\compose\binaries\main\app\Vintage Duo Plus\Vintage Duo Plus.exe" "$env:RUNNER_TEMP\Tést game.nes" "$env:RUNNER_TEMP\screen.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vintage-Duo-Plus-Windows
+          path: apps/windows/build/compose/binaries/main/app
+          if-no-files-found: error

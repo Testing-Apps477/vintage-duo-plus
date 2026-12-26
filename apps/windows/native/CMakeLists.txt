@@ -69,3 +69,8 @@ foreach(console gba snes nes)
         set_target_properties(vdp_${console} PROPERTIES PREFIX "")
     endif()
 endforeach()
+
+if(WIN32)
+    add_library(vdp_pad SHARED pad.c)
+    set_target_properties(vdp_pad PROPERTIES PREFIX "")
+endif()

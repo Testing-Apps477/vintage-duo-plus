@@ -57,7 +57,12 @@ dependencies {
 
 compose.desktop.application {
     mainClass = "desktop.MainKt"
+    // The native libraries: build/libraries/windows-x64 is packed into the program's app/resources.
+    jvmArgs += "-Djava.library.path=\$APPDIR/resources"
     nativeDistributions {
+        appResourcesRootDir = layout.buildDirectory.dir("libraries")
+        modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "jdk.charsets")
+        windows.iconFile = file("icon.ico")
         targetFormats(TargetFormat.Msi)
         packageName = "Vintage Duo Plus"
         packageVersion = "1.0.0"

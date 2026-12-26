@@ -71,12 +71,13 @@ fun PixelButton(
     size: TextUnit = 13.sp,
     outline: Dp = 3.dp,
     align: Alignment = Alignment.Center,
+    lightUp: Boolean = true,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
-        modifier.background(Color(if (hovered) Look.theme.yellow else fill)).border(outline, Color(Look.theme.ink))
+        modifier.background(Color(if (hovered && lightUp) Look.theme.yellow else fill)).border(outline, Color(Look.theme.ink))
             .clickable(source, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = align,
     ) { Label(text, size = size, bold = true, maxLines = 1) }
