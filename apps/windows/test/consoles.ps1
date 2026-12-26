@@ -26,7 +26,7 @@ $system = "$env:windir\System32"
 takeown /f "$system\opengl32.dll" | Out-Null
 icacls "$system\opengl32.dll" /grant "$($env:USERNAME):F" | Out-Null
 Rename-Item "$system\opengl32.dll" opengl32-windows.dll
-Copy-Item "$Work\mesa\x64\opengl32.dll", "$Work\mesa\x64\libgallium_wgl.dll" $system
+Copy-Item "$Work\mesa\x64\opengl32.dll", "$Work\mesa\x64\libgallium_wgl.dll", "$Work\mesa\x64\libglapi.dll" $system
 $env:GALLIUM_DRIVER = 'llvmpipe'
 $env:VINTAGE_DUO_HOME = "$Work\home"
 $failed = @()
@@ -44,7 +44,7 @@ foreach ($rom in 'ds.nds', 'ps1.cue', 'psp.iso', 'n64.n64') {
     $ended = $game.HasExited
     Write-Host "$rom : $(if ($ended) { "ended with code $($game.ExitCode)" } else { 'running' }), $($colours.Count) colours"
     Write-Host "PICTURE $rom $([Convert]::ToBase64String($bytes.ToArray()))"
-    Get-Content "$Work\$rom.err", "$Work\$rom.out" -ErrorAction SilentlyContinue | Select-Object -Last 15 | Write-Host
+    Get-Content "$Work\$rom.err", "$Work\$rom.out" -ErrorAction SilentlyContinue | Select-Object -First 15 | Write-Host
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -match 'opengl|gallium|vulkan|ppsspp|mupen|swan' } | ForEach-Object { Write-Host "  $($_.FileName)" }
     if ($ended -or $colours.Count -lt 3) { $failed += $rom }
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Stop-Process -Force
