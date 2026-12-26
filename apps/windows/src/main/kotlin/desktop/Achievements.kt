@@ -1,48 +1,41 @@
 package desktop
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.khumam.gbaduo.achievements.AchievementPopupStyle
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.RetroAchievements
 import com.khumam.gbaduo.achievements.SetCompleteSound
 import com.khumam.gbaduo.achievements.UnlockSound
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-/** What RetroAchievements says while a game runs, one card at a time. */
+/** What RetroAchievements says while a game runs, one card at a time (the phone app's AchievementPopups.kt). */
 class AchievementPopups : RetroAchievements.GameListener {
-    class Card(val title: String, val text: String, val picture: String?)
+    /** [picture]: null for none, empty for RetroAchievements' own mark. */
+    class Card(val label: String, val title: String, val text: String? = null, val points: Int = 0, val picture: String? = null, val millis: Long = 3_500)
+    /** An achievement being worked towards ("3/8"), or a challenge that is on. */
+    class Indicator(val title: String, val progress: String, val picture: String?)
 
     var card by mutableStateOf<Card?>(null)
         private set
-    /** The measured progress or live challenges, in the corner. */
-    var progress by mutableStateOf<Card?>(null)
-        private set
-    private val waiting = ArrayDeque<Queued>()
-    private var until = 0L
-
     /** The big one, for a whole set. */
     var complete by mutableStateOf<RetroAchievements.SetCompletion?>(null)
         private set
+    var progress by mutableStateOf<Indicator?>(null)
+        private set
+    private var progressUntil = 0L
+    /** Newest first. */
+    val challenges = mutableStateListOf<Pair<Int, Indicator>>()
+
+    private val waiting = ArrayDeque<Queued>()
+    private var until = 0L
+    private var announced: String? = null
 
     private class Queued(val card: Card?, val complete: RetroAchievements.SetCompletion? = null, val sound: () -> Unit)
 
     private fun show(next: Card, sound: () -> Unit = {}) { waiting += Queued(next, sound = sound); tick() }
+    private fun say(title: String, text: String? = null, millis: Long = 3_500, picture: String? = null) = show(Card("RetroAchievements", title, text, picture = picture, millis = millis))
 
     /** A click or any button puts the big one away; false when there is none. */
     fun close(): Boolean {
@@ -56,7 +49,7 @@ class AchievementPopups : RetroAchievements.GameListener {
     fun sample() {
         until = 0
         waiting.clear()
-        show(Card("Sample achievement · 10", "This is how an unlocked achievement looks.", null)) { UnlockSound.playForUnlock(AppFiles.context) }
+        show(Card("Achievement unlocked", "Test achievement", "This is how an unlock looks in game.", 10, "", 5_000)) { UnlockSound.playForUnlock(AppFiles.context) }
     }
 
     /** The same for a whole set. */
@@ -68,34 +61,51 @@ class AchievementPopups : RetroAchievements.GameListener {
 
     fun tick() {
         val now = System.nanoTime()
+        if (progress != null && now > progressUntil) progress = null
         if (now < until) return
         val next = waiting.removeFirstOrNull()
         card = next?.card
         complete = next?.complete
         next?.sound?.invoke()
-        until = if (next == null) 0 else now + if (next.complete != null) 8_000_000_000 else 5_000_000_000
+        until = if (next == null) 0 else now + (next.card?.let { it.millis + 2 * FADE } ?: 8_000) * 1_000_000
     }
 
-    override fun onGameLoaded(title: String?, total: Int, unlocked: Int, imageUrl: String?, error: String?) = when {
-        error == RetroAchievements.ERROR_UNKNOWN_GAME -> Unit
-        error != null -> show(Card("RetroAchievements", error, null))
-        total > 0 -> show(Card(title.orEmpty(), "$unlocked of $total achievements" + if (HardcoreMode.enabled(AppFiles.context)) ", hardcore" else "", imageUrl))
-        else -> Unit
+    fun onState(state: RetroAchievements.State) {
+        if (state !is RetroAchievements.State.LoggedIn || state.username == announced) return
+        announced = state.username
+        say("Signed in", state.displayName, 2_800)
+    }
+
+    override fun onGameLoaded(title: String?, total: Int, unlocked: Int, imageUrl: String?, error: String?) {
+        // rcheevos says again what is live.
+        progress = null
+        challenges.clear()
+        when {
+            error == RetroAchievements.ERROR_UNKNOWN_GAME ->
+                say("This ROM isn't recognized, so achievements are off. ROM hacks and uncommon dumps usually aren't supported.", millis = 5_000)
+            error != null -> say(error)
+            total == 0 -> say(title.orEmpty(), "No achievements for this game", picture = imageUrl)
+            else -> say(title.orEmpty(), "$unlocked of $total achievements unlocked" + if (HardcoreMode.enabled(AppFiles.context)) ", hardcore" else "", picture = imageUrl)
+        }
     }
 
     override fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?) = when (type) {
-        RetroAchievements.EVENT_ACHIEVEMENT -> show(Card("$title · $points", description.orEmpty(), badgeUrl)) { UnlockSound.playForUnlock(AppFiles.context) }
-        RetroAchievements.EVENT_DISCONNECTED -> show(Card("RetroAchievements", "Offline. Achievements are kept and sent when it's back.", null))
-        RetroAchievements.EVENT_RECONNECTED -> show(Card("RetroAchievements", "Back online.", null))
-        RetroAchievements.EVENT_SERVER_ERROR -> show(Card("RetroAchievements", description ?: title ?: "The server had a problem.", null))
+        RetroAchievements.EVENT_ACHIEVEMENT ->
+            show(Card("Achievement unlocked", title.orEmpty(), description, points, badgeUrl, 5_000)) { UnlockSound.playForUnlock(AppFiles.context) }
+        RetroAchievements.EVENT_DISCONNECTED -> say("Offline, unlocks will be sent later")
+        RetroAchievements.EVENT_RECONNECTED -> say("Back online", millis = 2_500)
+        RetroAchievements.EVENT_SERVER_ERROR -> say(description ?: title ?: "The server had a problem.")
         else -> Unit
     }
 
     override fun onIndicator(type: Int, id: Int, title: String?, progress: String?, badgeUrl: String?) {
+        val indicator = Indicator(title.orEmpty(), progress.orEmpty(), badgeUrl)
         when (type) {
-            RetroAchievements.INDICATOR_CHALLENGE_SHOW -> this.progress = Card(title.orEmpty(), "Challenge", badgeUrl)
-            RetroAchievements.INDICATOR_PROGRESS_SHOW -> this.progress = Card(title.orEmpty(), progress.orEmpty(), badgeUrl)
-            else -> this.progress = null
+            // The end normally comes two seconds later; in case it never does, tick() ends it.
+            RetroAchievements.INDICATOR_PROGRESS_SHOW -> { this.progress = indicator; progressUntil = System.nanoTime() + 4_000_000_000 }
+            RetroAchievements.INDICATOR_PROGRESS_HIDE -> this.progress = null
+            RetroAchievements.INDICATOR_CHALLENGE_SHOW -> if (challenges.none { it.first == id }) challenges.add(0, id to indicator)
+            RetroAchievements.INDICATOR_CHALLENGE_HIDE -> challenges.removeAll { it.first == id }
         }
     }
 
@@ -103,31 +113,14 @@ class AchievementPopups : RetroAchievements.GameListener {
         waiting += Queued(null, done) { SetCompleteSound.playForSetComplete(AppFiles.context) }
         tick()
     }
-}
 
-@Composable
-fun AchievementCard(card: AchievementPopups.Card, modifier: Modifier = Modifier, small: Boolean = false) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density * AchievementPopupStyle.size(AppFiles.context).scale, density.fontScale)) { CardContent(card, modifier, small) }
-}
-
-@Composable
-private fun CardContent(card: AchievementPopups.Card, modifier: Modifier, small: Boolean) {
-    Row(modifier.widthIn(max = if (small) 240.dp else 420.dp).background(Color(Look.theme.lavender).copy(alpha = AchievementPopupStyle.opacity(AppFiles.context) / 100f)).border(3.dp, Color(Look.theme.ink)).padding(if (small) 8.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        var picture by remember(card) { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(card) { picture = card.picture?.let { withContext(Dispatchers.IO) { Badges.load(it) } } }
-        picture?.let {
-            Image(it, null, Modifier.size(if (small) 28.dp else 52.dp).border(2.dp, Color(Look.theme.ink)))
-            Spacer(Modifier.width(12.dp))
-        }
-        Column {
-            Label(card.title, size = if (small) 11.sp else 14.sp, bold = true, maxLines = 2)
-            Label(card.text, size = if (small) 11.sp else 12.sp, color = Look.theme.inkSoft, maxLines = 3)
-        }
+    companion object {
+        /** Coming and going, in milliseconds. */
+        const val FADE = 220L
     }
 }
 
+/** The achievements' pictures. */
 internal object Badges {
     private val kept = ConcurrentHashMap<String, ImageBitmap>()
 

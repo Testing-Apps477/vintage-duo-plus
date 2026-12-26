@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +49,16 @@ fun Modifier.graphPaper() = drawBehind {
     while (y <= size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()); y += step }
 }
 
+/** The phone app's panels and buttons (PixelBoxDrawable): a flat [fill] inside a [border], with a hard [shadow] to the lower right. */
+fun Modifier.pixelBox(fill: Color, border: Color, width: Dp, shadow: Dp = 0.dp, shadowColor: Color = Color(Look.theme.ink)) = drawBehind {
+    val away = shadow.toPx()
+    val face = Size(size.width - away, size.height - away)
+    if (away > 0) drawRect(shadowColor, Offset(away, away), face)
+    drawRect(fill, size = face)
+    val line = width.toPx()
+    if (line > 0) drawRect(border, Offset(line / 2, line / 2), Size(face.width - line, face.height - line), style = Stroke(line))
+}
+
 @Composable
 fun Label(
     text: String,
@@ -57,10 +69,11 @@ fun Label(
     display: Boolean = false,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = Int.MAX_VALUE,
+    spacing: TextUnit = TextUnit.Unspecified,
 ) = BasicText(
     text, modifier,
     TextStyle(Color(color), size, if (bold) FontWeight.SemiBold.let { if (display) FontWeight.Bold else it } else FontWeight.Normal,
-        fontFamily = if (display) Look.display else Look.body, textAlign = align, lineHeight = size * 1.3f),
+        fontFamily = if (display) Look.display else Look.body, textAlign = align, letterSpacing = spacing, lineHeight = size * 1.3f),
     maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 
