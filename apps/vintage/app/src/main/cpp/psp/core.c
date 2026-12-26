@@ -215,6 +215,10 @@ static void set_fixed_options(void) {
     set_fixed_option("ppsspp_vr_mode", "disabled");
     /* All 272 lines, not the 270 of an exact 16:9. */
     set_fixed_option("ppsspp_cropto16x9", "disabled");
+#ifdef _WIN32
+    /* This core can't catch a game's bad memory reads on Windows, so it checks each one instead. */
+    set_fixed_option("ppsspp_fast_memory", "disabled");
+#endif
     /* No network play. */
     set_fixed_option("ppsspp_enable_wlan", "disabled");
     set_fixed_option("ppsspp_enable_upnp", "disabled");
