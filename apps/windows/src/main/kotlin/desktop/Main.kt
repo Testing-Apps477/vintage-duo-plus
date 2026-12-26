@@ -1,28 +1,27 @@
 package desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.*
-import com.khumam.gbaduo.companion.CatalogPack
-import com.khumam.gbaduo.companion.Fetch
-import com.khumam.gbaduo.companion.PackCatalog
-import com.khumam.gbaduo.companion.PackDownloader
-import com.khumam.gbaduo.companion.PackInstaller
 import com.khumam.gbaduo.companion.PackManifest
-import com.khumam.gbaduo.library.artwork.UrlHttp
 import com.khumam.gbaduo.library.ui.Appearance
-import java.awt.FileDialog
-import java.awt.Frame
-import java.awt.GraphicsEnvironment
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.beans.PropertyChangeListener
 import java.io.File
-import javax.swing.JFileChooser
 import javax.swing.JOptionPane
 import javax.swing.UIManager
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * With no arguments the library; with a ROM's path that game, and `--fullscreen` to fill the screen with it: what
- * Playnite and other launchers call (`--fullscreen "{ImagePath}"`). The program ends when the game does. Each game runs in a process of its own, because every
+ * Playnite and other launchers call (`--fullscreen "{ImagePath}"`; `--window` for a window whatever the settings say). The program ends when the game does. Each game runs in a process of its own, because every
  * console's native library has the same function names and a process can hold only one of them.
  */
 fun main(args: Array<String>) {
@@ -41,90 +40,129 @@ fun main(args: Array<String>) {
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
     val rom = args.firstOrNull { !it.startsWith("--") }
-    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args) else library()
+    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library()
 }
 
 private val icon by lazy {
     BitmapPainter(Library::class.java.getResourceAsStream("/icon.png")!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()) }.toComposeImageBitmap())
 }
 
+private enum class LibraryPage { GAMES, SETTINGS, PACKS }
+
 private fun library() = application {
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Game>?>(null) }
     var packs by remember { mutableStateOf<Map<Game, PackManifest>>(emptyMap()) }
+    var packsVersion by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
-
-    suspend fun refresh() {
-        val (found, matched) = withContext(Dispatchers.IO) {
-            val list = Library.games()
-            list to list.mapNotNull { game -> game.pack()?.let { game to it } }.toMap()
-        }
-        games = found
-        packs = matched
-    }
-    LaunchedEffect(Unit) { refresh() }
     var menu by remember { mutableStateOf<MenuPage?>(null) }
-    val settings = remember { Settings({ menu = it }, { message = it }) { scope.launch { refresh() } } }
-    remember { android.widget.Toast.show = { message = it } }
+    var page by remember { mutableStateOf(LibraryPage.GAMES) }
+    var section by remember { mutableStateOf(0) }
+    /** Waiting for the key or button to put an input on. */
+    var capture by remember { mutableStateOf<((Int?, Int?) -> Unit)?>(null) }
+    var active by remember { mutableStateOf(true) }
+    val popups = remember { AchievementPopups() }
+    val kept = remember { KeptWindow("library", DpSize(1180.dp, 760.dp), KeptWindow.libraryFullscreen) }
 
-    Window(::exitApplication, rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition(Alignment.Center)), title = "Vintage Duo Plus", icon = icon,
-        onPreviewKeyEvent = { event -> menu?.onKey(event) ?: false }) {
-        LibraryScreen(
-            games, packs, message,
-            onAddFolder = {
-                val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = "Choose a game folder" }
-                if (chooser.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
-                    Library.folders += chooser.selectedFile
-                    scope.launch { refresh() }
-                }
-            },
-            onImportPack = {
-                val dialog = FileDialog(null as Frame?, "Choose a companion pack (.zip)").apply { file = "*.zip"; isVisible = true }
-                dialog.files.firstOrNull()?.let { zip ->
-                    scope.launch {
-                        message = withContext(Dispatchers.IO) {
-                            runCatching { "Installed ${PackInstaller.install(zip, AppFiles.packsDir).name}" }.getOrElse { it.message }
-                        }
-                        refresh()
-                    }
-                }
-            },
-            onSettings = { settings.show() },
-            onGetPack = { game ->
-                scope.launch {
-                    message = "Looking for a pack for ${game.title}…"
-                    message = withContext(Dispatchers.IO) { download(game) }
-                    refresh()
-                }
-            },
-            onPlay = { game -> launchPlayer(game.file); message = "Playing ${game.title}" },
-        )
+    fun open(next: MenuPage?) { capture = null; menu = next }
+
+    suspend fun match() {
+        packs = withContext(Dispatchers.IO) { games.orEmpty().mapNotNull { game -> game.pack()?.let { game to it } }.toMap() }
+        packsVersion++
+    }
+    suspend fun refresh() {
+        games = withContext(Dispatchers.IO) { Library.games() }
+        match()
+    }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Packs.installOwn() }; refresh() }
+    LaunchedEffect(Unit) { while (true) { delay(500); popups.tick() } }
+
+    val settings = remember {
+        Settings(::open, { open(null) }, { message = it }, { games.orEmpty() }, { scope.launch { refresh() } },
+            { open(null); page = LibraryPage.PACKS }, { capture = it }, popups)
+    }
+    val choices = remember { GameOptions(::open, { message = it }, { scope.launch { match() } }) }
+    remember {
+        android.widget.Toast.show = { message = it }
+        com.khumam.gbaduo.player.PixelMenuDialog.open = ::open
+    }
+
+    fun play(game: Game) { launchPlayer(game.file, kept.fullscreen || KeptWindow.gamesFullscreen); message = "Playing ${game.title}" }
+
+    fun back() { if (page != LibraryPage.GAMES) page = LibraryPage.GAMES else if (kept.fullscreen) kept.fullscreen = false }
+
+    Window(::exitApplication, kept.state, title = "Vintage Duo Plus", icon = icon, onPreviewKeyEvent = { event ->
+        val waiting = capture
+        val code = event.awtEventOrNull?.keyCode
+        when {
+            waiting != null && code != null && event.key != Key.Escape -> { if (event.type == KeyEventType.KeyDown) { capture = null; waiting(code, null) }; true }
+            isFullscreenKey(event) -> { kept.fullscreen = !kept.fullscreen; true }
+            menu != null -> menu!!.onKey(event)
+            event.type == KeyEventType.KeyDown && event.key == Key.Escape -> { back(); true }
+            else -> false
+        }
+    }) {
+        kept.Keep()
+        DisposableEffect(Unit) {
+            window.minimumSize = java.awt.Dimension(420, 420)
+            val focus = object : java.awt.event.WindowAdapter() {
+                override fun windowActivated(e: java.awt.event.WindowEvent) { active = true }
+                override fun windowDeactivated(e: java.awt.event.WindowEvent) { active = false }
+            }
+            window.addWindowListener(focus)
+            var held = 0
+            Pad.watch { state -> javax.swing.SwingUtilities.invokeLater {
+                val now = state.pressed or state.leftAsPad
+                val new = now and held.inv()
+                held = now
+                val waiting = capture
+                if (!active || new == 0) Unit
+                else if (waiting != null) { capture = null; waiting(null, Integer.lowestOneBit(new)) }
+                else menu?.onPad(new) ?: run { if (new and Pad.B != 0) back() }
+            } }
+            onDispose { window.removeWindowListener(focus) }
+        }
+        val import = {
+            pickFile("Choose a companion pack (.zip)") { zip -> scope.launch { message = withContext(Dispatchers.IO) { Packs.import(zip) }; match() } }
+        }
+        when (page) {
+            LibraryPage.GAMES -> LibraryScreen(games, packs, message, remember(page, menu) { Appearance.layout(AppFiles.context) }, kept.fullscreen, LibraryActions(
+                addFolder = settings::addFolder,
+                packs = { page = LibraryPage.PACKS },
+                settings = { page = LibraryPage.SETTINGS },
+                fullscreen = { kept.fullscreen = !kept.fullscreen },
+                exit = ::exitApplication,
+                options = choices::show,
+                changePack = choices::pack,
+                play = ::play,
+            ))
+            LibraryPage.SETTINGS -> SettingsScreen(settings, section, { section = it }) { page = LibraryPage.GAMES }
+            LibraryPage.PACKS -> PacksScreen({ message = it }, { scope.launch { match() } }, import, packsVersion) { page = LibraryPage.GAMES }
+        }
+        // The library says things in its own bottom line.
+        if (page != LibraryPage.GAMES) Box(Modifier.fillMaxSize()) {
+            message?.let {
+                LaunchedEffect(it) { delay(6_000); message = null }
+                Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp), size = 13.sp, color = Look.theme.onInk)
+            }
+            popups.card?.let { AchievementCard(it, Modifier.align(Alignment.TopCenter).padding(16.dp)) }
+        }
         menu?.let { MenuWindow(it, onOutside = it.back) }
     }
 }
 
-/** Gets the first pack the catalogs list for [game] and says how it went. Blocking. */
-private fun download(game: Game): String {
-    val downloader = PackDownloader(UrlHttp(), AppFiles.packsDir, AppFiles.downloads)
-    val list: List<CatalogPack> = when (val catalog = downloader.catalog()) {
-        is Fetch.Ok -> catalog.value
-        is Fetch.Failed -> return "Couldn't reach the pack list. Check your connection."
-    }
-    val pack = PackCatalog.forGame(list, game.gameCode, game.crc32).firstOrNull() ?: return "There is no pack for ${game.title} yet."
-    return when (val result = downloader.install(pack)) {
-        is Fetch.Ok -> "Installed ${result.value.name}"
-        is Fetch.Failed -> "Couldn't install ${pack.title}: ${result.reason.name.lowercase().replace('_', ' ')}"
-    }
-}
+/** F11, or Alt and Enter. */
+private fun isFullscreenKey(event: KeyEvent) =
+    event.type == KeyEventType.KeyDown && (event.key == Key.F11 || event.key == Key.Enter && event.isAltPressed)
 
-private fun launchPlayer(rom: File) {
+private fun launchPlayer(rom: File, fullscreen: Boolean) {
     // Installed, the program starts itself again; from the sources, the same Java does.
     val installed = System.getProperty("jpackage.app-path")
     val command = if (installed != null) listOf(installed) else listOf(
         File(System.getProperty("java.home"), "bin/java").path,
         "-Djava.library.path=" + System.getProperty("java.library.path"),
         "-cp", System.getProperty("java.class.path"), "desktop.MainKt")
-    ProcessBuilder(command + rom.absolutePath).inheritIO().start()
+    ProcessBuilder(command + listOfNotNull("--fullscreen".takeIf { fullscreen }, rom.absolutePath)).inheritIO().start()
 }
 
 private fun play(rom: File, fullscreen: Boolean) {
@@ -132,10 +170,23 @@ private fun play(rom: File, fullscreen: Boolean) {
         JOptionPane.showMessageDialog(null, "This game can't be played here:\n$rom", "Vintage Duo Plus", JOptionPane.ERROR_MESSAGE)
         return
     }
+    Packs.installOwn()
     Emulator.prepare(game)
     application {
-        val session = remember { Session(game, game.pack()).also { it.fullscreen = fullscreen; it.start() } }
-        LaunchedEffect(Unit) { while (true) { delay(500); session.clearNote() } }
+        val session = remember {
+            val pack = game.pack()
+            // Upright with a companion below it, or as wide as the game alone. Each shape remembers its own size.
+            val below = pack != null && Session.savedPlace().let { it == CompanionPlace.BELOW || it == CompanionPlace.AUTO }
+            val beside = pack != null && Session.savedPlace() == CompanionPlace.BESIDE
+            val tallest = KeptWindow.bounds().height
+            val window = when {
+                below -> KeptWindow("player.tall", DpSize((minOf(1000, tallest) * 0.62f).dp, minOf(1000, tallest).dp), fullscreen)
+                beside -> KeptWindow("player.wide", DpSize(1240.dp, 610.dp), fullscreen)
+                else -> KeptWindow("player", DpSize(880.dp, 700.dp), fullscreen)
+            }
+            Session(game, pack, window).also { it.start() }
+        }
+        LaunchedEffect(Unit) { while (true) { delay(500); session.tick() } }
         DisposableEffect(Unit) {
             val focus = KeyboardFocusManager.getCurrentKeyboardFocusManager()
             val keys = KeyEventDispatcher(session::onKey)
@@ -146,24 +197,17 @@ private fun play(rom: File, fullscreen: Boolean) {
         }
         val quit = { session.end(); exitApplication() }
         SideEffect { session.onQuit = quit }
-        val below = session.place == CompanionPlace.BELOW || session.place == CompanionPlace.AUTO
-        // Tall enough for both, without going past the taskbar.
-        val tallest = remember { minOf(1000, GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.height) }
-        val state = rememberWindowState(
-            placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating,
-            size = when {
-                !session.hasPack || session.place == CompanionPlace.WINDOW -> DpSize(880.dp, 700.dp)
-                below -> DpSize((tallest * 0.62f).dp, tallest.dp)
-                else -> DpSize(1240.dp, 610.dp)
-            },
-            position = WindowPosition(Alignment.Center))
-        LaunchedEffect(session.fullscreen) {
-            state.placement = if (session.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        Window(quit, session.window.state, title = session.title, icon = icon) {
+            session.window.Keep()
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(320, 240) }
+            PlayerScreen(session)
         }
-        Window(quit, state, title = session.title, icon = icon) { PlayerScreen(session) }
         if (session.companionShown && session.place == CompanionPlace.WINDOW) {
-            Window({ session.choose(CompanionPlace.AUTO) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
-                title = "${session.title}: companion", icon = icon) { Companion(session) }
+            val beside = remember { KeptWindow("companion", DpSize(640.dp, 590.dp)) }
+            Window({ session.choose(CompanionPlace.AUTO) }, beside.state, title = "${session.title}: companion", icon = icon) {
+                beside.Keep()
+                Companion(session)
+            }
         }
     }
 }

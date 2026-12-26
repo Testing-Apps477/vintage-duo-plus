@@ -1,0 +1,119 @@
+package desktop
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.khumam.gbaduo.artwork.ArtworkHttp
+import com.khumam.gbaduo.artwork.LibretroArtworkProvider
+import com.khumam.gbaduo.library.GameTitle
+import com.khumam.gbaduo.library.artwork.Sgdb
+import com.khumam.gbaduo.library.artwork.SteamGridDb
+import com.khumam.gbaduo.library.artwork.UrlHttp
+import java.io.File
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface
+
+/** The games' cover pictures, kept by checksum in the app's folder. */
+object Covers {
+    private const val SIDE = 600
+    private val TYPES = setOf("png", "jpg", "jpeg", "webp")
+
+    private val folder = File(AppFiles.home, "covers")
+    private val prefs = AppFiles.context.getSharedPreferences("artwork", Context.MODE_PRIVATE)
+    private val libretro = LibretroArtworkProvider()
+    private val shown = ConcurrentHashMap<Long, ImageBitmap>()
+
+    /** Goes up when a picture changes, so what shows them looks again. */
+    var version by mutableStateOf(0)
+        private set
+
+    private fun file(game: Game) = File(folder, "%08x".format(game.crc32))
+    fun has(game: Game) = file(game).isFile
+    fun count(): Int = folder.list()?.size ?: 0
+
+    /** Blocking; null without one. */
+    fun load(game: Game): ImageBitmap? = shown[game.crc32]
+        ?: file(game).takeIf { it.isFile }?.let { decode(it.readBytes()) }?.also { shown[game.crc32] = it }
+
+    /** Small enough to keep a whole library of them in memory. */
+    private fun decode(bytes: ByteArray): ImageBitmap? = runCatching {
+        Image.makeFromEncoded(bytes).use { image ->
+            val scale = minOf(1f, SIDE.toFloat() / maxOf(image.width, image.height))
+            val width = (image.width * scale).toInt().coerceAtLeast(1)
+            val height = (image.height * scale).toInt().coerceAtLeast(1)
+            Surface.makeRasterN32Premul(width, height).use { surface ->
+                surface.canvas.drawImageRect(image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), Rect.makeWH(width.toFloat(), height.toFloat()),
+                    SamplingMode.MITCHELL, null, true)
+                surface.makeImageSnapshot().toComposeImageBitmap()
+            }
+        }
+    }.getOrNull()
+
+    /** False when it isn't a picture. */
+    fun set(game: Game, bytes: ByteArray): Boolean {
+        val picture = decode(bytes) ?: return false
+        folder.mkdirs()
+        file(game).writeBytes(bytes)
+        shown[game.crc32] = picture
+        version++
+        return true
+    }
+
+    fun remove(game: Game) { file(game).delete(); shown -= game.crc32; version++ }
+
+    // ---- finding them
+
+    /** The player's own SteamGridDB key, for games Libretro has no cover of. */
+    var steamGridDbKey: String?
+        get() = prefs.getString("sgdb_key", null)?.let { saved -> runCatching { String(Secrets.open(Base64.getDecoder().decode(saved))!!) }.getOrNull() }
+        set(value) = prefs.edit().putString("sgdb_key", value?.takeIf { it.isNotBlank() }
+            ?.let { Secrets.seal(it.trim().toByteArray()) }?.let { Base64.getEncoder().encodeToString(it) }).apply()
+
+    /** Finds and keeps the game's cover; false when nobody has one by its name. Throws when the source can't be reached. Blocking. */
+    fun find(game: Game): Boolean = fromLibretro(game) || fromSteamGridDb(game)
+
+    private fun fromLibretro(game: Game): Boolean {
+        val stem = game.file.name.substringBeforeLast('.')
+        val names = listOf(GameTitle.fromFileName(game.file.name), game.title).map(::plain).filter { it.isNotEmpty() }.distinct()
+        // The covers' own names keep the article at the end: "Legend of Zelda, The".
+        val found = names.firstNotNullOfOrNull { name ->
+            libretro.search(name.split(' ').filter { it !in ARTICLES }.joinToString(" "), game.platform)
+                .filter { plain(GameTitle.fromFileName(it.title + ".png")) == name }.takeIf { it.isNotEmpty() }
+        } ?: return false
+        val best = found.firstOrNull { it.title.equals(stem, ignoreCase = true) }
+            ?: found.minBy { cover -> REGIONS.indexOfFirst { it in cover.title }.let { if (it < 0) REGIONS.size else it } * 1000 + cover.title.length }
+        val picture = libretro.images(best, game.platform).firstOrNull() ?: return false
+        return set(game, ArtworkHttp.download(picture))
+    }
+
+    private fun fromSteamGridDb(game: Game): Boolean {
+        val source = SteamGridDb(steamGridDbKey ?: return false, UrlHttp())
+        val cover = (source.cover(game.title) as? Sgdb.Ok)?.value ?: return false
+        return (source.download(cover.url) as? Sgdb.Ok)?.let { set(game, it.value) } == true
+    }
+
+    /** Takes the pictures named like a game from a folder of the player's own; how many. Blocking. */
+    fun fromFolder(from: File, games: List<Game>): Int {
+        val pictures = from.walkTopDown().maxDepth(4).filter { it.isFile && it.extension.lowercase() in TYPES }.toList()
+        val byName = pictures.groupBy { plain(GameTitle.fromFileName(it.name)) }
+        return games.count { game ->
+            val stem = game.file.name.substringBeforeLast('.')
+            val picture = pictures.firstOrNull { it.nameWithoutExtension.equals(stem, ignoreCase = true) }
+                ?: byName[plain(GameTitle.fromFileName(game.file.name))]?.first() ?: byName[plain(game.title)]?.first()
+            picture != null && set(game, picture.readBytes())
+        }
+    }
+
+    private fun plain(title: String) = java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+
+    private val ARTICLES = setOf("the", "a", "an")
+    private val REGIONS = listOf("(USA", "(World", "(Europe", "(Japan")
+}

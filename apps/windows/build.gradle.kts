@@ -17,7 +17,8 @@ val shared = listOf(
     "companion/{PreparedCompanion,RetainedScriptSnapshot}.kt",
     "companion/{layout,style,tree}/*.kt",
     "companion/ui/{CompanionPlatform,CompanionScreen,CssLayout,CssPainter,CssRasterGrid,DragDrop}.kt",
-    "companion/PackFingerprint.kt",
+    "companion/{CompanionSettings,PackFingerprint}.kt",
+    "artwork/{ArtworkHttp,ArtworkModels,ArtworkProvider,LibretroArtworkProvider}.kt",
     "emu/{Console,NativeCore,CursorProfile,CursorProfileParser,CompanionInput,FeMapCursorNavigator}.kt",
     "emu/{GameScriptAccess,Rewind,WideView}.kt",
     "ds/{DsSettings,DsBios}.kt",
@@ -27,9 +28,10 @@ val shared = listOf(
     "storage/GameSettings.kt",
     "emu/{ShaderChoice,ShaderLibrary,ShaderPreset}.kt",
     "emu/shaderlib/*.kt",
-    "player/{GameSpeed,FastForwardSpeed}.kt",
+    "emu/{AspectRatio,ColorCorrection,PerfOverlay,RewindTimeline,ScaleSettings,TiltShift}.kt",
+    "player/{AutoState,FastForwardSpeed,GameSpeed,QuickMenuItems}.kt",
     "cheats/{CheatList,CheatSession,ChtFile,RetroArchCheats}.kt",
-    "achievements/{RetroAchievements,RaNative,HardcoreMode,AchievementSets}.kt",
+    "achievements/{AchievementPopupStyle,AchievementSets,HardcoreMode,RaNative,RetroAchievements,SetCompleteSound,UnlockSound}.kt",
     "library/TexturePackFiles.kt",
     "library/{GameTitle,RomArchive,RomHeader,RomIndex}.kt",
     "library/artwork/{SteamGridDb,UrlHttp}.kt",
@@ -71,6 +73,17 @@ val pspSystem by tasks.registering(Zip::class) {
     }
 }
 sourceSets.main { resources.srcDir(files(layout.buildDirectory.dir("psp")).builtBy(pspSystem)) }
+
+// This project's own companion packs (plus/<console>/*.zip at the top of the repository), so they are there without a download.
+val ownPacks by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("own-packs"))
+    from(file("../../plus")) { include("*/*.zip"); eachFile { path = "packs/$name" }; includeEmptyDirs = false }
+    doLast {
+        val folder = destinationDir.resolve("packs")
+        folder.resolve("list.txt").writeText(folder.list().orEmpty().filter { it.endsWith(".zip") }.sorted().joinToString("\n"))
+    }
+}
+sourceSets.main { resources.srcDir(files(layout.buildDirectory.dir("own-packs")).builtBy(ownPacks)) }
 
 dependencies {
     implementation(compose.desktop.currentOs)

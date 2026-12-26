@@ -10,10 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.khumam.gbaduo.achievements.AchievementPopupStyle
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.RetroAchievements
+import com.khumam.gbaduo.achievements.SetCompleteSound
+import com.khumam.gbaduo.achievements.UnlockSound
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -28,15 +33,27 @@ class AchievementPopups : RetroAchievements.GameListener {
     /** The measured progress or live challenges, in the corner. */
     var progress by mutableStateOf<Card?>(null)
         private set
-    private val waiting = ArrayDeque<Card>()
+    private val waiting = ArrayDeque<Queued>()
     private var until = 0L
 
-    private fun show(next: Card) { waiting += next; tick() }
+    private class Queued(val card: Card, val sound: () -> Unit)
+
+    private fun show(next: Card, sound: () -> Unit = {}) { waiting += Queued(next, sound); tick() }
+
+    /** For the settings: how a popup looks and sounds now. */
+    fun sample() {
+        until = 0
+        waiting.clear()
+        show(Card("Sample achievement · 10", "This is how an unlocked achievement looks.", null)) { UnlockSound.playForUnlock(AppFiles.context) }
+        show(Card("Mastered: Sample game", "All 42 achievements, 400 points", null)) { SetCompleteSound.playForSetComplete(AppFiles.context) }
+    }
 
     fun tick() {
         val now = System.nanoTime()
         if (now < until) return
-        card = waiting.removeFirstOrNull()
+        val next = waiting.removeFirstOrNull()
+        card = next?.card
+        next?.sound?.invoke()
         until = if (card == null) 0 else now + 5_000_000_000
     }
 
@@ -48,7 +65,7 @@ class AchievementPopups : RetroAchievements.GameListener {
     }
 
     override fun onEvent(type: Int, title: String?, description: String?, points: Int, badgeUrl: String?) = when (type) {
-        RetroAchievements.EVENT_ACHIEVEMENT -> show(Card("$title · $points", description.orEmpty(), badgeUrl))
+        RetroAchievements.EVENT_ACHIEVEMENT -> show(Card("$title · $points", description.orEmpty(), badgeUrl)) { UnlockSound.playForUnlock(AppFiles.context) }
         RetroAchievements.EVENT_DISCONNECTED -> show(Card("RetroAchievements", "Offline. Achievements are kept and sent when it's back.", null))
         RetroAchievements.EVENT_RECONNECTED -> show(Card("RetroAchievements", "Back online.", null))
         RetroAchievements.EVENT_SERVER_ERROR -> show(Card("RetroAchievements", description ?: title ?: "The server had a problem.", null))
@@ -64,12 +81,18 @@ class AchievementPopups : RetroAchievements.GameListener {
     }
 
     override fun onSetCompleted(done: RetroAchievements.SetCompletion) =
-        show(Card((if (done.hardcore) "Mastered: " else "Completed: ") + (done.setTitle ?: done.gameTitle), "All ${done.achievements} achievements, ${done.points} points", done.imageUrl))
+        show(Card((if (done.hardcore) "Mastered: " else "Completed: ") + (done.setTitle ?: done.gameTitle), "All ${done.achievements} achievements, ${done.points} points", done.imageUrl)) { SetCompleteSound.playForSetComplete(AppFiles.context) }
 }
 
 @Composable
 fun AchievementCard(card: AchievementPopups.Card, modifier: Modifier = Modifier, small: Boolean = false) {
-    Row(modifier.widthIn(max = if (small) 240.dp else 420.dp).background(Color(Look.theme.lavender)).border(3.dp, Color(Look.theme.ink)).padding(if (small) 8.dp else 12.dp),
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * AchievementPopupStyle.size(AppFiles.context).scale, density.fontScale)) { CardContent(card, modifier, small) }
+}
+
+@Composable
+private fun CardContent(card: AchievementPopups.Card, modifier: Modifier, small: Boolean) {
+    Row(modifier.widthIn(max = if (small) 240.dp else 420.dp).background(Color(Look.theme.lavender).copy(alpha = AchievementPopupStyle.opacity(AppFiles.context) / 100f)).border(3.dp, Color(Look.theme.ink)).padding(if (small) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         var picture by remember(card) { mutableStateOf<ImageBitmap?>(null) }
         LaunchedEffect(card) { picture = card.picture?.let { withContext(Dispatchers.IO) { Badges.load(it) } } }
