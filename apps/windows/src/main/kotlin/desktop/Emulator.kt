@@ -116,6 +116,8 @@ class Emulator(
     @Volatile var framesRun = 0L
         private set
     @Volatile private var showNext = false
+    /** The frame to go on from where the game was left; -1 for not. */
+    private var autoLoadAt = -1L
     private var pspSaves: PspSaves? = null
 
     init { isDaemon = true }
@@ -210,10 +212,10 @@ class Emulator(
         }
         val speaker = Speaker()
         try {
-            val auto = File(statePath(AUTO))
             listOf(UNDO_SAVE, UNDO_LOAD).forEach { File(statePath(it)).delete(); File(statePath(it) + ".ra").delete() }
             RetroAchievements.gameStarted()
-            if (AutoState.load(context) && !hardcore && auto.isFile && !readState(auto.path.replace('\\', '/'))) System.err.println("The auto state didn't load")
+            // The N64's and PSP's emulators only take a state once the game is running.
+            autoLoadAt = if (AutoState.load(context) && !hardcore && File(statePath(AUTO)).isFile) (if (console == Console.N64 || console == Console.PSP) 30 else 0) else -1
             startRewind()
             cheats.request(cheatStore.load().active())
             loadScripts()
@@ -328,6 +330,10 @@ class Emulator(
             cheats.service(hardcore)
             sixtyFps?.service(framesRun)
             while (true) (requests.poll() ?: break)()
+            if (autoLoadAt in 0..framesRun) {
+                autoLoadAt = -1
+                if (!readState(statePath(AUTO))) System.err.println("The auto state didn't load")
+            }
             if (paused && !showNext) {
                 if (!silent) { speaker.pause(); silent = true }
                 if (snapshotWanted) companion()
