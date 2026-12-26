@@ -1,5 +1,7 @@
 name: Windows build
-# Builds the Windows version as a zip that runs without installing, and starts it once with a test game.
+# Builds the Windows version: an installer, and a zip that runs without installing. Starts it once with a test game.
+# The release workflow calls this to put both beside the APK; a push that only changes the Windows version puts them on
+# the newest release.
 on:
   push:
     branches: [main, windows-app]
@@ -7,29 +9,57 @@ on:
       - 'apps/windows/**'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to put the downloads on
+        type: string
+        required: true
 permissions:
-  contents: read
-concurrency:
-  group: windows-build-${{ github.ref }}
-  cancel-in-progress: true
+  contents: write
 jobs:
   cores:
+    strategy:
+      matrix:
+        core: [consoles, psx, swan, n64, psp]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: git submodule update --init --depth 1 apps/vintage/engine/mgba apps/vintage/engine/snes9x apps/vintage/engine/fceumm
-      - run: sudo apt-get update -q && sudo apt-get install -yq mingw-w64 ninja-build
+      - name: Get the emulators' sources
+        working-directory: apps/vintage/engine
+        run: |
+          get() { for e in "$@"; do git submodule update --init --depth 1 "$e" || git submodule update --init "$e"; done; }
+          case ${{ matrix.core }} in
+            consoles) get mgba snes9x fceumm melonDS
+                      # The headers of the others, and the CHD reader the disc library shares.
+                      get pcsx_rearmed swanstation mupen64plus ppsspp
+                      git -C pcsx_rearmed submodule update --init --recursive --depth 1 ;;
+            psx) get pcsx_rearmed; git -C pcsx_rearmed submodule update --init --recursive --depth 1 ;;
+            swan) get swanstation; git -C swanstation submodule update --init --recursive --depth 1 ;;
+            n64) get mupen64plus ;;
+            psp) get ppsspp; git -C ppsspp submodule update --init --recursive --depth 1 ext libretro ;;
+          esac
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mingw-w64 ninja-build nasm gawk rsync libz-mingw-w64-dev libgles-dev libegl-dev libvulkan-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - working-directory: apps/windows
         run: |
-          cmake -G Ninja -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake
-          cmake --build build/native --target vdp_gba vdp_snes vdp_nes vdp_pad
+          mkdir -p build/native
+          if [ ${{ matrix.core }} = consoles ]; then
+            cmake -G Ninja -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake
+            cmake --build build/native --target vdp_gba vdp_snes vdp_nes vdp_nds vdp_psx vdp_n64 vdp_psp vdp_disc vdp_shade vdp_pad
+          else
+            native/cores.sh windows build/native ${{ matrix.core }} > build/native/log.txt 2>&1 || { tail -n 200 build/native/log.txt; exit 1; }
+          fi
+          x86_64-w64-mingw32-strip build/native/lib/*.dll
+          ls -la build/native/lib
       - uses: actions/upload-artifact@v4
         with:
-          name: cores
+          name: core-${{ matrix.core }}
           path: apps/windows/build/native/lib/*.dll
           if-no-files-found: error
           retention-days: 1
@@ -41,6 +71,7 @@ jobs:
         working-directory: apps/windows
     steps:
       - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 ../vintage/engine/ppsspp   # its assets go into the program
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,21 +79,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/download-artifact@v4
         with:
-          name: cores
+          pattern: core-*
+          merge-multiple: true
           path: apps/windows/build/libraries/windows-x64
-      - run: .\gradlew.bat createDistributable --no-daemon
+      - name: Build the program and its installer
+        run: |
+          # Hours since December 2026: always more than the last one, as Windows wants of a version.
+          $build = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalHours)
+          .\gradlew.bat createDistributable packageExe --no-daemon "-Pbuild=$build"
       - name: Start it with a test game
         run: |
           python test\make_test_rom.py "$env:RUNNER_TEMP\Tést game.nes"
           $env:VINTAGE_DUO_HOME = "$env:RUNNER_TEMP\home"
           .\test\start.ps1 "build\compose\binaries\main\app\Vintage Duo Plus\Vintage Duo Plus.exe" "$env:RUNNER_TEMP\Tést game.nes" "$env:RUNNER_TEMP\screen.png"
+      - name: Check that every library loads
+        run: |
+          & "$env:JAVA_HOME\bin\java.exe" test\Load.java "build\compose\binaries\main\app\Vintage Duo Plus\app\resources"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screen
           path: ${{ runner.temp }}/screen.png
+      - name: Name the downloads
+        run: |
+          mkdir download
+          Copy-Item (Get-ChildItem build\compose\binaries\main\exe\*.exe)[0] download\Vintage-Duo-Plus-Windows-Setup.exe
+          Compress-Archive "build\compose\binaries\main\app\Vintage Duo Plus" download\Vintage-Duo-Plus-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Vintage-Duo-Plus-Windows
-          path: apps/windows/build/compose/binaries/main/app
+          path: apps/windows/download
           if-no-files-found: error
+      - name: Put them on the release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:TAG
+          if (-not $tag) { $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][0]' }
+          gh release upload $tag download\Vintage-Duo-Plus-Windows-Setup.exe download\Vintage-Duo-Plus-Windows.zip --clobber

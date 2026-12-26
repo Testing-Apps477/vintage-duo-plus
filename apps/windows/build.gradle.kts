@@ -86,10 +86,21 @@ compose.desktop.application {
     nativeDistributions {
         appResourcesRootDir = layout.buildDirectory.dir("libraries")
         modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "jdk.charsets")
-        windows.iconFile = file("icon.ico")
-        targetFormats(TargetFormat.Msi)
+        targetFormats(TargetFormat.Exe)
         packageName = "Vintage Duo Plus"
-        packageVersion = "1.0.0"
+        packageVersion = "1.0.${findProperty("build") ?: 0}"
+        description = "Vintage Duo Plus"
+        vendor = "Vintage Duo Plus"
+        windows {
+            iconFile = file("icon.ico")
+            // For this user only, so it doesn't ask for an administrator.
+            perUserInstall = true
+            dirChooser = true
+            menu = true
+            shortcut = true
+            // The same in every version: a newer one replaces the one installed.
+            upgradeUuid = "5b7c1f0e-3c1b-4c43-9a0e-6f1f0a7d2c58"
+        }
     }
 }
 

@@ -194,13 +194,13 @@ class Session(private val game: Game, private val pack: PackManifest?) {
 
     private fun askConsent() {
         if (pack == null || !pack.canWriteMemory) return
-        fun answer(yes: Boolean) {
-            consents.edit().putString(consentKey, if (yes) "yes" else "no").apply()
+        fun answer(yes: Boolean, keep: Boolean = true) {
+            if (keep) consents.edit().putString(consentKey, if (yes) "yes" else "no").apply()
             emulator.answerConsent(yes)
             close()
         }
         open(MenuPage("Let this pack change the game?", listOf("Allow" to { answer(true) }, "Don't allow" to { answer(false) }), focus = 1,
-            back = { answer(false) },
+            back = { answer(false, keep = false) },
             text = "${pack.name} wants to change ${game.title}'s memory when you tap it, for example to equip an item. A bad change can crash the game " +
                 "or spoil your save. A save state is made first: Load state, Before pack changes takes you back. Your answer is kept for this pack and game."))
     }

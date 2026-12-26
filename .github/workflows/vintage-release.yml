@@ -29,3 +29,9 @@ jobs:
     secrets:
       keystore: ${{ secrets.VINTAGE_SS_KEYSTORE_B64 }}
       keystore-password: ${{ secrets.VINTAGE_SS_KEYSTORE_PASSWORD }}
+  windows:
+    needs: release
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
