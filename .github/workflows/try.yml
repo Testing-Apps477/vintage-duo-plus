@@ -13,4 +13,9 @@ jobs:
         run: |
           gh release download vintage-ss-full-218 --pattern Vintage-Duo-Plus-Windows.zip
           Expand-Archive Vintage-Duo-Plus-Windows.zip app
+          $a = "app\Vintage Duo Plus\app"
+          $j = Get-ChildItem $a -Filter 'Vintage-Duo-Plus-Windows*.jar'; if (-not $j) { Get-ChildItem $a; throw 'jar' }
+          Copy-Item new.jar $j[0].FullName -Force
+          Copy-Item vdp_pad.dll "$a\resources\vdp_pad.dll" -Force
+          python apps\windows\test\make_test_rom.py game.nes
           .\try.ps1 "app\Vintage Duo Plus\Vintage Duo Plus.exe"
