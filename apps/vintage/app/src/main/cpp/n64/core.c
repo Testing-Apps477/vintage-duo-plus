@@ -39,6 +39,7 @@
 #include "script.h"
 #include "wide.h"
 #include "vulkan.h"
+#include "widescreen.h"
 
 #define LOG_TAG "N64DuoCore"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -54,6 +55,9 @@
 
 /* RDRAM: 4 MB, 8 MB with the Expansion Pak (which the core always fits). */
 #define RAM_MAX 0x800000u
+
+/* Where RDRAM is in a save state (savestates_save_m64p: what comes before it has a fixed size). */
+#define STATE_RAM 0x1BC
 
 /* The save memory (EEPROM, SRAM, FlashRAM and controller paks in one block, as RetroArch's .srm) is compared with
  * what's on disk this often and written when the game changed it. */
@@ -897,7 +901,9 @@ size_t gbaduo_state_size(void) {
 }
 
 bool gbaduo_state_save(void* buffer, size_t size) {
-    return g.loaded && g.api.serialize(buffer, size);
+    if (!g.loaded || !g.api.serialize(buffer, size)) return false;
+    if (size >= STATE_RAM + RAM_MAX) widescreen_clean((uint8_t*) buffer + STATE_RAM, RAM_MAX);
+    return true;
 }
 
 bool gbaduo_state_load(const void* buffer, size_t size) {

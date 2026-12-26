@@ -47,6 +47,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.delay
 
 /** Where the companion goes. */
 enum class CompanionPlace(val label: String) {
@@ -132,11 +133,26 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     private var shownByHand by mutableStateOf<Boolean?>(null)
     /** The DS has two screens of its own to fill a tall window with, so its companion waits to be asked for. */
     val companionShown get() = hasPack && (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs))))
+    /** Where the companion's own two buttons put it, until the window changes shape or another place is chosen in the menu. */
+    private var placedByHand by mutableStateOf<CompanionPlace?>(null)
+    /** Where the companion is now; null while it isn't shown. */
+    val arrangement: CompanionPlace? get() = if (!companionShown) null else when (val at = placedByHand ?: place) {
+        CompanionPlace.AUTO -> if (tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
+        else -> at
+    }
     /** Only the game on a tall window: drawn sideways, the way to fill a tablet that is turned while it streams. */
     val sideways get() = hasPack && tall && !companionShown && !isDs
 
-    fun shaped(isTall: Boolean) { if (isTall != tall) { tall = isTall; shownByHand = null } }
-    fun toggleCompanion() { if (hasPack) shownByHand = !companionShown; close() }
+    fun shaped(isTall: Boolean) { if (isTall != tall) { tall = isTall; shownByHand = null; placedByHand = null } }
+    fun toggleCompanion() { if (hasPack) shownByHand = !companionShown else sayNoPack(); close() }
+    /** Puts the companion [at] that side, or away when it is there already. */
+    private fun toggleCompanion(at: CompanionPlace) {
+        if (!hasPack) return sayNoPack()
+        val there = arrangement == at
+        shownByHand = !there
+        if (!there) placedByHand = at
+    }
+    private fun sayNoPack() = say("This game has no companion pack.")
 
     private var typing = false
     private val held = LinkedHashSet<Input>()
@@ -266,6 +282,45 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         }
     }
 
+    // ---- widescreen (N64)
+
+    /** The player's choice for this game: its widescreen code, which is on unless turned off, or only the shape for a game without one. */
+    private var wideCode by mutableStateOf(emulator.settings.getString("widescreen") != "off")
+    private var wideShape by mutableStateOf(emulator.settings.getString("widescreen_shape") == "on")
+    /** Whether the game should draw 16:9. Beside the companion there is no room for it, so the code comes out for that long. */
+    val wide get() = if (emulator.hasWidescreen) wideCode && arrangement != CompanionPlace.BESIDE else wideShape && console == Console.N64
+    /** Whether the picture is shown at 16:9. */
+    var wideShown by mutableStateOf(false)
+        private set
+
+    suspend fun applyWide() {
+        val next = wide
+        emulator.widescreen = next
+        // The game's next pictures are already on their way in the old shape: 12 frames of them in Ocarina of Time, fewer in faster games.
+        val from = emulator.framesRun
+        while (emulator.hasWidescreen && emulator.framesRun < from + 10) delay(8)
+        wideShown = next
+    }
+
+    private fun toggleWideCode() {
+        wideCode = !wideCode
+        emulator.settings.put("widescreen", if (wideCode) "on" else "off")
+        say(when {
+            !wideCode -> "Widescreen is off."
+            wide -> "Widescreen is on."
+            else -> "Widescreen is on, and shows when the companion isn't beside the game."
+        })
+        close()
+    }
+
+    private fun openWideShape(): Unit = open(MenuPage("Widescreen", listOf(false to "4:3, as on the N64", true to "16:9").map { (on, label) -> label to {
+        wideShape = on
+        emulator.settings.put("widescreen_shape", if (on) "on" else "off")
+        close()
+    } }, if (wideShape) 1 else 0, ::openMain,
+        if (emulator.hardcore) "Widescreen codes are cheats, so hardcore mode leaves them out. If the game has widescreen in its own options, turn it on there and pick 16:9 here."
+        else "There is no widescreen code for this game. If it has widescreen in its own options, or you use a widescreen cheat, turn that on first and then pick 16:9 here."))
+
     fun setRoom(width: Int, height: Int) { emulator.room = WideSize(width, height) }
 
     // ---- the pack's permission
@@ -318,7 +373,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         add("Resume" to ::close)
         if (hasPack && show(QuickMenuItem.COMPANION)) {
             add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
-            add("Companion: ${place.label.lowercase()}" to ::openPlace)
+            add("Companion: ${(placedByHand ?: place).label.lowercase()}" to ::openPlace)
         }
         if (free && show(QuickMenuItem.SAVE_STATE)) add("Save state" to ::openSave)
         if (free && show(QuickMenuItem.LOAD_STATE)) add("Load state" to ::openLoad)
@@ -332,6 +387,10 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             else -> Unit
         }
         add("Picture and shader" to { openPicture() })
+        if (console == Console.N64) {
+            if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
+            else add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
+        }
         if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)
         if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
@@ -399,7 +458,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         close()
     } }, dsLayout.ordinal, ::openMain))
 
-    private fun openPlace(): Unit = open(MenuPage("Companion", CompanionPlace.entries.map { it.label to { choose(it) } }, place.ordinal, ::openMain))
+    private fun openPlace(): Unit = open(MenuPage("Companion", CompanionPlace.entries.map { it.label to { choose(it) } }, (placedByHand ?: place).ordinal, ::openMain))
 
     private fun openDiscs(): Unit = open(MenuPage("Swap disc", (0 until NativeCore.discCount()).map { i ->
         (NativeCore.discLabel(i) ?: "Disc ${i + 1}") to { emulator.setDisc(i) { ok -> SwingUtilities.invokeLater { say(if (ok) "Disc ${i + 1} is in." else "That disc couldn't be put in.") } }; close() }
@@ -468,6 +527,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     fun choose(next: CompanionPlace) {
         place = next
+        placedByHand = null
         shownByHand = null
         prefs.edit().putString("companion_place", next.name).apply()
         close()
@@ -547,6 +607,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         when (input) {
             Input.MENU -> openMain()
             Input.COMPANION -> toggleCompanion()
+            Input.COMPANION_BESIDE -> toggleCompanion(CompanionPlace.BESIDE)
+            Input.COMPANION_BELOW -> toggleCompanion(CompanionPlace.BELOW)
             Input.REWIND -> if (!rewindSettings.enabled) say("Rewind is off: turn it on in Settings.") else if (rewindSettings.screen) openRewind() else return false
             Input.SAVE -> if (emulator.hardcore) say("No save states in hardcore mode.") else save(1)
             Input.LOAD -> if (emulator.hardcore) say("No save states in hardcore mode.") else load("1", "slot 1")

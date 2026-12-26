@@ -221,7 +221,7 @@ private fun play(rom: File, fullscreen: Boolean) {
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(320, 240) }
             PlayerScreen(session)
         }
-        if (session.companionShown && session.place == CompanionPlace.WINDOW) {
+        if (session.arrangement == CompanionPlace.WINDOW) {
             val beside = remember { KeptWindow("companion", DpSize(640.dp, 590.dp)) }
             Window({ session.choose(CompanionPlace.AUTO) }, beside.state, title = "${session.title}: companion", icon = icon) {
                 beside.Keep(window)
