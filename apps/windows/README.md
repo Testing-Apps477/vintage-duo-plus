@@ -1,0 +1,36 @@
+# Vintage Duo Plus for Windows
+
+The desktop version of `apps/vintage`: GBA, GB, GBC, SNES and NES games with their companion packs, in one window or two.
+It compiles the phone app's own pack engine, ROM reading and emulator cores from `apps/vintage`, so a change there
+reaches both. Only the windows, sound, keyboard and files are written here.
+
+## Building
+
+```
+git submodule update --init apps/vintage/engine/mgba apps/vintage/engine/snes9x apps/vintage/engine/fceumm
+cd apps/windows
+cmake -G Ninja -S native -B build/native     # add -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake to build the .dll files on Linux
+cmake --build build/native --target vdp_gba vdp_snes vdp_nes
+gradle classes
+```
+
+## Keys
+
+Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
+Tab fast-forwards, Esc opens the menu, F5 saves and F8 loads slot 1, F11 is full screen.
+
+## Playnite
+
+Add it under Library > Configure Emulators as a custom emulator, with the program as the executable, these arguments,
+and the file types `gba, gb, gbc, sfc, smc, nes, zip, 7z`:
+
+```
+--fullscreen "{ImagePath}"
+```
+
+The game opens directly and the program ends with it, so Playnite's play time is right.
+
+## Not there yet
+
+Controllers, an installer, DS, PS1, N64, PSP, cheats, rewind, shaders and RetroAchievements. Packs can't change the
+game yet. Frame smoothing is left out on purpose.

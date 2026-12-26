@@ -1,0 +1,71 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(vintageduo_desktop C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# The desktop build of the app's native libraries. The code is the Android app's own (apps/vintage/app/src/main/cpp):
+# each console's folder is built as it is, and what it expects of Android is stood in for here.
+get_filename_component(VINTAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../vintage" ABSOLUTE)
+set(CPP_DIR "${VINTAGE_DIR}/app/src/main/cpp")
+set(ENGINE_DIR "${VINTAGE_DIR}/engine")
+set(LUA_DIR "${ENGINE_DIR}/lua")
+set(RCHEEVOS_DIR "${ENGINE_DIR}/rcheevos")
+
+# jni.h: any JDK's for the calls, and this folder's jni_md.h when building for Windows from Linux.
+if(NOT JNI_INCLUDE)
+    set(JNI_INCLUDE "$ENV{JAVA_HOME}/include")
+endif()
+if(NOT EXISTS "${JNI_INCLUDE}/jni.h")
+    message(FATAL_ERROR "jni.h not found in ${JNI_INCLUDE}: set JAVA_HOME to a JDK, or pass -DJNI_INCLUDE=")
+endif()
+include_directories(SYSTEM "${JNI_INCLUDE}")
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/shim")
+
+if(WIN32)
+    include_directories("${CMAKE_CURRENT_SOURCE_DIR}/shim-win")
+    # No dependency on the compiler's own .dll files.
+    add_link_options(-static -static-libgcc -static-libstdc++)
+    add_library(vdp_win STATIC shim-win/win.c)
+else()
+    include_directories(SYSTEM "${JNI_INCLUDE}/linux")
+    set(CMAKE_BUILD_RPATH "$ORIGIN")
+endif()
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+
+# Android's system libraries, by the names the consoles link. The shader chain isn't in the desktop build yet.
+foreach(name android log GLESv3 vdp_slang slang_toolchain)
+    add_library(${name} INTERFACE)
+endforeach()
+if(WIN32)
+    add_library(dl INTERFACE)
+    target_link_libraries(dl INTERFACE vdp_win)
+endif()
+
+file(GLOB LUA_SOURCES "${LUA_DIR}/src/*.c")
+list(FILTER LUA_SOURCES EXCLUDE REGEX "/lua\\.c$|/luac\\.c$")
+add_library(lua STATIC ${LUA_SOURCES})
+target_include_directories(lua PUBLIC "${LUA_DIR}/src")
+target_compile_definitions(lua PRIVATE LUA_PATTERN_STEP_HOOK=gbaduo_pattern_step)
+
+file(GLOB RCHEEVOS_SOURCES "${RCHEEVOS_DIR}/src/rcheevos/*.c" "${RCHEEVOS_DIR}/src/rapi/*.c")
+foreach(name rhash/hash rhash/hash_rom rhash/hash_disc rhash/cdreader rhash/md5 rc_client rc_compat rc_util rc_version)
+    list(APPEND RCHEEVOS_SOURCES "${RCHEEVOS_DIR}/src/${name}.c")
+endforeach()
+add_library(rcheevos STATIC ${RCHEEVOS_SOURCES})
+target_include_directories(rcheevos PUBLIC "${RCHEEVOS_DIR}/include")
+target_compile_definitions(rcheevos PUBLIC RC_DISABLE_LUA RC_CLIENT_SUPPORTS_HASH RC_HASH_NO_ENCRYPTED RC_HASH_NO_ZIP)
+
+foreach(console gba snes nes)
+    add_subdirectory("${CPP_DIR}/${console}" ${console})
+    if(WIN32)
+        target_compile_options(vdp_${console} PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/shim-win/files.h")
+        target_link_libraries(vdp_${console} vdp_win)
+        # NativeLibs loads these by name: vdp_gba.dll, as System.loadLibrary looks for it.
+        set_target_properties(vdp_${console} PROPERTIES PREFIX "")
+    endif()
+endforeach()

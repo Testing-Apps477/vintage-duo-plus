@@ -1,0 +1,71 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    kotlin("jvm") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    id("org.jetbrains.compose") version "1.7.3"
+}
+
+// The desktop app is the Android app's own code wherever that code isn't about Android: the companion packs' engine and
+// renderer, the pack catalog, ROM reading and the native cores' interface. Those files are compiled from apps/vintage
+// as they are. src/main/kotlin/android stands in for the few Android calls they make.
+val vintage = file("../vintage")
+val shared = listOf(
+    "companion/{Action,AmbientControl,Binding,CompanionController,CompanionSnapshot,CrcAliases,JsonTree,Layout,LuaScript}.kt",
+    "companion/{NativeCoreMemoryReader,PackAssignments,PackCatalog,PackDownloader,PackInstaller,PackManifest,PackScreen}.kt",
+    "companion/{PackStore,PackStyles,RomVersion,ValuesReader,WideControl,WritePermissionControl}.kt",
+    "companion/{PreparedCompanion,RetainedScriptSnapshot}.kt",
+    "companion/{layout,style,tree}/*.kt",
+    "companion/ui/{CompanionPlatform,CompanionScreen,CssLayout,CssPainter,CssRasterGrid,DragDrop}.kt",
+    "emu/{Console,NativeCore,CursorProfile,CursorProfileParser}.kt",
+    "disc/DiscFiles.kt",
+    "library/{GameTitle,RomArchive,RomHeader,RomIndex}.kt",
+    "library/artwork/{SteamGridDb,UrlHttp}.kt",
+    "library/ui/AppTheme.kt",
+).flatMap { pattern ->
+    // Gradle's patterns have no {a,b}.
+    val group = Regex("""\{([^}]*)}""").find(pattern)
+    group?.groupValues?.get(1)?.split(',')?.map { pattern.replaceRange(group.range, it) } ?: listOf(pattern)
+}.map { "com/khumam/gbaduo/$it" }
+
+kotlin {
+    jvmToolchain(21)
+    sourceSets.main {
+        kotlin.srcDirs(
+            vintage.resolve("app/src/main/java"),
+            vintage.resolve("plus/src/main/java"),
+        )
+    }
+}
+
+// Of the Android app's folders only the files listed above; everything in this module.
+sourceSets.main {
+    val listed = shared.map { Regex(it.replace(".", "[.]").replace("*", "[^/]*")) }
+    kotlin.include { entry ->
+        entry.isDirectory || !entry.file.startsWith(vintage) || listed.any { it.matches(entry.path) }
+    }
+    resources.srcDir(vintage.resolve("app/src/main/assets"))
+    resources.srcDir(vintage.resolve("app/src/main/res/font"))
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation("org.json:json:20231013")
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+}
+
+compose.desktop.application {
+    mainClass = "desktop.MainKt"
+    nativeDistributions {
+        targetFormats(TargetFormat.Msi)
+        packageName = "Vintage Duo Plus"
+        packageVersion = "1.0.0"
+    }
+}
+
+tasks.register("printClasspath") {
+    dependsOn("classes")
+    val path = sourceSets.main.get().runtimeClasspath
+    doLast { println("CP=" + path.asPath) }
+}
