@@ -21,12 +21,12 @@ $triangle = (Get-ChildItem "$Work\ps1" -Recurse -Filter animated-triangle.exe)[0
 python "$PSScriptRoot\make_test_disc.py" psx $triangle "$Work\ps1.cue"
 python "$PSScriptRoot\make_test_disc.py" psp "$Work\psp.prx" "$Work\psp.iso"
 
-# As the PC's graphics driver, the way Mesa's own systemwidedeploy.cmd does it.
-Copy-Item "$Work\mesa\x64\libgallium_wgl.dll" "$env:windir\System32\mesadrv.dll"
-$driver = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL'
-New-Item $driver -Force | Out-Null
-Set-ItemProperty $driver DLL 'mesadrv.dll'
-foreach ($number in @{ DriverVersion = 1; Flags = 1; Version = 2 }.GetEnumerator()) { Set-ItemProperty $driver $number.Key $number.Value -Type DWord }
+# In place of Windows' own OpenGL, which the program has loaded before it looks anywhere else.
+$system = "$env:windir\System32"
+takeown /f "$system\opengl32.dll" | Out-Null
+icacls "$system\opengl32.dll" /grant "$($env:USERNAME):F" | Out-Null
+Rename-Item "$system\opengl32.dll" opengl32-windows.dll
+Copy-Item "$Work\mesa\x64\opengl32.dll", "$Work\mesa\x64\libgallium_wgl.dll" $system
 $env:GALLIUM_DRIVER = 'llvmpipe'
 $env:VINTAGE_DUO_HOME = "$Work\home"
 $failed = @()
@@ -45,7 +45,7 @@ foreach ($rom in 'ds.nds', 'ps1.cue', 'psp.iso', 'n64.n64') {
     Write-Host "$rom : $(if ($ended) { "ended with code $($game.ExitCode)" } else { 'running' }), $($colours.Count) colours"
     Write-Host "PICTURE $rom $([Convert]::ToBase64String($bytes.ToArray()))"
     Get-Content "$Work\$rom.err", "$Work\$rom.out" -ErrorAction SilentlyContinue | Select-Object -Last 15 | Write-Host
-    Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -match 'opengl|mesadrv|vulkan|ppsspp|mupen|swan' } | ForEach-Object { Write-Host "  $($_.FileName)" }
+    Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -match 'opengl|gallium|vulkan|ppsspp|mupen|swan' } | ForEach-Object { Write-Host "  $($_.FileName)" }
     if ($ended -or $colours.Count -lt 3) { $failed += $rom }
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1
