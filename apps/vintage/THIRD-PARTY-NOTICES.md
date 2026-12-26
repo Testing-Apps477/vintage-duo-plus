@@ -8,6 +8,7 @@ GBA Duo Plus is a modified distribution of **GBA Duo**, by khumam and contributo
 | mGBA core | `engine/mgba` submodule | Vicki Pfau/endrift and contributors; [MPL-2.0](https://github.com/mgba-emu/mgba/blob/26b7884bc25a5933960f3cdcd98bac1ae14d42e2/LICENSE) and bundled file-specific notices |
 | Lua 5.4.7 | `engine/lua/` | Lua.org, PUC-Rio; MIT text in `engine/lua/src/lua.h` and documentation |
 | rcheevos | Vendored `engine/rcheevos` | RetroAchievements.org/contributors; [MIT](https://github.com/RetroAchievements/rcheevos/blob/1433173220a7eaede6a9ed7a18e94117be1821e0/LICENSE) |
+| PPSSPP 2.0.2, and the libraries in its `ext/` | `engine/ppsspp` submodule; its replacement fonts, compatibility list and texts ship as `assets/psp/PPSSPP` | [hrydgard/ppsspp](https://github.com/hrydgard/ppsspp), Henrik Rydgård and contributors; GPL-2.0-or-later, each library under its own license there |
 | RetroAchievements mark | `plus/src/main/res/drawable-nodpi/retroachievements_mark.webp` | [RAWeb original asset](https://github.com/RetroAchievements/RAWeb/blob/master/public/assets/images/favicon.webp); [RAWeb GPL v3](https://github.com/RetroAchievements/RAWeb/blob/master/LICENSE); branding rights retained by its owner |
 | Original simple filter adaptations | `app/src/main/assets/shaders/` | Inherited GBA Duo/mGBA work, with original notices retained |
 | xBRZ shader | `plus/src/main/assets/shaders/libretro/xbrz.glsl` | Hyllian MIT vertex/mapping notice; Zenju GPL-3.0 xBRZ notice and original exception text |

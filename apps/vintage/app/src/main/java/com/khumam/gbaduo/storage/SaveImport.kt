@@ -27,14 +27,26 @@ object SaveImport {
         data class Failed(val error: String) : Result
     }
 
+    /** A PSP game's save file is a zip of its save folders (see PspSaves), a few hundred KB each. */
+    const val MAX_PSP_SIZE = 64 * 1024 * 1024
+
     fun isValid(bytes: ByteArray) = bytes.isNotEmpty() && bytes.size <= MAX_SIZE
 
+    /** [isValid] for a game of [platformId] ("psp"). */
+    fun isValidFor(platformId: String, bytes: ByteArray): Boolean =
+        if (platformId == PSP) bytes.size <= MAX_PSP_SIZE && com.khumam.gbaduo.psp.PspSaves.isSaveZip(bytes) else isValid(bytes)
+
+    private const val PSP = "psp"
+
+    /** The most [readCapped] needs to read for a game of [platformId]. */
+    fun maxSizeFor(platformId: String): Int = if (platformId == PSP) MAX_PSP_SIZE else MAX_SIZE
+
     /**
-     * Up to [MAX_SIZE] + 1 bytes of [input]: enough for [isValid] to see a file that is too big without reading all of it.
+     * Up to [max] + 1 bytes of [input]: enough for [isValid] to see a file that is too big without reading all of it.
      * (`InputStream.readNBytes` would do this, but it is API 33 and the app runs on 30.)
      */
-    fun readCapped(input: InputStream): ByteArray {
-        val limit = MAX_SIZE + 1
+    fun readCapped(input: InputStream, max: Int = MAX_SIZE): ByteArray {
+        val limit = max + 1
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (out.size() < limit) {
@@ -52,7 +64,7 @@ object SaveImport {
     fun import(
         gameDir: File, bytes: ByteArray, remote: SyncDir?, rootId: String, now: Long = System.currentTimeMillis(),
     ): Result {
-        if (!isValid(bytes)) return Result.Invalid
+        if (!isValidFor(gameDir.parentFile?.name.orEmpty(), bytes)) return Result.Invalid
         val target = File(gameDir, SaveSync.SAVE)
         val backupName = "${SaveSync.SAVE}.bak-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))}"
         val backups = mutableListOf<String>()

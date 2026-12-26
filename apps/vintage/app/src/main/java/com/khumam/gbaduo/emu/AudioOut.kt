@@ -17,11 +17,11 @@ import android.media.AudioTrack
 class AudioOut(
     /**
      * The DS's way: a normal (not low-latency) track that is never waited on, the speaker's own resampler for the rate
-     * control, and the slack a stall added given back over time. The N64 too: its frames are as heavy and uneven (the
+     * control, and the slack a stall added given back over time. The N64 and PSP too: their frames are as heavy and uneven (the
      * picture is read back from the GPU every frame), and on the low-latency track its sound cut out every few
      * seconds. The other consoles keep their tuned path.
      */
-    private val dsMode: Boolean = Console.current == Console.NDS || Console.current == Console.N64,
+    private val dsMode: Boolean = Console.current == Console.NDS || Console.current.drawnByGpu,
 ) {
     /** What the core is asked to produce (NativeCore.setAudioRate), in frames a second. */
     val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)

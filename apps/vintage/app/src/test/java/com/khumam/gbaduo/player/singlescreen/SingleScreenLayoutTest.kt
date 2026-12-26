@@ -109,7 +109,7 @@ class SingleScreenLayoutTest {
                 assertEquals(aspect, layout.game.width / layout.game.height, .001f)
                 assertTrue(layout.game.width >= normal.game.width - .01f)
                 assertEquals(w / 2, layout.game.x + layout.game.width / 2, .01f)
-                assertEquals(SingleScreenLayout.Control.entries.toSet(), layout.controls.keys)
+                assertEquals(SingleScreenLayout.Control.entries.toSet() - SingleScreenLayout.Control.STICK, layout.controls.keys)
                 val face = layout.controls.getValue(SingleScreenLayout.Control.FACE)
                 val buttons = TouchButtons.faceBounds(face.width, face.height).map { (_, r) -> r.copy(x = face.x + r.x, y = face.y + r.y) }
                 val boxes = listOf(layout.game, layout.logo) + layout.controls.filterKeys { it != SingleScreenLayout.Control.FACE }.values + buttons
@@ -261,5 +261,33 @@ class SingleScreenLayoutTest {
         assertTrue(layout.game.right < layout.companion.x)
         assertTrue(layout.game.width > layout.companion.width)
         assertTrue(layout.companion.bottom < layout.controls.getValue(SingleScreenLayout.Control.FACE).y)
+    }
+    @Test fun thePspStickFitsBesideTheDpadWithoutCoveringAnything() {
+        val stick = SingleScreenLayout.Control.STICK
+        val dpad = SingleScreenLayout.Control.DPAD
+        for ((size, density) in listOf(360f to 800f to 1f, 412f to 915f to 1f, 1080f to 2400f to 2.6f, 600f to 800f to 1f, 1600f to 2560f to 2f,
+            800f to 360f to 1f, 915f to 412f to 1f, 2400f to 1080f to 2.6f, 1280f to 800f to 1f, 2560f to 1600f to 2f)) {
+            val (w, h) = size
+            for (gameOnly in listOf(false, true)) for (swapped in listOf(false, true)) {
+                val name = "$w x $h gameOnly=$gameOnly swapped=$swapped"
+                val plain = SingleScreenLayout.arrange(w, h, density, 480f / 272f, 0f, swapped, gameOnly)
+                val layout = SingleScreenLayout.arrange(w, h, density, 480f / 272f, 0f, swapped, gameOnly, stick = true)
+                assertFalse(name, stick in plain.controls)
+                assertEquals(name, plain.game, layout.game)
+                assertEquals(name, plain.controls - dpad, layout.controls - dpad - stick)
+                val s = layout.controls.getValue(stick)
+                val d = layout.controls.getValue(dpad)
+                assertTrue("$name stick $s", s.width / density >= 72f)
+                assertTrue("$name dpad $d", d.width / density >= 72f)
+                for (control in listOf(s, d)) {
+                    assertTrue("$name $control", control.x >= -.01f && control.y >= -.01f && control.right <= w + .01f && control.bottom <= h + .01f)
+                    val others = layout.controls.filterKeys { it != stick && it != dpad }.values + layout.game + layout.companion
+                    for (other in others) assertFalse("$name: $control over $other",
+                        minOf(control.right, other.right) - maxOf(control.x, other.x) > .1f &&
+                            minOf(control.bottom, other.bottom) - maxOf(control.y, other.y) > .1f)
+                }
+                assertFalse("$name: $s over $d", minOf(s.right, d.right) - maxOf(s.x, d.x) > .1f && minOf(s.bottom, d.bottom) - maxOf(s.y, d.y) > .1f)
+            }
+        }
     }
 }

@@ -58,6 +58,7 @@ class SettingsActivity : PixelPage() {
     private lateinit var dsPerformanceSummary: TextView
     private lateinit var psxPerformanceSummary: TextView
     private lateinit var n64Summary: TextView
+    private lateinit var pspSummary: TextView
     private lateinit var ffSpeedSummary: TextView
     private lateinit var gameSpeedSummary: TextView
 
@@ -120,6 +121,12 @@ class SettingsActivity : PixelPage() {
             "Custom textures for N64 games (PNG folders, .hts, .htc or .zip). They need Renderer: GLideN64.") {
             startActivity(Intent(this, N64TexturesActivity::class.java))
         }
+
+        // PSP: the picture, speed and the PSP's own settings.
+        group(R.string.settings_group_psp)
+        pspSummary = menuCard(R.drawable.ic_settings, Pixel.MINT, "PSP picture and performance", "") {
+            startActivity(Intent(this, PspPerformanceActivity::class.java))
+        }.second
 
         group(R.string.settings_group_saves)
         savesSummary = menuCard(R.drawable.ic_save, Pixel.CORAL,
@@ -193,6 +200,7 @@ class SettingsActivity : PixelPage() {
         super.onStart()
         dsPerformanceSummary.text = com.khumam.gbaduo.ds.DsSettings.summary(this)
         psxPerformanceSummary.text = com.khumam.gbaduo.disc.PsxSettings.summary(this)
+        pspSummary.text = com.khumam.gbaduo.psp.PspSettings.summary(this)
         n64Summary.text = com.khumam.gbaduo.n64.N64Settings.summary(this)
         RetroAchievements.addStateListener(raListener)
         val count = RomLibrary(this).folders.size

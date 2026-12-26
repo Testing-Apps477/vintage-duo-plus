@@ -22,11 +22,11 @@ object SmoothingSettings {
     @Volatile var game: Long = 0L
 
     /** Consoles whose games Auto treats as 3D; the rest are smoothed as 2D. */
-    private val auto3d = setOf(Console.N64, Console.PSX, Console.NDS)
+    private val auto3d = setOf(Console.N64, Console.PSX, Console.NDS, Console.PSP)
 
     /** The consoles offered (in Settings' order) and their on/off default. */
     val consoles: List<Pair<Console, Boolean>> = listOf(
-        Console.N64 to true, Console.PSX to true, Console.NDS to false,
+        Console.N64 to true, Console.PSX to true, Console.PSP to false, Console.NDS to false,
         Console.SNES to false, Console.NES to false, Console.GBA to false,
     )
 

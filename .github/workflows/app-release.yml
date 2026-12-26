@@ -58,6 +58,12 @@ jobs:
           ENGINES: ${{ inputs.engine }}
         run: |
           for e in $ENGINES; do
+            if [ "$e" = engine/ppsspp ]; then
+              # Only what its libretro core is built from: its test suite and desktop libraries are most of a gigabyte.
+              git submodule update --init --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init "apps/${{ inputs.app }}/$e"
+              git -C "apps/${{ inputs.app }}/$e" submodule update --init --recursive --depth 1 ext libretro
+              continue
+            fi
             # mupen64plus carries a stray gitlink with no URL (paraLLEl's gnulib, not built here): don't recurse into it.
             if [ "$e" = engine/mupen64plus ]; then recurse=; else recurse=--recursive; fi
             git submodule update --init $recurse --depth 1 "apps/${{ inputs.app }}/$e" || git submodule update --init $recurse "apps/${{ inputs.app }}/$e"

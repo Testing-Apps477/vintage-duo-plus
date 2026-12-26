@@ -36,6 +36,7 @@ object ShelfFilter {
         LibraryFilter.OfPlatform(Platform.NDS),
         LibraryFilter.OfPlatform(Platform.PSX),
         LibraryFilter.OfPlatform(Platform.N64),
+        LibraryFilter.OfPlatform(Platform.PSP),
     )
 
     /**

@@ -31,12 +31,26 @@ enum class Console(
      * Start, the D-pad, L2 = Z, X = C-up, Y = C-left, L3 = C-down, R3 = C-right; the stick is NativeCore.setAnalog.
      */
     N64("n64", "N64", 320, 240, 4f / 3f, 0xffff and GbaKeys.SELECT.inv() and GbaKeys.R2.inv(), "Nintendo - Nintendo 64", catalog("n64")),
+    /**
+     * The PSP's own wide screen, drawn by PPSSPP at PSP settings' resolution. A is Circle, B Cross, X Triangle and Y
+     * Square, as on the PS1; the analog stick is NativeCore.setAnalog.
+     */
+    PSP("psp", "PSP", 480, 272, 480f / 272f, GbaKeys.ALL, "Sony - PlayStation Portable", catalog("psp")),
     ;
 
     val library: String get() = "vdp_$id"
 
     /** Frames that may be drawn at more than their size (SNES hi-res and interlaced modes, the DS renderer's scale). */
     val tvConsole: Boolean get() = displayAspect != null
+
+    /** The console has an analog stick (NativeCore.setAnalog). */
+    val hasStick: Boolean get() = this == N64 || this == PSP
+
+    /**
+     * Its pictures are drawn by the GPU and read back a little late: heavier, more uneven frames, and a game at 20 or
+     * 30 fps gives the same picture again (NativeCore.pictureSerial).
+     */
+    val drawnByGpu: Boolean get() = this == N64 || this == PSP
 
     companion object {
         /**

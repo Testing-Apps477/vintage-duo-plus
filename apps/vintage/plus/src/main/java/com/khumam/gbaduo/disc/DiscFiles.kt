@@ -13,8 +13,8 @@ import java.util.zip.CRC32
  */
 object DiscFiles {
 
-    /** Disc images PCSX ReARMed opens, and the playlists and cue sheets that point at them. */
-    val DISC_EXTENSIONS = setOf("cue", "chd", "pbp", "m3u", "iso", "img", "bin", "mdf", "toc", "cbn")
+    /** Disc images PCSX ReARMed and PPSSPP (.iso, .cso, .chd, .pbp) open, and the playlists and cue sheets that point at them. */
+    val DISC_EXTENSIONS = setOf("cue", "chd", "pbp", "m3u", "iso", "img", "bin", "mdf", "toc", "cbn", "cso")
 
     /** Files that only point at others. */
     private val SHEETS = setOf("cue", "toc")
@@ -153,7 +153,7 @@ object DiscFiles {
 
     /**
      * The game's identity, which keeps its memory card, states, pack and cheats together however its files
-     * are named or moved: the disc's [serial] ("SLUS-00892") when known, else its [title] without disc tag.
+     * are named or moved: the disc's [serial] ("SLUS-00892", a PSP game's "ULUS-10041") when known, else its [title] without disc tag.
      */
     fun identityCrc32(serial: String?, title: String): Long {
         val plain = DISC_TAG.replace(title, "").replace(Regex("\\s{2,}"), " ").trim()

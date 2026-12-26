@@ -178,7 +178,7 @@
     <string name="hint_jump">Jump 5</string>
     <string name="empty_scanning_title">Loading cartridges</string>
     <string name="empty_no_folder_title">Insert cartridge</string>
-    <string name="empty_no_folder_text">Pick the folder on your device that holds your games: GBA, GBC, GB, SNES, NES and DS ROMs (or .zip files with one inside), and PS1 discs. Vintage Duo Plus only reads it.</string>
+    <string name="empty_no_folder_text">Pick the folder on your device that holds your games: GBA, GBC, GB, SNES, NES and DS ROMs (or .zip files with one inside), and PS1 and PSP discs. Vintage Duo Plus only reads it.</string>
     <string name="empty_no_games_title">No cartridges</string>
     <string name="ra_title">RetroAchievements</string>
     <string name="ra_logged_out">Not logged in</string>
@@ -330,6 +330,7 @@
     <string name="save_load_confirm_device"> on this device</string>
     <string name="save_load_confirm_folder"> in your save folder</string>
     <string name="save_load_invalid">Not a save file (empty, or bigger than 1 MB)</string>
+    <string name="save_load_invalid_psp">Not a PSP save: pick a .zip of the game\u0027s SAVEDATA folders</string>
     <string name="save_load_done">Save loaded. The old one was backed up.</string>
     <string name="save_load_done_unsynced">Save loaded on this device. The save folder can\'t be reached; it gets the save when it\'s back.</string>
     <string name="save_load_failed">Couldn\'t load the save: %s</string>
@@ -366,7 +367,7 @@
     <string name="back">Back</string>
     <string name="remove_short">Remove</string>
     <string name="remove_confirm">Sure? Press again</string>
-    <string name="about_tagline">Play GBA, GBC, GB, SNES, NES, DS and PS1 games, with a companion screen beside the game on a dual-screen handheld or on one screen.</string>
+    <string name="about_tagline">Play GBA, GBC, GB, SNES, NES, DS, PS1, N64 and PSP games, with a companion screen beside the game on a dual-screen handheld or on one screen.</string>
     <string name="about_disclaimer">Fan-made, not affiliated with Nintendo or Sony. Use your own legally dumped games and BIOS files.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking for updates…</string>
@@ -383,7 +384,7 @@
     <string name="about_support">Support on Ko-fi</string>
     <string name="kofi_url">https://ko-fi.com/khumam</string>
     <string name="about_credits_title">Credits</string>
-    <string name="about_credits">Based on GBA Duo by khumam and the GBA Duo Plus fork by levi-soft. Games run on mGBA (GBA, GBC, GB), Snes9x (SNES), FCEUmm (NES), melonDS (DS) and PCSX ReARMed (PS1).</string>
+    <string name="about_credits">Based on GBA Duo by khumam and the GBA Duo Plus fork by levi-soft. Games run on mGBA (GBA, GBC, GB), Snes9x (SNES), FCEUmm (NES), melonDS (DS), PCSX ReARMed (PS1), Mupen64Plus-Next (N64) and PPSSPP (PSP).</string>
     <string name="ra_points_label">Points</string>
     <string name="ra_player_label">Player</string>
     <string name="save_folder_title">Save folder</string>

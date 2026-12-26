@@ -153,14 +153,15 @@ class GameSettingsActivity : PixelPage() {
         val uri = data?.data ?: return
         if (requestCode == REQUEST_PICK_PATCH) { applyPatch(uri); return }
         if (requestCode != REQUEST_PICK_SAVE) return
+        val platform = intent.getStringExtra(EXTRA_GAME_DIR)?.let { File(it).parentFile?.name }.orEmpty()
         io.execute {
             val bytes = runCatching {
-                contentResolver.openInputStream(uri)?.use(SaveImport::readCapped)
+                contentResolver.openInputStream(uri)?.use { SaveImport.readCapped(it, SaveImport.maxSizeFor(platform)) }
             }.getOrNull()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (bytes == null || !SaveImport.isValid(bytes)) {
-                    Toast.makeText(this, R.string.save_load_invalid, Toast.LENGTH_LONG).show()
+                if (bytes == null || !SaveImport.isValidFor(platform, bytes)) {
+                    Toast.makeText(this, if (platform == "psp") getString(R.string.save_load_invalid_psp) else getString(R.string.save_load_invalid), Toast.LENGTH_LONG).show()
                 } else {
                     confirmLoadSave(bytes)
                 }
