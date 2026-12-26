@@ -73,6 +73,32 @@ class ArtworkNetworkTest {
         assertThrows(ArtworkProviderException::class.java) { oversized.search("game", Platform.GB) }
     }
 
+    @Test fun libretroUsesItsGitHubCollectionWhileTheServerIsDown() {
+        val asked = mutableListOf<String>()
+        val transport = ArtworkTransport {
+            asked += it.uri.toString()
+            assertTrue(it.headers.isEmpty())
+            when {
+                it.uri.host == "api.github.com" -> response("""{"tree":[{"path":"Tetris (World).png"},{"path":"Tetris (World) (Rev 1).png"},{"path":"notes.txt"},{"path":"a/b.png"}]}""")
+                it.uri.path.endsWith("(Rev 1).png") -> response("Tetris (World).png")
+                it.uri.host == "raw.githubusercontent.com" -> ArtworkResponse(200, byteArrayOf(1, 2), emptyMap())
+                else -> response("", 404)
+            }
+        }
+        val provider = LibretroArtworkProvider(transport)
+        val games = provider.search("Tetris", Platform.GB)
+        assertEquals(listOf("Tetris (World)", "Tetris (World) (Rev 1)"), games.map { it.title })
+        assertEquals("https://api.github.com/repos/libretro-thumbnails/Nintendo_-_Game_Boy/git/trees/master:Named_Boxarts", asked[1])
+        val image = provider.images(games[1], Platform.GB).single()
+        assertEquals(2, asked.size)
+        assertEquals("https://github.com/libretro-thumbnails/Nintendo_-_Game_Boy", image.sourcePage)
+        assertArrayEquals(byteArrayOf(1, 2), ArtworkHttp.download(image, transport))
+        assertEquals("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy/master/Named_Boxarts/Tetris%20%28World%29.png", asked.last())
+        for (url in listOf("https://raw.githubusercontent.com/someone/else/master/a.png", "https://raw.githubusercontent.com/libretro-thumbnails/../else/a.png")) {
+            assertThrows(ArtworkProviderException::class.java) { ArtworkHttp.imageUri("libretro", url) }
+        }
+    }
+
     @Test fun imageDownloadsValidateProviderHostAndNeverSendApiCredentials() {
         var requests = 0
         val transport = ArtworkTransport { request -> requests++; assertTrue(request.headers.isEmpty()); ArtworkResponse(200, byteArrayOf(1, 2), emptyMap()) }

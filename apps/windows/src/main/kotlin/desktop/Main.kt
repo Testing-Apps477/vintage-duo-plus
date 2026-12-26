@@ -163,7 +163,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
                 LaunchedEffect(it) { delay(6_000); message = null }
                 Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp), size = 13.sp, color = Look.theme.onInk)
             }
-            popups.card?.let { AchievementCard(it, Modifier.align(Alignment.TopCenter).padding(16.dp)) }
+            AchievementOverlay(popups)
             popups.complete?.let { SetComplete(it, 2 * 3_600_000L + 5 * 60_000L) { popups.close() } }
         }
         menu?.let { MenuWindow(it, onOutside = it.back) }
@@ -221,7 +221,7 @@ private fun play(rom: File, fullscreen: Boolean) {
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(320, 240) }
             PlayerScreen(session)
         }
-        if (session.companionShown && session.place == CompanionPlace.WINDOW) {
+        if (session.arrangement == CompanionPlace.WINDOW) {
             val beside = remember { KeptWindow("companion", DpSize(640.dp, 590.dp)) }
             Window({ session.choose(CompanionPlace.AUTO) }, beside.state, title = "${session.title}: companion", icon = icon) {
                 beside.Keep(window)

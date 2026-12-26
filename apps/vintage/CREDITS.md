@@ -32,6 +32,8 @@ credits are retained in its own
 
 **[mGBA](https://mgba.io/)** by **Vicki Pfau (endrift) and the mGBA contributors** supplies the emulation core. Source: [mgba-emu/mgba](https://github.com/mgba-emu/mgba), pinned to `26b7884bc25a5933960f3cdcd98bac1ae14d42e2` (`0.10.5`). The core and its existing filter adaptations retain their **MPL-2.0** terms and original file notices. Thank you for making accurate, portable emulation available to projects like this one.
 
+**[Project64](https://github.com/project64/project64)** and its contributors, for the N64 widescreen codes the Windows version uses (`apps/windows/src/main/resources/widescreen.txt`, from its `Config/Enhancements`).
+
 ## Scripting
 
 **[Lua](https://www.lua.org/)** is designed and maintained by the Lua team at **Lua.org / PUC-Rio**. Vendored version: **5.4.7**. Its MIT permission and copyright notice are retained in `engine/lua/src/lua.h` and its documentation. The bundled version's notice reads **Copyright (C) 1994-2024 Lua.org, PUC-Rio**.

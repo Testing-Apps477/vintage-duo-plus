@@ -81,29 +81,15 @@ object Covers {
     /** Finds and keeps the game's cover; false when nobody has one by its name. Throws when the source can't be reached. Blocking. */
     fun find(game: Game): Boolean {
         // One source out of reach doesn't keep the others from being asked.
-        val libretro = runCatching { fromLibretro(game) }.recoverCatching { fromCollection(game) }
+        val libretro = runCatching { fromLibretro(game) }
         return libretro.getOrDefault(false) || fromSteamGridDb(game) || libretro.getOrThrow()
     }
 
-    /** Until when Libretro's server isn't asked again, after it couldn't answer. */
-    @Volatile private var serverRests = 0L
-
     private fun fromLibretro(game: Game): Boolean {
-        if (System.currentTimeMillis() < serverRests) throw IOException("Libretro's covers aren't available right now.")
-        try {
-            val name = pick(game) { words -> libretro.search(words, game.platform).map { it.title } } ?: return false
-            val cover = libretro.search(name, game.platform).firstOrNull { it.title == name } ?: return false
-            val picture = libretro.images(cover, game.platform).firstOrNull() ?: return false
-            return set(game, ArtworkHttp.download(picture))
-        } catch (e: Exception) {
-            serverRests = System.currentTimeMillis() + 60 * 60 * 1000L
-            throw e
-        }
-    }
-
-    private fun fromCollection(game: Game): Boolean {
-        val name = pick(game) { LibretroCollection.titles(game.platform) } ?: return false
-        return set(game, LibretroCollection.picture(name, game.platform))
+        val name = pick(game) { words -> libretro.search(words, game.platform).map { it.title } } ?: return false
+        val cover = libretro.search(name, game.platform).firstOrNull { it.title == name } ?: return false
+        val picture = libretro.images(cover, game.platform).firstOrNull() ?: return false
+        return set(game, ArtworkHttp.download(picture))
     }
 
     /** The cover's name that fits the game best, out of what [search] has for some words. */

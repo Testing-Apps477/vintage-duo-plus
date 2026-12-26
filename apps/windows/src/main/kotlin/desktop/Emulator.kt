@@ -1,5 +1,8 @@
 package desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.RetroAchievements
 import com.khumam.gbaduo.cheats.CheatSession
@@ -40,6 +43,8 @@ import com.khumam.gbaduo.n64.N64Settings
 import com.khumam.gbaduo.n64.N64Textures
 import com.khumam.gbaduo.n64.SixtyFps
 import com.khumam.gbaduo.n64.SixtyFpsSession
+import com.khumam.gbaduo.n64.Widescreen
+import com.khumam.gbaduo.n64.WidescreenNative
 import com.khumam.gbaduo.player.AutoState
 import com.khumam.gbaduo.player.FastForwardSpeed
 import com.khumam.gbaduo.player.GameSpeed
@@ -85,6 +90,11 @@ class Emulator(
     val cheats = CheatSession(undone = { console == Console.N64 && SixtyFps.isCheat(it) })
     val cheatStore = CheatStore.forGameDir(folder)
     private var sixtyFps: SixtyFpsSession? = null
+    /** There is a widescreen code for this N64 game, and cheats are allowed. Known once the game has started. */
+    var hasWidescreen by mutableStateOf(false)
+        private set
+    /** Whether that code is in the game. */
+    @Volatile var widescreen = false
 
     // The pack
     @Volatile var writeAccess = WriteAccess.NONE
@@ -268,7 +278,8 @@ class Emulator(
             Console.N64 -> {
                 val rom = romFile()
                 val active = cheatStore.load().active()
-                N64Textures.setLastGame(context, N64Textures.internalName(rom.inputStream().use { it.readNBytes(0x40) }))
+                val header = rom.inputStream().use { it.readNBytes(0x40) }
+                N64Textures.setLastGame(context, N64Textures.internalName(header))
                 N64Settings.sixtyFpsGame = SixtyFps.expected(context, game.crc32, active, !hardcore)
                 val safe = N64Settings.beginStart(context)
                 if (safe) android.widget.Toast.show("The last start didn't get going, so this one uses safe settings.")
@@ -278,6 +289,7 @@ class Emulator(
                 // A PC without Vulkan: the safe settings draw with OpenGL.
                 val started = start() || !safe && N64Settings.beginStart(context) && run { N64Settings.apply(context); start() }
                 started.also { ok ->
+                    if (ok && !hardcore) hasWidescreen = Widescreen.codeFor(header)?.let(WidescreenNative::set) == true
                     if (ok) sixtyFps = SixtyFpsSession(SixtyFps.saved(context, game.crc32), { SixtyFps.save(context, game.crc32, it) }).apply {
                         fastProcessor = N64Settings.fastProcessor(context)
                         ocarina = if (hardcore) 0 else SixtyFps.ocarina(context)
@@ -366,6 +378,7 @@ class Emulator(
                 val held = keys
                 val sent = if (buttons.active) buttons.keys(held) else navigator?.keys(held) ?: held
                 if (i < frames - 1 && rewinder?.pictures != true && (console == Console.NDS || console.drawnByGpu)) NativeCore.skipNextReadback()
+                if (hasWidescreen) WidescreenNative.service(widescreen)
                 NativeCore.runFrame(sent)
                 framesRun++
                 runGameScript()
@@ -395,6 +408,7 @@ class Emulator(
         val step = rewinder?.stepBack() ?: return
         if (rewinder?.pictures == true || step == Rewinder.EMPTY || step == Rewinder.HOLD) return
         // The loaded moment has no picture of its own: the frame after it does.
+        if (hasWidescreen) WidescreenNative.service(widescreen)
         NativeCore.runFrame(0)
         framesRun++
         if (console == Console.PSX || console == Console.N64) {

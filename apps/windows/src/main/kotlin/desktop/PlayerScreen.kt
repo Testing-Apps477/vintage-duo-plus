@@ -66,12 +66,8 @@ private fun Player(session: Session) {
         // Big enough for a finger on a tablet's full resolution.
         val menuScale = (minOf(maxWidth, maxHeight) / 900.dp).coerceIn(1f, 2.5f)
         val density = LocalDensity.current
-        val arranged = when {
-            !session.companionShown -> null
-            session.place == CompanionPlace.AUTO -> if (session.tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
-            else -> session.place
-        }
-        when (arranged) {
+        LaunchedEffect(session.wide) { session.applyWide() }
+        when (session.arrangement) {
             CompanionPlace.BESIDE -> Row(Modifier.fillMaxSize()) {
                 GamePicture(session, Modifier.weight(1.12f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) { Companion(session) }
@@ -89,8 +85,6 @@ private fun Player(session: Session) {
             Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
                 size = 13.sp, color = Look.theme.onInk)
         }
-        session.popups.card?.let { AchievementCard(it, Modifier.align(Alignment.TopCenter).padding(16.dp)) }
-        session.popups.progress?.let { AchievementCard(it, Modifier.align(Alignment.TopEnd).padding(12.dp), small = true) }
         session.performance?.let {
             Label(it, Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xaa000000)).padding(8.dp, 4.dp), size = 12.sp, color = 0xFFFFFFFF.toInt(), bold = true)
         }
@@ -100,6 +94,7 @@ private fun Player(session: Session) {
             CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) {
                 Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton("Menu", onClick = session::openMain)
+                    if (session.hasPack) PixelButton(if (session.companionShown) "Game only" else "Companion", onClick = session::toggleCompanion)
                     PixelButton("Window") { session.fullscreen = false }
                     PixelButton("Exit game", fill = Look.theme.coral) { session.onQuit() }
                 }
@@ -128,7 +123,7 @@ fun Companion(session: Session) {
 }
 
 /** Width over height, as the console's screen showed the game or as the player wants it. */
-private fun gameAspect(session: Session): Float = session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
+private fun gameAspect(session: Session): Float = if (session.wideShown) 16f / 9f else session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
     ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
@@ -196,15 +191,22 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
     }
 }
 
+/** The game, with what RetroAchievements says over it: the companion beside it stays clear. */
 @Composable
-private fun GamePicture(session: Session, modifier: Modifier) {
+private fun GamePicture(session: Session, modifier: Modifier) = Box(modifier) {
+    GamePicture(session)
+    AchievementOverlay(session.popups)
+}
+
+@Composable
+private fun GamePicture(session: Session) {
     // Without a keyboard (a tablet streaming the PC), a tap on the game is the way to the menu; on the DS's bottom screen it is the stylus.
     var room by remember { mutableStateOf(IntSize.Zero) }
     session.frame?.let { frame ->
         val at = place(session, frame, Size(room.width.toFloat(), room.height.toFloat())).first().at
         LaunchedEffect(at.size) { session.setDrawn(at.width.toInt(), at.height.toInt()) }
     }
-    Canvas(modifier.onSizeChanged { room = it; session.setRoom(it.width, it.height) }.pointerInput(session) {
+    Canvas(Modifier.fillMaxSize().onSizeChanged { room = it; session.setRoom(it.width, it.height) }.pointerInput(session) {
         awaitEachGesture {
             val down = awaitFirstDown()
             val room = Size(size.width.toFloat(), size.height.toFloat())

@@ -29,11 +29,24 @@ The "Windows build" workflow makes the program itself, with its own Java, and it
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F10 shows
-or hides the companion, F11 is full screen. Holding R rewinds. All but F11 can be changed in the menu, under Keys and buttons,
+or hides the companion, F7 puts it beside the game and F9 below it (again for the game alone), F11 is full screen. Holding
+R rewinds. All but F11 can be changed in the menu, under Keys and buttons,
 separately for each console.
 
 An Xbox controller (or one that Apollo or Steam presents as one) has the phone app's layout: L2 opens the menu, R2
-fast-forwards, holding the left stick in rewinds, and pressing the right stick shows or hides the companion.
+fast-forwards, holding the left stick in rewinds, and pressing the right stick shows or hides the companion. In N64 games
+Back puts it below the game.
+
+## N64 widescreen
+
+`src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one
+starts that way; Widescreen in the menu turns it off for that game. While the companion is beside the game, the code is out
+and the game is 4:3. The codes are never in a save state. Hardcore mode leaves them out.
+
+## Achievement sounds
+
+Settings > RetroAchievements takes an .mp3, .wav, .aiff or .au file for each. The .mp3 files are read by
+[JLayer](http://www.javazoom.net/javalayer/javalayer.html) (LGPL-2.1).
 
 ## Playnite
 
