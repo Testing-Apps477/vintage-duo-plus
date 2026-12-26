@@ -17,5 +17,5 @@ jobs:
           $j = Get-ChildItem $a -Filter 'Vintage-Duo-Plus-Windows*.jar'; if (-not $j) { Get-ChildItem $a; throw 'jar' }
           Copy-Item new.jar $j[0].FullName -Force
           Copy-Item vdp_pad.dll "$a\resources\vdp_pad.dll" -Force
-          python apps\windows\test\make_test_rom.py game.nes
-          .\try.ps1 "app\Vintage Duo Plus\Vintage Duo Plus.exe"
+          $env:VINTAGE_DUO_HOME = "$env:RUNNER_TEMP\home"
+          & "$env:JAVA_HOME_21_X64\bin\java" "-Djava.library.path=$a\resources" -cp "$a\*" CoversTry.java
