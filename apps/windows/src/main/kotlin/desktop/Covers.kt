@@ -80,23 +80,43 @@ object Covers {
 
     /** Finds and keeps the game's cover; false when nobody has one by its name. Throws when the source can't be reached. Blocking. */
     fun find(game: Game): Boolean {
-        // One source out of reach doesn't keep the other from being asked.
-        val libretro = runCatching { fromLibretro(game) }
+        // One source out of reach doesn't keep the others from being asked.
+        val libretro = runCatching { fromLibretro(game) }.recoverCatching { fromCollection(game) }
         return libretro.getOrDefault(false) || fromSteamGridDb(game) || libretro.getOrThrow()
     }
 
+    /** Until when Libretro's server isn't asked again, after it couldn't answer. */
+    @Volatile private var serverRests = 0L
+
     private fun fromLibretro(game: Game): Boolean {
+        if (System.currentTimeMillis() < serverRests) throw IOException("Libretro's covers aren't available right now.")
+        try {
+            val name = pick(game) { words -> libretro.search(words, game.platform).map { it.title } } ?: return false
+            val cover = libretro.search(name, game.platform).firstOrNull { it.title == name } ?: return false
+            val picture = libretro.images(cover, game.platform).firstOrNull() ?: return false
+            return set(game, ArtworkHttp.download(picture))
+        } catch (e: Exception) {
+            serverRests = System.currentTimeMillis() + 60 * 60 * 1000L
+            throw e
+        }
+    }
+
+    private fun fromCollection(game: Game): Boolean {
+        val name = pick(game) { LibretroCollection.titles(game.platform) } ?: return false
+        return set(game, LibretroCollection.picture(name, game.platform))
+    }
+
+    /** The cover's name that fits the game best, out of what [search] has for some words. */
+    private fun pick(game: Game, search: (String) -> List<String>): String? {
         val stem = game.file.name.substringBeforeLast('.')
         val names = listOf(GameTitle.fromFileName(game.file.name), game.title).map(::plain).filter { it.isNotEmpty() }.distinct()
         // The covers' own names keep the article at the end: "Legend of Zelda, The".
         val found = names.firstNotNullOfOrNull { name ->
-            libretro.search(name.split(' ').filter { it !in ARTICLES }.joinToString(" "), game.platform)
-                .filter { plain(GameTitle.fromFileName(it.title + ".png")) == name }.takeIf { it.isNotEmpty() }
-        } ?: return false
-        val best = found.firstOrNull { it.title.equals(stem, ignoreCase = true) }
-            ?: found.minBy { cover -> REGIONS.indexOfFirst { it in cover.title }.let { if (it < 0) REGIONS.size else it } * 1000 + cover.title.length }
-        val picture = libretro.images(best, game.platform).firstOrNull() ?: return false
-        return set(game, ArtworkHttp.download(picture))
+            search(name.split(' ').filter { it !in ARTICLES }.joinToString(" "))
+                .filter { plain(GameTitle.fromFileName("$it.png")) == name }.takeIf { it.isNotEmpty() }
+        } ?: return null
+        return found.firstOrNull { it.equals(stem, ignoreCase = true) }
+            ?: found.minBy { cover -> REGIONS.indexOfFirst { it in cover }.let { if (it < 0) REGIONS.size else it } * 1000 + cover.length }
     }
 
     /** SteamGridDB's answer, or null when it has none. Throws with what to tell the player when it couldn't answer. */
