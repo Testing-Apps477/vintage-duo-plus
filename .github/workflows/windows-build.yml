@@ -19,7 +19,22 @@ on:
 permissions:
   contents: write
 jobs:
+  # A release of the phone app takes long to build, and main can have moved on by then: its Windows version is main's newest.
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          commit=$GITHUB_SHA
+          if [ -n "$TAG" ]; then commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha); fi
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
   cores:
+    needs: source
     strategy:
       fail-fast: false
       matrix:
@@ -27,6 +42,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
       # An emulator whose sources didn't change isn't built again. The consoles' own libraries are quick and always are.
       - name: Name what this emulator is built from
         id: sources
@@ -96,13 +113,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   program:
-    needs: cores
+    needs: [source, cores]
     runs-on: windows-2022
     defaults:
       run:
         working-directory: apps/windows
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.commit }}
       - run: git submodule update --init --depth 1 ../vintage/engine/ppsspp   # its assets go into the program
       - uses: actions/setup-java@v4
         with:
@@ -116,9 +135,10 @@ jobs:
           path: apps/windows/build/libraries/windows-x64
       - name: Build the program and its installer
         run: |
-          # Counts five minutes since December 2026: always more than the last one, as an update needs. Windows takes at
-          # most 65535 in the last place and 255 in the middle.
-          $count = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalMinutes / 5)
+          # Counts the minutes from December 2026 to the commit, so a later change always has the higher version whichever
+          # is built first. Windows takes at most 65535 in the last place and 255 in the middle.
+          $time = if ($env:GITHUB_REF -eq 'refs/heads/main') { [long](git show -s --format=%ct HEAD) } else { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+          $count = [math]::Floor(($time - 1796083200) / 60)
           $version = "1.$([math]::Floor($count / 65000)).$($count % 65000)"
           "VERSION=$version" >> $env:GITHUB_ENV
           .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramVersion=$version"
@@ -173,5 +193,8 @@ jobs:
           # A change to the phone app too makes a release of its own and builds these for it.
           if (-not $tag -and (gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename' | Select-String '^apps/vintage/')) { exit 0 }
           if (-not $tag) { $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][0]' }
+          # A later change may have got there first.
+          $there = gh release view $tag --json assets --jq '.assets[]|select(.name=="Vintage-Duo-Plus-Windows-Setup.exe").label' | Select-String '\d+\.\d+\.\d+' | ForEach-Object { $_.Matches[0].Value }
+          if ($there -and [version]$there -gt [version]$env:VERSION) { "$tag already has $there, which is newer"; exit 0 }
           # The label has the version: Settings > About in the program looks for it there.
           gh release upload $tag "download\Vintage-Duo-Plus-Windows-Setup.exe#Vintage-Duo-Plus-Windows-Setup.exe ($env:VERSION)" "download\Vintage-Duo-Plus-Windows.zip#Vintage-Duo-Plus-Windows.zip ($env:VERSION)" --clobber
