@@ -27,7 +27,10 @@ import com.khumam.gbaduo.emu.EmuThread.WriteAccess
 import com.khumam.gbaduo.emu.FeMapCursorNavigator
 import com.khumam.gbaduo.emu.GameScriptAccess
 import com.khumam.gbaduo.emu.NativeCore
+import com.khumam.gbaduo.emu.RewindPicture
 import com.khumam.gbaduo.emu.RewindSettings
+import com.khumam.gbaduo.emu.RewindShot
+import com.khumam.gbaduo.emu.RewindTimeline
 import com.khumam.gbaduo.emu.Rewinder
 import com.khumam.gbaduo.emu.WideFallback
 import com.khumam.gbaduo.emu.WideSize
@@ -37,6 +40,7 @@ import com.khumam.gbaduo.n64.N64Settings
 import com.khumam.gbaduo.n64.N64Textures
 import com.khumam.gbaduo.n64.SixtyFps
 import com.khumam.gbaduo.n64.SixtyFpsSession
+import com.khumam.gbaduo.player.AutoState
 import com.khumam.gbaduo.player.FastForwardSpeed
 import com.khumam.gbaduo.player.GameSpeed
 import com.khumam.gbaduo.psp.PspSaves
@@ -108,7 +112,9 @@ class Emulator(
     private var wideProbed = WideView.OFF
 
     private var rewinder: Rewinder? = null
-    private var framesRun = 0L
+    private var timeline: RewindTimeline<RewindPicture>? = null
+    @Volatile var framesRun = 0L
+        private set
     @Volatile private var showNext = false
     private var pspSaves: PspSaves? = null
 
@@ -138,6 +144,14 @@ class Emulator(
         if (!File(path).isFile) return@request done(false)
         if (slot != UNDO_LOAD) writeState(statePath(UNDO_LOAD))
         done(readState(path))
+    }
+
+    /** The moments that can be gone back to; null when there are none yet. */
+    fun rewindShots(done: (List<RewindShot<RewindPicture>>?) -> Unit) = request { done(timeline?.shots()) }
+    fun rewindTo(shot: RewindShot<RewindPicture>, done: (Boolean) -> Unit) = request {
+        val ok = timeline?.goTo(shot) == true
+        if (ok) { retained.clear(); snapshotWanted = true }
+        done(ok)
     }
 
     /** Puts back the state the last save replaced. */
@@ -196,18 +210,22 @@ class Emulator(
         }
         val speaker = Speaker()
         try {
+            val auto = File(statePath(AUTO))
             listOf(UNDO_SAVE, UNDO_LOAD).forEach { File(statePath(it)).delete(); File(statePath(it) + ".ra").delete() }
             RetroAchievements.gameStarted()
+            if (AutoState.load(context) && !hardcore && auto.isFile && !readState(auto.path.replace('\\', '/'))) System.err.println("The auto state didn't load")
             startRewind()
             cheats.request(cheatStore.load().active())
             loadScripts()
             play(speaker)
+            if (AutoState.save(context) && !hardcore) writeState(statePath(AUTO))
         } finally {
             speaker.close()
             LuaScript.unload()
             NativeCore.unloadGameScript()
             RetroAchievements.gameStopped()
             rewinder?.stop()
+            timeline?.stop()
             sixtyFps?.stopped()
             if (console == Console.N64) N64Settings.started(context)
             NativeCore.unload() // writes the save
@@ -282,7 +300,11 @@ class Emulator(
     }
 
     private fun startRewind() {
-        val wanted = RewindSettings.load(context).copy(screen = false)
+        val wanted = RewindSettings.load(context)
+        if (wanted.screen) {
+            timeline = RewindTimeline.start(wanted, hardcore, console, RewindPicture::take, { it.bytes })
+            return
+        }
         val least = when {
             console == Console.NDS -> 20
             console == Console.N64 || console == Console.PSP || (console == Console.PSX && NativeCore.psxOnSwanStation()) -> 4
@@ -342,6 +364,7 @@ class Emulator(
                 RetroAchievements.frame()
                 speaker.pump(play = !fast || i == 0)
                 rewinder?.afterFrame()
+                timeline?.afterFrame()
                 companion()
             }
             if (console == Console.N64 && framesRun == 300L) N64Settings.started(context)
@@ -476,6 +499,8 @@ class Emulator(
         const val UNDO_SAVE = "undo-save"
         const val UNDO_LOAD = "undo-load"
         const val BEFORE_PACK = "before-pack"
+        /** Where the game was left, with Auto save. */
+        const val AUTO = "auto"
 
         /** The PSP's and N64's emulators need more than Java's own. */
         private const val STACK_BYTES = 16L shl 20

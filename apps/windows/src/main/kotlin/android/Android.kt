@@ -6,11 +6,30 @@ import android.provider.DocumentsContract
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Settings under one name, kept as a JSON file. [defaults]: what a PC starts with instead of the phone's defaults. */
 class SharedPreferences internal constructor(private val file: File, private val defaults: Map<String, Any> = emptyMap()) {
-    private val values: JSONObject = runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() }
+    private var saved = JSONObject()
+    private var readAt = 0L
+    private var stamp = -1L
+
+    /** The library and each game are programs of their own, writing the same files: another one's change is picked up here. */
+    private val values: JSONObject get() {
+        val now = System.nanoTime()
+        if (stamp < 0 || now - readAt > 250_000_000) reload()
+        return saved
+    }
+
+    private fun reload() {
+        readAt = System.nanoTime()
+        val found = file.lastModified()
+        if (found == stamp) return
+        val text = runCatching { if (found == 0L) "{}" else file.readText() }.getOrNull() ?: return
+        saved = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+        stamp = found
+    }
 
     val all: Map<String, Any?> @Synchronized get() = values.toMap()
 
@@ -18,6 +37,8 @@ class SharedPreferences internal constructor(private val file: File, private val
     @Synchronized fun getBoolean(key: String, default: Boolean): Boolean = values.optBoolean(key, defaults[key] as? Boolean ?: default)
     @Synchronized fun getInt(key: String, default: Int): Int = values.optInt(key, defaults[key] as? Int ?: default)
     @Synchronized fun getLong(key: String, default: Long): Long = values.optLong(key, default)
+    @Synchronized fun getStringSet(key: String, default: Set<String>?): Set<String>? =
+        values.optJSONArray(key)?.map { it.toString() }?.toSet() ?: default
     @Synchronized fun contains(key: String): Boolean = values.has(key)
 
     fun edit() = Editor()
@@ -26,6 +47,7 @@ class SharedPreferences internal constructor(private val file: File, private val
         private val changes = LinkedHashMap<String, Any?>()
         private var clearing = false
         fun putString(key: String, value: String?) = apply { changes[key] = value }
+        fun putStringSet(key: String, value: Set<String>?) = apply { changes[key] = value?.let { JSONArray(it) } }
         fun putBoolean(key: String, value: Boolean) = apply { changes[key] = value }
         fun putLong(key: String, value: Long) = apply { changes[key] = value }
         fun putInt(key: String, value: Int) = apply { changes[key] = value }
@@ -34,6 +56,9 @@ class SharedPreferences internal constructor(private val file: File, private val
         fun apply() { commit() }
 
         fun commit(): Boolean = synchronized(this@SharedPreferences) {
+            stamp = -1
+            reload()
+            val values = saved
             if (clearing) values.keySet().toList().forEach(values::remove)
             changes.forEach { (key, value) -> if (value == null) values.remove(key) else values.put(key, value) }
             runCatching {
@@ -41,6 +66,7 @@ class SharedPreferences internal constructor(private val file: File, private val
                 val partial = File(file.path + ".part")
                 partial.writeText(values.toString(2))
                 java.nio.file.Files.move(partial.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                stamp = file.lastModified()
             }.isSuccess
         }
     }

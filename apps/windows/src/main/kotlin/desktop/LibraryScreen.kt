@@ -6,12 +6,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -22,25 +29,34 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.khumam.gbaduo.companion.PackManifest
 import com.khumam.gbaduo.library.Platform
+import com.khumam.gbaduo.library.ui.LibraryLayout
+
+/** What the library's buttons do. */
+class LibraryActions(
+    val addFolder: () -> Unit,
+    val packs: () -> Unit,
+    val settings: () -> Unit,
+    val fullscreen: () -> Unit,
+    val exit: () -> Unit,
+    /** Everything else about one game: its pack, its cover, its saves. */
+    val options: (Game) -> Unit,
+    val changePack: (Game) -> Unit,
+    val play: (Game) -> Unit,
+)
 
 /** The library window: every game as its cartridge. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LibraryScreen(
-    games: List<Game>?,
-    packs: Map<Game, PackManifest>,
-    message: String?,
-    onAddFolder: () -> Unit,
-    onImportPack: () -> Unit,
-    onSettings: () -> Unit,
-    onGetPack: (Game) -> Unit,
-    onPlay: (Game) -> Unit,
-) {
+fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: String?, layout: LibraryLayout, isFullscreen: Boolean, actions: LibraryActions) {
     var query by remember { mutableStateOf("") }
     var platform by remember { mutableStateOf<Platform?>(null) }
     var picked by remember { mutableStateOf<Game?>(null) }
@@ -48,90 +64,140 @@ fun LibraryScreen(
         (platform == null || it.platform == platform) && it.title.contains(query.trim(), ignoreCase = true)
     }
     val selected = picked?.takeIf { it in shown } ?: shown.firstOrNull()
-    Column(Modifier.fillMaxSize().graphPaper()) {
-        Row(Modifier.fillMaxWidth().padding(24.dp, 18.dp, 24.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("Vintage ", size = 26.sp, bold = true, display = true, color = Look.theme.purple)
-            Label("Duo Plus", size = 26.sp, bold = true, display = true)
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.width(240.dp).background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(12.dp, 10.dp)) {
-                if (query.isEmpty()) Label("Search games", size = 13.sp, color = Look.theme.inkSoft)
-                BasicTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    textStyle = TextStyle(Color(Look.theme.ink), 13.sp, fontFamily = Look.body), cursorBrush = SolidColor(Color(Look.theme.ink)))
+    fun click(game: Game) { if (game == selected) actions.play(game) else picked = game }
+    BoxWithConstraints(Modifier.fillMaxSize().graphPaper()) {
+        // On an upright screen the game's details go below, and the buttons under the name.
+        val wide = maxWidth >= 860.dp
+        Column(Modifier.fillMaxSize()) {
+            FlowRow(Modifier.fillMaxWidth().padding(24.dp, 18.dp, 24.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.padding(end = 6.dp).align(Alignment.CenterVertically)) {
+                    Label("Vintage ", size = 24.sp, bold = true, display = true, color = Look.theme.purple, maxLines = 1)
+                    Label("Duo Plus", size = 24.sp, bold = true, display = true, maxLines = 1)
+                }
+                Box(Modifier.width(200.dp).background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(12.dp, 10.dp)) {
+                    if (query.isEmpty()) Label("Search games", size = 13.sp, color = Look.theme.inkSoft)
+                    BasicTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        textStyle = TextStyle(Color(Look.theme.ink), 13.sp, fontFamily = Look.body), cursorBrush = SolidColor(Color(Look.theme.ink)))
+                }
+                PixelButton("Add games", onClick = actions.addFolder)
+                PixelButton("Companion packs", onClick = actions.packs)
+                PixelButton("Settings", onClick = actions.settings)
+                PixelButton(if (isFullscreen) "Leave full screen" else "Full screen", onClick = actions.fullscreen)
+                PixelButton("Exit", fill = Look.theme.coral, onClick = actions.exit)
             }
-            Spacer(Modifier.width(10.dp))
-            PixelButton("Add game folder", onClick = onAddFolder)
-            Spacer(Modifier.width(10.dp))
-            PixelButton("Import pack", onClick = onImportPack)
-            Spacer(Modifier.width(10.dp))
-            PixelButton("Settings", onClick = onSettings)
-        }
-        Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val present = games.orEmpty().map { it.platform }.distinct().sortedBy { it.ordinal }
-            if (present.size > 1) (listOf<Platform?>(null) + present).forEach { p ->
-                PixelButton(p?.label ?: "All", size = 12.sp, outline = 2.dp,
-                    fill = if (p == platform) Look.theme.yellow else Look.theme.whiteSoft) { platform = p }
+            FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val present = games.orEmpty().map { it.platform }.distinct().sortedBy { it.ordinal }
+                if (present.size > 1) (listOf<Platform?>(null) + present).forEach { p ->
+                    PixelButton(p?.label ?: "All", size = 12.sp, outline = 2.dp,
+                        fill = if (p == platform) Look.theme.yellow else Look.theme.whiteSoft) { platform = p }
+                }
             }
-        }
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (shown.isEmpty()) {
-                    Label(
+            val details = @Composable { modifier: Modifier ->
+                if (selected != null) Details(selected, packs[selected], wide, modifier, { actions.changePack(selected) }, { actions.options(selected) }) { actions.play(selected) }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (shown.isEmpty()) Label(
                         when {
                             games == null -> "Reading your games…"
-                            games.isEmpty() -> "Pick Add game folder and choose where your games are.\nGBA, GB, GBC, SNES, NES, N64 and DS, zipped or not,\nand PlayStation and PSP discs (.chd, .cue, .pbp, .iso, .cso)."
+                            games.isEmpty() -> "Pick Add games and choose the folder your games are in.\nGBA, GB, GBC, SNES, NES, N64 and DS, zipped or not,\nand PlayStation and PSP discs (.chd, .cue, .pbp, .iso, .cso)."
                             else -> "No game matches."
                         },
                         Modifier.align(Alignment.Center), align = TextAlign.Center, size = 15.sp, color = Look.theme.inkSoft)
-                }
-                LazyVerticalGrid(GridCells.Adaptive(158.dp), contentPadding = PaddingValues(24.dp, 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(shown, key = { it.file.path }) { game ->
-                        Cartridge(game, game in packs, game == selected) { if (game == selected) onPlay(game) else picked = game }
+                    else when (layout) {
+                        LibraryLayout.GRID -> LazyVerticalGrid(GridCells.Adaptive(158.dp), contentPadding = PaddingValues(24.dp, 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(shown, key = { it.file.path }) { game ->
+                                Cartridge(game, game in packs, game == selected, Modifier.fillMaxWidth(), { actions.options(game) }) { click(game) }
+                            }
+                        }
+                        LibraryLayout.LIST -> LazyColumn(contentPadding = PaddingValues(24.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(shown, key = { it.file.path }) { game -> ListRow(game, game in packs, game == selected, { actions.options(game) }) { click(game) } }
+                        }
+                        LibraryLayout.SHELF -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val height = (maxHeight - 48.dp).coerceIn(160.dp, 460.dp)
+                            val state = rememberLazyListState()
+                            LaunchedEffect(selected) { shown.indexOf(selected).takeIf { it >= 0 }?.let { state.animateScrollToItem((it - 1).coerceAtLeast(0)) } }
+                            LazyRow(Modifier.align(Alignment.Center), state, contentPadding = PaddingValues(24.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                items(shown, key = { it.file.path }) { game ->
+                                    Cartridge(game, game in packs, game == selected, Modifier.height(if (game == selected) height else height * 0.8f), { actions.options(game) }) { click(game) }
+                                }
+                            }
+                        }
                     }
                 }
+                if (wide) details(Modifier.width(290.dp).fillMaxHeight().padding(0.dp, 16.dp, 24.dp, 16.dp))
             }
-            if (selected != null) Details(selected, packs[selected], { onGetPack(selected) }) { onPlay(selected) }
-        }
-        Row(Modifier.fillMaxWidth().background(Color(Look.theme.ink)).padding(24.dp, 8.dp)) {
-            Label(message ?: "${games.orEmpty().size} games", size = 12.sp, color = Look.theme.onInk)
-            Spacer(Modifier.weight(1f))
-            Label("Click a game to pick it, click again to play", size = 12.sp, color = Look.theme.onInkSoft)
+            if (!wide) details(Modifier.fillMaxWidth().padding(24.dp, 0.dp, 24.dp, 14.dp))
+            Row(Modifier.fillMaxWidth().background(Color(Look.theme.ink)).padding(24.dp, 8.dp)) {
+                Label(message ?: "${games.orEmpty().size} games", Modifier.weight(1f), size = 12.sp, color = Look.theme.onInk, maxLines = 2)
+                if (wide) Label("Click a game to pick it, click again to play", size = 12.sp, color = Look.theme.onInkSoft)
+            }
         }
     }
 }
 
+/** The picked game: tall beside the games, or flat below them. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(game: Game, pack: PackManifest?, onGetPack: () -> Unit, onPlay: () -> Unit) {
-    Column(Modifier.width(290.dp).fillMaxHeight().padding(0.dp, 16.dp, 24.dp, 16.dp).background(Color(Look.theme.lavender))
-        .border(3.dp, Color(Look.theme.ink)).padding(18.dp)) {
-        Label(game.title, size = 18.sp, bold = true)
-        Spacer(Modifier.height(4.dp))
-        Label(listOf(game.platform.label, game.gameCode).filter { it.isNotBlank() }.joinToString(" · "), size = 12.sp, color = Look.theme.inkSoft)
-        Spacer(Modifier.height(18.dp))
-        Label("Companion", size = 13.sp, display = true, color = Look.theme.purple)
-        Spacer(Modifier.height(6.dp))
-        if (pack != null) {
-            Label(pack.name, size = 13.sp, bold = true)
-            Label("Version ${pack.version}", size = 12.sp, color = Look.theme.inkSoft)
-        } else {
-            Label("None installed for this game.", size = 13.sp, color = Look.theme.inkSoft)
-            Spacer(Modifier.height(10.dp))
-            PixelButton("Get from the web", Modifier.fillMaxWidth(), onClick = onGetPack)
+private fun Details(game: Game, pack: PackManifest?, tall: Boolean, modifier: Modifier, onChangePack: () -> Unit, onOptions: () -> Unit, onPlay: () -> Unit) {
+    val cover = rememberCover(game)
+    val panel = modifier.background(Color(Look.theme.lavender)).border(3.dp, Color(Look.theme.ink)).padding(18.dp)
+    val about = @Composable {
+        Label(game.title, size = 18.sp, bold = true, maxLines = 3)
+        Label(listOf(game.platform.label, game.gameCode).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(top = 4.dp), size = 12.sp, color = Look.theme.inkSoft)
+        Label("Companion", Modifier.padding(top = 14.dp, bottom = 4.dp), size = 13.sp, display = true, color = Look.theme.purple)
+        Label(pack?.name ?: "None for this game", size = 13.sp, bold = pack != null, maxLines = 2)
+        if (pack != null) Label("Version ${pack.version}", size = 12.sp, color = Look.theme.inkSoft)
+    }
+    if (tall) Column(panel) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (cover != null) Cover(cover, Modifier.fillMaxWidth().heightIn(max = 210.dp).padding(bottom = 14.dp))
+            about()
         }
-        Spacer(Modifier.weight(1f))
-        PixelButton("Play", Modifier.fillMaxWidth(), fill = Look.theme.yellow, size = 17.sp, onClick = onPlay)
+        PixelButton(if (pack == null) "Find a pack" else "Change pack", Modifier.fillMaxWidth().padding(top = 10.dp), onClick = onChangePack)
+        PixelButton("More", Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onOptions)
+        PixelButton("Play", Modifier.fillMaxWidth().padding(top = 8.dp), fill = Look.theme.yellow, size = 17.sp, onClick = onPlay)
+    } else Row(panel) {
+        if (cover != null) Cover(cover, Modifier.width(120.dp).heightIn(max = 170.dp).padding(end = 14.dp))
+        Column(Modifier.weight(1f)) {
+            about()
+            FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelButton("Play", fill = Look.theme.yellow, size = 15.sp, onClick = onPlay)
+                PixelButton(if (pack == null) "Find a pack" else "Change pack", size = 15.sp, onClick = onChangePack)
+                PixelButton("More", size = 15.sp, onClick = onOptions)
+            }
+        }
+    }
+}
+
+/** Opens a game's options with the right button. */
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Modifier.options(open: () -> Unit) = onPointerEvent(PointerEventType.Press) { if (it.button == PointerButton.Secondary) open() }
+
+@Composable
+private fun ListRow(game: Game, hasPack: Boolean, selected: Boolean, onOptions: () -> Unit, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    Row(Modifier.fillMaxWidth().background(Color(if (selected) Look.theme.yellow else if (hovered) Look.theme.yellowSoft else Look.theme.whiteSoft)).border(2.dp, Color(Look.theme.ink))
+        .options(onOptions).clickable(source, null, onClick = onClick).padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(game.platform.label, Modifier.width(48.dp), size = 11.sp, bold = true, color = Look.theme.inkSoft)
+        Label(game.title, Modifier.weight(1f), size = 14.sp, bold = true, maxLines = 1)
+        if (hasPack) Label("PACK", Modifier.background(Color(Look.theme.pink)).border(2.dp, Color(Look.theme.ink)).padding(7.dp, 3.dp), size = 9.sp, display = true)
     }
 }
 
 /** The phone app's cartridge (CartridgeView): the console's shell with a label for the title. */
 @Composable
-private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, modifier: Modifier, onOptions: () -> Unit, onClick: () -> Unit) {
+    val cover = rememberCover(game)
     val t = Look.theme
     val shell = Color(when (game.platform) { Platform.GBA -> t.purple; Platform.GBC -> t.yellow; else -> t.screen })
     val accents = listOf(t.yellow, t.coral, t.pink, t.mint, t.purpleLight)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Box(Modifier.fillMaxWidth().aspectRatio(0.78f).clickable(source, null, onClick = onClick).drawBehind {
+    Box(modifier.aspectRatio(0.78f).options(onOptions).clickable(source, null, onClick = onClick).drawBehind {
         val inset = 7.dp.toPx()
         val left = inset; val top = inset; val right = size.width - inset; val bottom = size.height - inset
         val step = (right - left) * 0.09f
@@ -168,7 +234,8 @@ private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, onClick: 
                     Label(SYSTEM_NAMES[game.platform] ?: game.platform.label, size = 8.sp, display = true, maxLines = 1)
                 }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(Color(t.ink)))
-                Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+                if (cover != null) Cover(cover, Modifier.fillMaxSize(), crop = true)
+                else Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
                     Label(game.title, size = 12.sp, bold = true, display = true, align = TextAlign.Center, maxLines = 5)
                 }
             }

@@ -10,7 +10,7 @@ class Input(val id: String, val label: String, val bit: Int = 0, val stick: Int 
     companion object {
         val MENU = Input("menu", "Menu")
         val FAST_FORWARD = Input("fast_forward", "Fast-forward (hold)")
-        val REWIND = Input("rewind", "Rewind (hold)")
+        val REWIND = Input("rewind", "Rewind")
         val COMPANION = Input("companion", "Companion on or off")
         val SAVE = Input("save", "Quick save")
         val LOAD = Input("load", "Quick load")

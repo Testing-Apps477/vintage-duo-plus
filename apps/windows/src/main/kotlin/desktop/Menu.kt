@@ -61,6 +61,18 @@ class MenuPage(
         return true
     }
 
+    /** Controller buttons just pressed. */
+    fun onPad(new: Int) {
+        when {
+            new and Pad.UP != 0 -> move(-1)
+            new and Pad.DOWN != 0 -> move(1)
+            new and Pad.LEFT_BUTTON != 0 -> row = (row - 8).coerceAtLeast(0)
+            new and Pad.RIGHT_BUTTON != 0 -> row = (row + 8).coerceAtMost(rows.size - 1)
+            new and Pad.A != 0 -> pick()
+            new and Pad.B != 0 -> back()
+        }
+    }
+
     fun pick() { rows.getOrNull(row)?.second?.invoke() }
 }
 

@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.khumam.gbaduo.achievements.RetroAchievements
 import com.khumam.gbaduo.companion.CompanionController
+import com.khumam.gbaduo.companion.CompanionMode
+import com.khumam.gbaduo.companion.CompanionSettings
 import com.khumam.gbaduo.companion.PackFingerprint
 import com.khumam.gbaduo.companion.PackManifest
 import com.khumam.gbaduo.companion.WideControl
@@ -15,17 +17,29 @@ import com.khumam.gbaduo.companion.WritePermission
 import com.khumam.gbaduo.companion.WritePermissionControl
 import com.khumam.gbaduo.disc.PsxSettings
 import com.khumam.gbaduo.ds.DsSettings
+import com.khumam.gbaduo.emu.AspectRatio
+import com.khumam.gbaduo.emu.AspectSettings
+import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.Console
 import com.khumam.gbaduo.emu.EmuThread.WriteAccess
 import com.khumam.gbaduo.emu.NativeCore
 import com.khumam.gbaduo.emu.NativeLibs
+import com.khumam.gbaduo.emu.PerfMeter
+import com.khumam.gbaduo.emu.PerfOverlay
+import com.khumam.gbaduo.emu.PerfOverlaySettings
+import com.khumam.gbaduo.emu.RewindPicture
 import com.khumam.gbaduo.emu.RewindSettings
+import com.khumam.gbaduo.emu.RewindShot
+import com.khumam.gbaduo.emu.ScaleSettings
+import com.khumam.gbaduo.emu.TiltShiftSettings
 import com.khumam.gbaduo.emu.WideSize
 import com.khumam.gbaduo.n64.N64Settings
 import com.khumam.gbaduo.n64.SixtyFps
 import com.khumam.gbaduo.player.FastForwardSpeed
 import com.khumam.gbaduo.player.GameSpeed
 import com.khumam.gbaduo.player.PixelMenuDialog
+import com.khumam.gbaduo.player.QuickMenuItem
+import com.khumam.gbaduo.player.QuickMenuItems
 import com.khumam.gbaduo.psp.PspSettings
 import java.awt.event.KeyEvent
 import java.io.File
@@ -44,8 +58,15 @@ enum class CompanionPlace(val label: String) {
 /** Which of the DS's screens are shown. */
 enum class DsLayout(val label: String) { BOTH("Both"), TOP("Top only"), BOTTOM("Bottom only") }
 
+/** The rewind screen: pictures of the last moments, and the one looked at. */
+class RewindChoice(val shots: List<RewindShot<RewindPicture>>) {
+    var at by mutableStateOf(shots.lastIndex)
+    fun move(by: Int) { at = (at + by).coerceIn(shots.indices) }
+    fun secondsAgo(index: Int) = (shots.last().frame - shots[index].frame) / 60f
+}
+
 /** A running game: what its windows show and what their keys do. UI thread, except where the emulator calls back. */
-class Session(private val game: Game, private val pack: PackManifest?) {
+class Session(val game: Game, private val pack: PackManifest?, val window: KeptWindow) {
     private val context = AppFiles.context
     private val prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
     private val console = game.platform.console
@@ -68,9 +89,39 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     private var noteUntil = 0L
     val popups = AchievementPopups()
 
-    var fullscreen by mutableStateOf(false)
-    var place by mutableStateOf(
-        CompanionPlace.entries.firstOrNull { it.name == prefs.getString("companion_place", null) } ?: CompanionPlace.AUTO)
+    var fullscreen by window::fullscreen
+    var place by mutableStateOf(savedPlace())
+        private set
+    val companionMode = CompanionSettings.mode(context)
+
+    // How the picture is drawn: the settings, which the menu changes too.
+    var color by mutableStateOf(ColorSettings.default(context))
+        private set
+    var aspect by mutableStateOf(AspectRatio.forConsole(AspectSettings.default(context), console))
+        private set
+    var integer by mutableStateOf(ScaleSettings.integer(context))
+        private set
+    var tilt by mutableStateOf(TiltShiftSettings.default(context))
+        private set
+    private var overlay = PerfOverlaySettings.default(context)
+    private val meter = PerfMeter()
+    /** The performance overlay's line. */
+    var performance by mutableStateOf<String?>(null)
+        private set
+
+    private fun readPicture() {
+        color = ColorSettings.default(context)
+        aspect = AspectRatio.forConsole(AspectSettings.default(context), console)
+        integer = ScaleSettings.integer(context)
+        tilt = TiltShiftSettings.default(context)
+        overlay = PerfOverlaySettings.default(context)
+        meter.reset()
+        performance = null
+    }
+
+    private val rewindSettings = RewindSettings.load(context)
+    /** The rewind screen, while it is open. */
+    var rewinding by mutableStateOf<RewindChoice?>(null)
         private set
     var dsLayout by mutableStateOf(DsLayout.entries.firstOrNull { it.name == prefs.getString("ds_layout", null) } ?: DsLayout.BOTH)
         private set
@@ -80,7 +131,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     /** Set when the player hid or showed the companion by hand; until the window changes shape. */
     private var shownByHand by mutableStateOf<Boolean?>(null)
     /** The DS has two screens of its own to fill a tall window with, so its companion waits to be asked for. */
-    val companionShown get() = hasPack && (shownByHand ?: (place != CompanionPlace.AUTO || (tall && !isDs)))
+    val companionShown get() = hasPack && (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs))))
     /** Only the game on a tall window: drawn sideways, the way to fill a tablet that is turned while it streams. */
     val sideways get() = hasPack && tall && !companionShown && !isDs
 
@@ -143,7 +194,11 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             when {
                 WideControl.handles(name) -> setWide(WideControl.next(emulator.wideMode, args))
                 WritePermissionControl.handles(name) -> SwingUtilities.invokeLater {
-                    if (emulator.hardcore) say("Packs can't change games in hardcore mode.") else askConsent()
+                    when {
+                        emulator.hardcore -> say("Packs can't change games in hardcore mode.")
+                        !CompanionSettings.allowWrites(context) -> say("Settings keep packs from changing games.")
+                        else -> askConsent()
+                    }
                 }
                 else -> emulator.call(name, args)
             }
@@ -154,7 +209,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             val answer = if (pack.canWriteMemory) consents.getString(consentKey, null) else null
             emulator.writePermission = when {
                 !pack.canWriteMemory -> WritePermission.NONE
-                emulator.hardcore -> WritePermission.OFF
+                emulator.hardcore || !CompanionSettings.allowWrites(context) -> WritePermission.OFF
                 answer == "yes" -> WritePermission.ALLOWED
                 answer == "no" -> WritePermission.DENIED
                 else -> WritePermission.ASK
@@ -186,7 +241,17 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     }
 
     fun say(text: String) { note = text; noteUntil = System.nanoTime() + 2_000_000_000L + text.length * 50_000_000L }
-    fun clearNote() { if (note != null && System.nanoTime() > noteUntil) note = null; popups.tick() }
+
+    private var ticks = 0
+    /** Twice a second. */
+    fun tick() {
+        if (note != null && System.nanoTime() > noteUntil) note = null
+        popups.tick()
+        if (overlay != PerfOverlay.OFF && ++ticks % 2 == 0) {
+            val cpu = ProcessHandle.current().info().totalCpuDuration().map { it.toMillis() }.orElse(0L)
+            performance = meter.sample(System.nanoTime(), emulator.framesRun, cpu, overlay)
+        }
+    }
 
     fun setRoom(width: Int, height: Int) { emulator.room = WideSize(width, height) }
 
@@ -235,42 +300,83 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     var onQuit = {}
 
     fun openMain(): Unit = open(MenuPage(title, buildList {
+        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
+        val free = !emulator.hardcore
         add("Resume" to ::close)
-        if (hasPack) add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
-        if (!emulator.hardcore) {
-            add("Save state" to ::openSave)
-            add("Load state" to ::openLoad)
+        if (hasPack && show(QuickMenuItem.COMPANION)) {
+            add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
+            add("Companion: ${place.label.lowercase()}" to ::openPlace)
         }
-        if (isDs) add("DS screens: ${dsLayout.label.lowercase()}" to ::openScreens)
-        if (hasPack) add("Companion: ${place.label.lowercase()}" to ::openPlace)
-        when (console) {
+        if (free && show(QuickMenuItem.SAVE_STATE)) add("Save state" to ::openSave)
+        if (free && show(QuickMenuItem.LOAD_STATE)) add("Load state" to ::openLoad)
+        if (free && rewindSettings.enabled && rewindSettings.screen) add("Rewind" to { close(); openRewind() })
+        if (isDs && show(QuickMenuItem.SCREEN_LAYOUT)) add("DS screens: ${dsLayout.label.lowercase()}" to ::openScreens)
+        if (show(QuickMenuItem.PERFORMANCE)) when (console) {
             Console.NDS -> add("DS picture" to { DsSettings.showMenu(context, ::openMain) })
             Console.PSX -> add("PS1 picture and emulator" to { PsxSettings.showMenu(context, ::openMain) })
             Console.N64 -> add("N64 graphics" to { N64Settings.showMenu(context, ::openMain) })
             Console.PSP -> add("PSP picture and performance" to { PspSettings.showMenu(context, ::openMain) })
             else -> Unit
         }
-        add("Shader: ${Shaders.of(console).displayName}" to { ShaderMenu(console, ::open, ::openMain, ::say) { shader.choose(it) }.show() })
-        if (console == Console.N64 && !emulator.hardcore) add("60 fps" to ::openSixty)
-        if (console == Console.PSX && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
-        if (!emulator.hardcore) {
-            add("Speed and rewind" to { openSpeed() })
-            add("Cheats" to { CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, ::openMain).show() })
-        }
-        add("RetroAchievements" to ::openAchievements)
-        add("Keys and buttons" to { openControls() })
-        add((if (fullscreen) "Leave full screen" else "Full screen") to { fullscreen = !fullscreen; close() })
-        add("Restart game" to { emulator.restart(); close() })
-        add("Quit" to { onQuit() })
+        add("Picture and shader" to { openPicture() })
+        if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)
+        if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
+        if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
+        if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, ::openMain).show() })
+        if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
+        add("Keys and buttons" to { ControlsMenu(console, controls, ::open, ::openMain) { capture = it }.show() })
+        add("Window and full screen" to { openWindow() })
+        if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
+        add("Exit game" to { onQuit() })
     }, back = ::close))
 
+    private fun openWindow(): Unit = open(MenuPage("Window and full screen", listOf(
+        (if (fullscreen) "Leave full screen" else "Full screen") to { fullscreen = !fullscreen; close() },
+        "Fill the screen, with a title bar" to { window.maximize(); close() },
+        "Large window" to { window.resize(0.85f, 0.85f); close() },
+        "Medium window" to { window.resize(0.6f, 0.6f); close() },
+        "Small window" to { window.resize(0.4f, 0.4f); close() },
+        "Left edge to right edge, half as high" to { window.resize(1f, 0.5f); close() },
+        "Top to bottom, half as wide" to { window.resize(0.5f, 1f); close() },
+        "Start games in full screen: ${if (KeptWindow.gamesFullscreen) "on" else "off"}" to { KeptWindow.gamesFullscreen = !KeptWindow.gamesFullscreen; openWindow() },
+        "Back" to ::openMain), 0, ::openMain, "Drag the window's edges for any other size: it is kept. F11 or Alt+Enter goes in and out of full screen."))
+
+    private fun openPicture(row: Int = 0) {
+        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
+        var at = row
+        val settings = Settings(::open, { readPicture(); openPicture(at) }, ::say)
+        val hidden = listOfNotNull("Tilt-shift blur".takeIf { !show(QuickMenuItem.TILT) }, "Integer scaling".takeIf { !show(QuickMenuItem.SCALING) })
+        val shaders = if (!show(QuickMenuItem.SHADER)) emptyList() else
+            listOf("Shader: ${Shaders.of(console).displayName}" to { ShaderMenu(console, ::open, { openPicture() }, ::say) { shader.choose(it) }.show() })
+        val rows = shaders + settings.pictureRows().filter { it.title !in hidden }.mapIndexed { i, it -> "${it.title}: ${it.value}" to { at = shaders.size + i; it.pick() } }
+        open(MenuPage("Picture", rows + ("Back" to ::openMain), row, ::openMain, "For every game."))
+    }
+
+    // ---- rewinding by picture
+
+    private fun openRewind() {
+        if (rewinding != null) return
+        emulator.paused = true
+        emulator.rewindShots { shots -> SwingUtilities.invokeLater {
+            if (shots == null) { say("Nothing to rewind to yet."); if (menu == null) emulator.paused = false }
+            else { held.clear(); padSpent = pad.pressed; publish(); rewinding = RewindChoice(shots) }
+        } }
+    }
+
+    fun closeRewind() { rewinding = null; padSpent = padSpent or pad.pressed; if (menu == null) emulator.paused = false; publish() }
+
+    fun playFromRewind() {
+        val shot = rewinding?.run { shots[at] } ?: return
+        emulator.rewindTo(shot) { ok -> SwingUtilities.invokeLater { if (!ok) say("Couldn't go back to that moment."); closeRewind() } }
+    }
 
     private fun openSave(): Unit = open(MenuPage("Save state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { save(slot) } }, back = ::openMain))
 
     private fun openLoad(): Unit = open(MenuPage("Load state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { load("$slot", "slot $slot") } } +
-        listOf(Emulator.UNDO_LOAD to "Undo the last load", Emulator.BEFORE_PACK to "Before pack changes")
+        listOf(Emulator.UNDO_LOAD to "Undo the last load", Emulator.AUTO to "Where you last left it", Emulator.BEFORE_PACK to "Before pack changes")
+            .filter { it.first != Emulator.UNDO_LOAD || QuickMenuItems.shown(context, QuickMenuItem.UNDO_LOAD) }
             .filter { emulator.stateTime(it.first) > 0 }.map { (slot, label) -> slotLabel(label, slot) to { load(slot, label.lowercase()) } } +
-        listOfNotNull(lastSaved?.takeIf { emulator.stateTime(Emulator.UNDO_SAVE) > 0 }?.let { slot ->
+        listOfNotNull(lastSaved?.takeIf { QuickMenuItems.shown(context, QuickMenuItem.UNDO_SAVE) && emulator.stateTime(Emulator.UNDO_SAVE) > 0 }?.let { slot ->
             "Undo the last save (slot $slot)" to { emulator.undoSave("$slot"); say("Slot $slot is as it was before."); close() }
         }), back = ::openMain))
 
@@ -300,6 +406,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             "Rewind memory: ${rewind.bufferMb} MB" to {
                 pickOne("Rewind memory", RewindSettings.BUFFER_SIZES, rewind.bufferMb, { "$it MB" }) { rewind(rewind.copy(bufferMb = it), 3) }
             },
+            "Rewind style: ${if (rewind.screen) "pick a picture" else "hold the button"}" to { rewind(rewind.copy(screen = !rewind.screen), 4) },
         ), row, ::openMain))
     }
 
@@ -353,23 +460,6 @@ class Session(private val game: Game, private val pack: PackManifest?) {
         }
     }
 
-    private fun openControls(row: Int = 0) {
-        val rows = controls.inputs.mapIndexed { i, input -> "${input.label}: ${controls.describe(input)}" to { openCapture(input, i) } }
-        open(MenuPage("Keys and buttons", rows + ("Back to how it was" to { controls.reset(); openControls() }), row, ::openMain,
-            "Pick one, then press the key or controller button for it. Kept for ${console.label} games."))
-    }
-
-    private fun openCapture(input: Input, row: Int) {
-        open(MenuPage(input.label, listOf("Leave it without one" to { controls.clear(input); openControls(row) }, "Cancel" to { openControls(row) }),
-            back = { openControls(row) }, text = "Press a key or a controller button."))
-        // The press that picked it is not the answer.
-        capture = { key, button ->
-            if (key != null) controls.setKey(input, key)
-            if (button != null) controls.setPad(input, button)
-            openControls(row)
-        }
-    }
-
     fun choose(next: CompanionPlace) {
         place = next
         shownByHand = null
@@ -409,6 +499,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
         // A held key repeats its press: everything but moving through a menu takes the first only.
         val first = down && heldKeys.add(code)
         if (!down) heldKeys.remove(code)
+        if (code == KeyEvent.VK_ENTER && event.isAltDown) { if (first) fullscreen = !fullscreen; return true }
         val page = menu
         if (page != null) {
             val waiting = capture
@@ -424,6 +515,17 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             }
             return true
         }
+        val choice = rewinding
+        if (choice != null) {
+            when {
+                !down -> Unit
+                code == KeyEvent.VK_LEFT -> choice.move(-1)
+                code == KeyEvent.VK_RIGHT -> choice.move(1)
+                code == KeyEvent.VK_ENTER || controls.forKey(code)?.id == "a" -> if (first) playFromRewind()
+                code == KeyEvent.VK_ESCAPE || controls.forKey(code)?.id in listOf("b", "rewind") -> if (first) closeRewind()
+            }
+            return true
+        }
         if (code == KeyEvent.VK_F11) { if (first) fullscreen = !fullscreen; return true }
         val input = controls.forKey(code) ?: return false
         if (first) { if (!act(input)) held += input } else if (!down) held -= input
@@ -436,6 +538,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
         when (input) {
             Input.MENU -> openMain()
             Input.COMPANION -> toggleCompanion()
+            Input.REWIND -> if (!rewindSettings.enabled) say("Rewind is off: turn it on in Settings.") else if (rewindSettings.screen) openRewind() else return false
             Input.SAVE -> if (emulator.hardcore) say("No save states in hardcore mode.") else save(1)
             Input.LOAD -> if (emulator.hardcore) say("No save states in hardcore mode.") else load("1", "slot 1")
             else -> return false
@@ -444,7 +547,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     }
 
     /** With a stick of its own the console gets the left stick as one; the others get it as the D-pad. */
-    private fun pressed(state: Pad.State) = if (console.hasStick && menu == null) state.pressed else state.pressed or state.leftAsPad
+    private fun pressed(state: Pad.State) = if (console.hasStick && menu == null && rewinding == null) state.pressed else state.pressed or state.leftAsPad
 
     private fun onPad(state: Pad.State) {
         val before = pressed(pad)
@@ -458,17 +561,21 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             if (waiting != null) {
                 padSpent = padSpent or now
                 waiting(null, Integer.lowestOneBit(new))
+            } else if (rewinding != null) {
+                padSpent = padSpent or now
+                val choice = rewinding!!
+                when {
+                    new and Pad.LEFT != 0 -> choice.move(-1)
+                    new and Pad.RIGHT != 0 -> choice.move(1)
+                    new and Pad.LEFT_BUTTON != 0 -> choice.move(-5)
+                    new and Pad.RIGHT_BUTTON != 0 -> choice.move(5)
+                    new and Pad.A != 0 -> playFromRewind()
+                    new and Pad.B != 0 -> closeRewind()
+                }
             } else if (page != null) {
                 padSpent = padSpent or now
-                when {
-                    new and Pad.UP != 0 -> page.move(-1)
-                    new and Pad.DOWN != 0 -> page.move(1)
-                    new and Pad.LEFT_BUTTON != 0 -> page.row = (page.row - 8).coerceAtLeast(0)
-                    new and Pad.RIGHT_BUTTON != 0 -> page.row = (page.row + 8).coerceAtMost(page.rows.size - 1)
-                    new and Pad.A != 0 -> page.pick()
-                    new and Pad.B != 0 -> page.back()
-                    new and Pad.START != 0 || controls.forPad(new).any { it == Input.MENU } -> close()
-                }
+                val closes = new and Pad.START != 0 || controls.forPad(new).any { it == Input.MENU }
+                if (closes) close() else page.onPad(new)
             } else controls.forPad(new).forEach { act(it) }
         }
         publish()
@@ -476,7 +583,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
 
     /** Hands the emulator everything held now. */
     private fun publish() {
-        val playing = !away && menu == null
+        val playing = !away && menu == null && rewinding == null
         val inputs = if (playing) held + controls.forPad(pressed(pad) and padSpent.inv()) else emptySet()
         emulator.keys = inputs.fold(0) { bits, input -> bits or input.bit }
         emulator.fastForward = Input.FAST_FORWARD in inputs
@@ -494,5 +601,12 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     /** The stylus on the DS's bottom screen, in its own pixels. */
     fun touch(x: Int, y: Int, down: Boolean) { if (NativeLibs.loaded == Console.NDS) NativeCore.setTouch(x.coerceIn(0, 255), y.coerceIn(0, 191), down) }
 
-    private companion object { const val SLOTS = 9 }
+    companion object {
+        private const val SLOTS = 9
+
+        fun savedPlace(): CompanionPlace {
+            val saved = AppFiles.context.getSharedPreferences("player", Context.MODE_PRIVATE).getString("companion_place", null)
+            return CompanionPlace.entries.firstOrNull { it.name == saved } ?: CompanionPlace.AUTO
+        }
+    }
 }

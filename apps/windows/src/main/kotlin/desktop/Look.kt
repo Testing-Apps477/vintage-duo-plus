@@ -38,6 +38,7 @@ object Look {
 
 fun Modifier.graphPaper() = drawBehind {
     drawRect(Color(Look.theme.cream))
+    if (Pixel.plainBackground) return@drawBehind
     val step = 24.dp.toPx()
     val line = Color(Look.theme.grid)
     var x = 0f

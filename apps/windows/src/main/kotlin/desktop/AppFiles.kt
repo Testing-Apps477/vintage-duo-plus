@@ -29,6 +29,9 @@ object AppFiles {
         "n64_performance" to mapOf("upscale" to "4x", "resolution" to "1920"),
         "psp_performance" to mapOf("resolution" to "4x", "anisotropic" to "16x", "filtering" to "best"),
         "psx_performance" to mapOf("resolution" to "2x", "swan_pgxp" to "on"),
+        "appearance" to mapOf("layout" to "grid"),
+        // A pack that wants to change a game asks first, once for each game.
+        "companion" to mapOf("allow_memory_writes" to true),
         "player" to mapOf("rewind" to true, "rewind_buffer_mb" to 256, "rewind_screen" to false, "ff_speed" to 10),
     ))
     val packsDir = File(home, "packs")
@@ -38,8 +41,14 @@ object AppFiles {
     /** A game taken out of its zip for a core that reads a file. */
     val unpacked = File(home, "unpacked")
 
+    /** Every game's saves and save states: here, or where the player moved them (a synced folder, another drive). */
+    var saves: File
+        get() = places.getString("saves", null)?.let(::File) ?: File(home, "saves")
+        set(value) = places.edit().putString("saves", value.path).apply()
+    private val places by lazy { context.getSharedPreferences("folders", Context.MODE_PRIVATE) }
+
     /** A game's own folder for its save and save states, by checksum so a renamed ROM keeps them. */
-    fun saveFolder(crc32: Long) = File(home, "saves/%08x".format(crc32))
+    fun saveFolder(crc32: Long) = File(saves, "%08x".format(crc32))
 }
 
 data class Game(val file: File, val title: String, val gameCode: String, val platform: Platform, val crc32: Long,
@@ -47,8 +56,9 @@ data class Game(val file: File, val title: String, val gameCode: String, val pla
                 val discs: List<File> = listOf(file)) {
     /** The pack picked for this game, or the first installed one made for it. */
     fun pack(): PackManifest? {
-        val matching = AppFiles.packs.matching(gameCode, crc32)
-        return AppFiles.assignments.get(file.name)?.let(AppFiles.packs::byId) ?: matching.firstOrNull()
+        val picked = AppFiles.assignments.get(file.name)
+        if (picked == Packs.NONE) return null
+        return picked?.let(AppFiles.packs::byId) ?: Packs.matching(this).firstOrNull()
     }
 }
 

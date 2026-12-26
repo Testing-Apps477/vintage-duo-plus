@@ -7,6 +7,7 @@ on:
     branches: [main, windows-app]
     paths:
       - 'apps/windows/**'
+      - 'plus/**'   # its companion packs come inside the program
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
   workflow_call:
@@ -152,5 +153,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           $tag = $env:TAG
+          # A change to the phone app too makes a release of its own and builds these for it.
+          if (-not $tag -and (gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename' | Select-String '^apps/vintage/')) { exit 0 }
           if (-not $tag) { $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][0]' }
           gh release upload $tag download\Vintage-Duo-Plus-Windows-Setup.exe download\Vintage-Duo-Plus-Windows.zip --clobber
