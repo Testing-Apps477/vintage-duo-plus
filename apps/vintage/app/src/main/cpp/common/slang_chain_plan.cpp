@@ -3,13 +3,20 @@
 #include "slang_chain.h"
 
 #include <fstream>
+#ifdef _WIN32
+#include <filesystem>
+#endif
 #include <sstream>
 
 namespace {
 
 ReadFile diskReader(const std::string& root) {
     return [root](const std::string& path, std::string* out) {
+#ifdef _WIN32
+        std::ifstream in(std::filesystem::u8path(root + "/" + path), std::ios::binary);
+#else
         std::ifstream in(root + "/" + path, std::ios::binary);
+#endif
         if (!in) return false;
         std::stringstream ss;
         ss << in.rdbuf();
