@@ -7,6 +7,10 @@ New-Item "$Work\old" -ItemType Directory -Force | Out-Null
 $env:VINTAGE_DUO_HOME = "$Work\hôme folder"
 $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][]' | Where-Object {
     (gh release view $_ --json assets --jq '.assets[].name') -contains 'Vintage-Duo-Plus-Windows-Setup.exe' } | Select-Object -First 1
+if ((gh release view $tag --json assets --jq '.assets[].label') -contains "Vintage-Duo-Plus-Windows-Setup.exe ($Version)") {
+    Write-Host "$Version is the released version already"
+    exit 0
+}
 gh release download $tag --pattern 'Vintage-Duo-Plus-Windows*' --dir "$Work\old"
 
 function Get-Version($Folder) { [regex]::Match((Get-Content "$Folder\app\Vintage Duo Plus.cfg" -Raw), 'app-version=([\d.]+)').Groups[1].Value }
