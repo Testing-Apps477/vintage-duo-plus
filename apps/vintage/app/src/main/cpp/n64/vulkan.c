@@ -211,8 +211,9 @@ bool n64vk_up(const struct retro_hw_render_context_negotiation_interface_vulkan*
     }
     struct retro_vulkan_context context;
     memset(&context, 0, sizeof(context));
+    const VkPhysicalDeviceFeatures none = {0}; /* the core reads what is asked for without a look at NULL */
     if (!negotiation->create_device(&context, vk.instance, gpu, VK_NULL_HANDLE, vkGetInstanceProcAddr,
-                                    NULL, 0, NULL, 0, NULL)) {
+                                    NULL, 0, NULL, 0, &none)) {
         LOGE("the core could not make its Vulkan device");
         n64vk_down();
         return false;

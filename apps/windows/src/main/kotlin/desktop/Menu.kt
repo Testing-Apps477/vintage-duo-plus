@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +48,19 @@ class MenuPage(
     var row by mutableStateOf(focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
 
     fun move(by: Int) { if (rows.isNotEmpty()) row = (row + by).mod(rows.size) }
+    /** For a window without a game, which has the keys to itself. */
+    fun onKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        when (event.key) {
+            Key.DirectionUp -> move(-1)
+            Key.DirectionDown -> move(1)
+            Key.Enter -> pick()
+            Key.Escape -> back()
+            else -> return false
+        }
+        return true
+    }
+
     fun pick() { rows.getOrNull(row)?.second?.invoke() }
 }
 

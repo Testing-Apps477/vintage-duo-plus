@@ -109,19 +109,26 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     /** For this pack as it is now, in this game: an updated pack asks again. */
     private val consentKey by lazy { "%s %08x %s".format(pack!!.id, game.crc32, PackFingerprint.of(File(AppFiles.packsDir, pack.id))) }
 
+    /** Any thread: the emulator's, or the shader's. */
+    private fun present(next: Frame) {
+        newest.getAndSet(next)?.close() ?: SwingUtilities.invokeLater {
+            newest.getAndSet(null)?.let { fresh ->
+                frame = fresh
+                // What was drawn just now may still be on its way to the screen.
+                shown += fresh
+                if (shown.size > 4) shown.removeFirst().close()
+            }
+        }
+    }
+
+    private val shader = Shader(::present) { SwingUtilities.invokeLater { say(it) } }
+    /** Set by the window: how big one screen of the game is drawn, for the shader to draw it that size. */
+    fun setDrawn(width: Int, height: Int) = shader.setSize(width, height)
+
     /** The emulation thread. */
     private val emulator = Emulator(
         game, pack,
-        onFrame = { next ->
-            newest.getAndSet(next)?.close() ?: SwingUtilities.invokeLater {
-                newest.getAndSet(null)?.let { fresh ->
-                    frame = fresh
-                    // What was drawn just now may still be on its way to the screen.
-                    shown += fresh
-                    if (shown.size > 4) shown.removeFirst().close()
-                }
-            }
-        },
+        onFrame = { next -> if (!shader.takes(next)) present(next) },
         onSnapshot = { SwingUtilities.invokeLater { controller.update(it) } },
         onActionResult = { SwingUtilities.invokeLater { controller.applyScriptResult(it) } },
         onConsentNeeded = { SwingUtilities.invokeLater { askConsent() } },
@@ -162,6 +169,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     }
 
     fun start() {
+        shader.choose(Shaders.of(console))
         RetroAchievements.init(context)
         RetroAchievements.addGameListener(popups)
         emulator.start()
@@ -172,6 +180,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     fun end() {
         emulator.ending = true
         emulator.join(8_000)
+        shader.end()
     }
 
     fun say(text: String) { note = text; noteUntil = System.nanoTime() + 2_000_000_000L + text.length * 50_000_000L }
@@ -239,6 +248,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             Console.PSP -> add("PSP picture and performance" to { PspSettings.showMenu(context, ::openMain) })
             else -> Unit
         }
+        add("Shader: ${Shaders.of(console).displayName}" to { ShaderMenu(console, ::open, ::openMain, ::say) { shader.choose(it) }.show() })
         if (console == Console.N64 && !emulator.hardcore) add("60 fps" to ::openSixty)
         if (console == Console.PSX && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (!emulator.hardcore) {

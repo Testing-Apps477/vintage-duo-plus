@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.khumam.gbaduo.emu.Console
@@ -88,7 +89,7 @@ fun Companion(session: Session) {
 
 /** Width over height, as the console's screen showed the game. */
 private fun gameAspect(session: Session): Float = Console.current.displayAspect
-    ?: session.frame?.main?.let { it.width.toFloat() / it.height }
+    ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
 /** A picture and where it goes in the game's room. */
@@ -96,6 +97,7 @@ private class Placed(val picture: Picture, val at: Rect, val touch: Boolean)
 
 /** The console's own pixels: drawn sharp. Anything finer (a 3D console at several times its resolution) is drawn smooth. */
 private fun sampling(picture: Picture, at: Rect): SamplingMode = when {
+    picture.width == at.width.toInt() -> SamplingMode.DEFAULT // a shader drew it for this size
     picture.width > at.width -> FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
     picture.width > Console.current.frameWidth * 2 || Console.current.drawnByGpu -> SamplingMode.LINEAR
     else -> SamplingMode.DEFAULT
@@ -139,7 +141,12 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
 @Composable
 private fun GamePicture(session: Session, modifier: Modifier) {
     // Without a keyboard (a tablet streaming the PC), a tap on the game is the way to the menu; on the DS's bottom screen it is the stylus.
-    Canvas(modifier.onSizeChanged { session.setRoom(it.width, it.height) }.pointerInput(session) {
+    var room by remember { mutableStateOf(IntSize.Zero) }
+    session.frame?.let { frame ->
+        val at = place(session, frame, Size(room.width.toFloat(), room.height.toFloat())).first().at
+        LaunchedEffect(at.size) { session.setDrawn(at.width.toInt(), at.height.toInt()) }
+    }
+    Canvas(modifier.onSizeChanged { room = it; session.setRoom(it.width, it.height) }.pointerInput(session) {
         awaitEachGesture {
             val down = awaitFirstDown()
             val room = Size(size.width.toFloat(), size.height.toFloat())

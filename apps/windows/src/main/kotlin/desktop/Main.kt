@@ -55,8 +55,12 @@ private fun library() = application {
         packs = matched
     }
     LaunchedEffect(Unit) { refresh() }
+    var menu by remember { mutableStateOf<MenuPage?>(null) }
+    val settings = remember { Settings({ menu = it }, { message = it }) { scope.launch { refresh() } } }
+    remember { android.widget.Toast.show = { message = it } }
 
-    Window(::exitApplication, rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition(Alignment.Center)), title = "Vintage Duo Plus") {
+    Window(::exitApplication, rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition(Alignment.Center)), title = "Vintage Duo Plus",
+        onPreviewKeyEvent = { event -> menu?.onKey(event) ?: false }) {
         LibraryScreen(
             games, packs, message,
             onAddFolder = {
@@ -77,6 +81,7 @@ private fun library() = application {
                     }
                 }
             },
+            onSettings = { settings.show() },
             onGetPack = { game ->
                 scope.launch {
                     message = "Looking for a pack for ${game.title}…"
@@ -86,6 +91,7 @@ private fun library() = application {
             },
             onPlay = { game -> launchPlayer(game.file); message = "Playing ${game.title}" },
         )
+        menu?.let { MenuWindow(it, onOutside = it.back) }
     }
 }
 

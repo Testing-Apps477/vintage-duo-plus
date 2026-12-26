@@ -37,6 +37,7 @@ fun LibraryScreen(
     message: String?,
     onAddFolder: () -> Unit,
     onImportPack: () -> Unit,
+    onSettings: () -> Unit,
     onGetPack: (Game) -> Unit,
     onPlay: (Game) -> Unit,
 ) {
@@ -61,6 +62,8 @@ fun LibraryScreen(
             PixelButton("Add game folder", onClick = onAddFolder)
             Spacer(Modifier.width(10.dp))
             PixelButton("Import pack", onClick = onImportPack)
+            Spacer(Modifier.width(10.dp))
+            PixelButton("Settings", onClick = onSettings)
         }
         Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val present = games.orEmpty().map { it.platform }.distinct().sortedBy { it.ordinal }
@@ -75,7 +78,7 @@ fun LibraryScreen(
                     Label(
                         when {
                             games == null -> "Reading your games…"
-                            games.isEmpty() -> "Pick Add game folder and choose where your games are.\nGBA, GB, GBC, SNES and NES, zipped or not."
+                            games.isEmpty() -> "Pick Add game folder and choose where your games are.\nGBA, GB, GBC, SNES, NES, N64 and DS, zipped or not,\nand PlayStation and PSP discs (.chd, .cue, .pbp, .iso, .cso)."
                             else -> "No game matches."
                         },
                         Modifier.align(Alignment.Center), align = TextAlign.Center, size = 15.sp, color = Look.theme.inkSoft)
@@ -177,4 +180,5 @@ private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, onClick: 
 
 private val SYSTEM_NAMES = mapOf(
     Platform.GBA to "GAME BOY ADVANCE", Platform.GBC to "GAME BOY COLOR", Platform.GB to "GAME BOY",
-    Platform.SNES to "SUPER NINTENDO", Platform.NES to "NINTENDO")
+    Platform.SNES to "SUPER NINTENDO", Platform.NES to "NINTENDO",
+    Platform.N64 to "NINTENDO 64", Platform.NDS to "NINTENDO DS", Platform.PSX to "PLAYSTATION", Platform.PSP to "PSP")

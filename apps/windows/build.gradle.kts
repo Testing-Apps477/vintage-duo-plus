@@ -25,6 +25,8 @@ val shared = listOf(
     "disc/{DiscFiles,Bios,PsxEmulator,PsxSettings,PsxTextures}.kt",
     "psp/{PspDisc,PspSaves,PspSettings}.kt",
     "storage/GameSettings.kt",
+    "emu/{ShaderChoice,ShaderLibrary,ShaderPreset}.kt",
+    "emu/shaderlib/*.kt",
     "player/{GameSpeed,FastForwardSpeed}.kt",
     "cheats/{CheatList,CheatSession,ChtFile,RetroArchCheats}.kt",
     "achievements/{RetroAchievements,RaNative,HardcoreMode,AchievementSets}.kt",

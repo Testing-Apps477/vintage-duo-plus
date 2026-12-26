@@ -48,8 +48,8 @@ endif()
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
-# Android's system libraries, by the names the consoles link. The shader chain isn't in the desktop build yet.
-foreach(name android log vdp_slang slang_toolchain GLESv3)
+# Android's system libraries, by the names the consoles link. The shader chain is a library of its own here (vdp_shade).
+foreach(name android log vdp_slang GLESv3)
     add_library(${name} INTERFACE)
 endforeach()
 if(WIN32)
@@ -108,7 +108,18 @@ foreach(console gba snes nes nds psx n64 psp)
     endif()
 endforeach()
 
+# Shaders: the phone app's chain, off screen.
+include("${CPP_DIR}/slang_toolchain.cmake")
+set(shade_sources shade.cpp)
+foreach(name source preset translate chain_plan chain jni)
+    list(APPEND shade_sources "${CPP_DIR}/common/slang_${name}.cpp")
+endforeach()
+add_library(vdp_shade SHARED ${shade_sources})
+target_include_directories(vdp_shade PRIVATE "${CPP_DIR}/common")
+target_link_libraries(vdp_shade slang_toolchain GLESv3 EGL)
+
 if(WIN32)
+    set_target_properties(vdp_shade PROPERTIES PREFIX "")
     target_compile_options(vdp_disc PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/shim-win/files.h")
     target_link_libraries(vdp_disc vdp_win)
     set_target_properties(vdp_disc PROPERTIES PREFIX "")
