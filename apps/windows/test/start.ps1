@@ -26,3 +26,25 @@ if ($middle.G -lt 120 -or $middle.R -gt $middle.G -or $middle.B -gt $middle.G) {
 $null = $window.CloseMainWindow()
 if (-not $game.WaitForExit(15000)) { throw 'The program kept running after its window closed' }
 Write-Host 'The program ended with the game'
+
+# The library opening in full screen: no frame, and as big as the screen. Then Alt+F4, and the same again.
+Add-Type 'using System; using System.Runtime.InteropServices; public class Win { public struct Box { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Box box);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window); }'
+New-Item "$env:VINTAGE_DUO_HOME\settings" -ItemType Directory -Force | Out-Null
+Set-Content "$env:VINTAGE_DUO_HOME\settings\windows.json" '{"library.fullscreen": true}'
+foreach ($time in 'first', 'second') {
+    $library = Start-Process $Program -PassThru
+    Start-Sleep 12
+    $window = Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    if (-not $window) { throw "The library did not open the $time time" }
+    $box = New-Object Win+Box
+    $null = [Win]::GetWindowRect($window.MainWindowHandle, [ref] $box)
+    $framed = [Win]::GetWindowLong($window.MainWindowHandle, -16) -band 0xC00000
+    if ($framed -or $box.Left -or $box.Top -or $box.Right -ne $screen.Width -or $box.Bottom -ne $screen.Height) { throw "The library isn't in full screen: $($box.Left) $($box.Top) $($box.Right) $($box.Bottom), frame $framed" }
+    $null = [Win]::SetForegroundWindow($window.MainWindowHandle)
+    [System.Windows.Forms.SendKeys]::SendWait('%{F4}')
+    if (-not $library.WaitForExit(15000)) { throw 'The library kept running after Alt+F4' }
+}
+Write-Host 'The library opens in full screen every time'
