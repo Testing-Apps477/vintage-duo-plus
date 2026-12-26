@@ -86,7 +86,7 @@ jobs:
         run: |
           # Hours since December 2026: always more than the last one, as Windows wants of a version.
           $build = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalHours)
-          .\gradlew.bat createDistributable packageExe --no-daemon "-Pbuild=$build"
+          .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramBuild=$build"
       - name: Start it with a test game
         run: |
           python test\make_test_rom.py "$env:RUNNER_TEMP\Tést game.nes"

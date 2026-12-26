@@ -88,7 +88,7 @@ compose.desktop.application {
         modules("java.instrument", "jdk.unsupported", "jdk.crypto.ec", "jdk.charsets")
         targetFormats(TargetFormat.Exe)
         packageName = "Vintage Duo Plus"
-        packageVersion = "1.0.${findProperty("build") ?: 0}"
+        packageVersion = "1.0.${findProperty("programBuild") ?: 0}"
         description = "Vintage Duo Plus"
         vendor = "Vintage Duo Plus"
         windows {
