@@ -9,6 +9,7 @@ enum class Platform(val id: String, val label: String) {
     NDS("nds", "DS"),
     PSX("psx", "PS1"),
     N64("n64", "N64"),
+    PSP("psp", "PSP"),
     ;
 
     /** The system whose core runs this platform's games. */
@@ -19,6 +20,7 @@ enum class Platform(val id: String, val label: String) {
         NDS -> com.khumam.gbaduo.emu.Console.NDS
         PSX -> com.khumam.gbaduo.emu.Console.PSX
         N64 -> com.khumam.gbaduo.emu.Console.N64
+        PSP -> com.khumam.gbaduo.emu.Console.PSP
     }
 
     companion object {
@@ -64,6 +66,8 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
             in NES_EXTENSIONS -> Platform.NES
             in NDS_EXTENSIONS -> Platform.NDS
             in N64_EXTENSIONS -> Platform.N64
+            "cso" -> Platform.PSP
+            // .iso, .chd and .pbp may be PSP games too: only their contents tell (PspDisc).
             in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS -> Platform.PSX
             else -> null
         }
@@ -86,6 +90,7 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
                     val title = ascii(big, 0x20, 20)
                     return RomHeader(Platform.N64, title.ifBlank { fileName.substringBeforeLast('.') }, ascii(big, 0x3B, 4))
                 }
+                "cso" -> return RomHeader(Platform.PSP, com.khumam.gbaduo.disc.DiscFiles.stem(fileName).ifBlank { fileName }, "")
                 // A PS1 disc has no cartridge header: the file name gives the title (the serial comes from the disc).
                 in com.khumam.gbaduo.disc.DiscFiles.DISC_EXTENSIONS ->
                     return RomHeader(Platform.PSX, com.khumam.gbaduo.disc.DiscFiles.title(fileName).ifBlank { fileName }, "")

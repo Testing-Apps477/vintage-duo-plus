@@ -42,9 +42,14 @@ internal class TouchControlView(
 
     private val psx get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX
     private val n64 get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.N64
+    /** The PlayStation's shapes on the buttons instead of letters. */
+    private val shapes get() = psx || com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSP
 
-    /** N64: the D-pad's place holds the analog stick; where the thumb is, -1..1 on each axis (y down). */
-    private val stick get() = n64 && control == Control.DPAD
+    /**
+     * N64: the D-pad's place holds the analog stick. PSP: the stick has a place of its own beside the D-pad. Where the
+     * thumb is, -1..1 on each axis (y down).
+     */
+    private val stick get() = control == Control.STICK || (n64 && control == Control.DPAD)
     private var stickPointer = -1
     private var stickX = 0f
     private var stickY = 0f
@@ -62,7 +67,8 @@ internal class TouchControlView(
         isFocusable = false
         contentDescription = when (control) {
             Control.DPAD -> if (n64) "Analog stick" else "D-pad"
-            Control.FACE -> if (psx) "Triangle, Circle, Cross and Square" else if (n64) "A, B and the C buttons" else "A and B"
+            Control.STICK -> "Analog stick"
+            Control.FACE -> if (shapes) "Triangle, Circle, Cross and Square" else if (n64) "A, B and the C buttons" else "A and B"
             Control.L -> if (psx) "L2 and L1" else if (n64) "L and Z" else "L"
             Control.R -> if (psx) "R1 and R2" else "R"
             Control.QUICK_SAVE -> "Quick save"
@@ -168,7 +174,7 @@ internal class TouchControlView(
             Control.R -> if (psx && x >= width / 2f) GbaKeys.R2 else GbaKeys.R
             Control.SELECT -> if (n64) 0 else GbaKeys.SELECT
             Control.START -> GbaKeys.START
-            Control.MENU, Control.QUICK_SAVE, Control.QUICK_LOAD, Control.FAST_FORWARD, Control.THEME, Control.SWAP -> 0
+            Control.STICK, Control.MENU, Control.QUICK_SAVE, Control.QUICK_LOAD, Control.FAST_FORWARD, Control.THEME, Control.SWAP -> 0
         }
     }
 
@@ -182,6 +188,7 @@ internal class TouchControlView(
         super.onDraw(canvas)
         val unit = min(width.toFloat(), height.toFloat())
         when (control) {
+            Control.STICK -> analogStick(canvas, unit)
             Control.DPAD -> if (n64) analogStick(canvas, unit) else dpad(canvas, unit)
             Control.FACE -> for ((bit, rect) in faceButtons()) {
                 val nes = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.NES
@@ -193,7 +200,7 @@ internal class TouchControlView(
                     GbaKeys.Y -> "◀" to SingleScreenSkin.YELLOW
                     GbaKeys.R3 -> "▶" to SingleScreenSkin.YELLOW
                     else -> "▼" to SingleScreenSkin.YELLOW
-                } else if (psx) when (bit) {
+                } else if (shapes) when (bit) {
                     GbaKeys.A -> "○" to SingleScreenSkin.RED
                     GbaKeys.B -> "✕" to SingleScreenSkin.BLUE
                     GbaKeys.X -> "△" to SingleScreenSkin.GREEN
@@ -269,7 +276,7 @@ internal class TouchControlView(
         }
     }
 
-    /** The N64's analog stick: a round well with the stick's cap where the thumb holds it. */
+    /** The analog stick: a round well with the stick's cap where the thumb holds it. */
     private fun analogStick(canvas: Canvas, unit: Float) {
         val cx = width / 2f
         val cy = height / 2f
@@ -288,7 +295,7 @@ internal class TouchControlView(
         paint.color = if (darkTheme) Color.rgb(100, 105, 110) else Color.rgb(146, 151, 152)
         canvas.drawCircle(cx, cy, well, paint)
         val cap = unit * .2f
-        val reach = unit * .36f
+        val reach = unit * .28f // the cap stays inside the view, though the thumb goes further
         val kx = cx + stickX * reach
         val ky = cy + stickY * reach
         paint.style = Paint.Style.FILL

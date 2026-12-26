@@ -49,18 +49,20 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
 
     private val console = com.khumam.gbaduo.emu.Console.current
     private val psx = console == com.khumam.gbaduo.emu.Console.PSX
-    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES || console == com.khumam.gbaduo.emu.Console.NDS || psx
+    /** The PlayStation's shapes instead of letters. */
+    private val shapes = psx || console == com.khumam.gbaduo.emu.Console.PSP
+    private val diamond = console == com.khumam.gbaduo.emu.Console.SNES || console == com.khumam.gbaduo.emu.Console.NDS || shapes
 
     // The SNES diamond: X on top, A right, B bottom, Y left. The GBA and NES: B and A side by side, A higher.
     private val faceR = if (diamond) r * 0.82f else r
     private val faceStep = r * 1.3f
     private val faceX = width - margin - faceStep - faceR
-    val a = if (diamond) Round(GbaKeys.A, if (psx) "○" else "A", faceX + faceStep, dpadY, faceR)
+    val a = if (diamond) Round(GbaKeys.A, if (shapes) "○" else "A", faceX + faceStep, dpadY, faceR)
         else Round(GbaKeys.A, "A", width - margin - r, dpadY - r * 0.75f, r)
-    val b = if (diamond) Round(GbaKeys.B, if (psx) "✕" else "B", faceX, dpadY + faceStep, faceR)
+    val b = if (diamond) Round(GbaKeys.B, if (shapes) "✕" else "B", faceX, dpadY + faceStep, faceR)
         else Round(GbaKeys.B, "B", width - margin - r * 3.4f, dpadY + r * 0.75f, r)
-    val xButton = Round(GbaKeys.X, if (psx) "△" else "X", faceX, dpadY - faceStep, faceR)
-    val yButton = Round(GbaKeys.Y, if (psx) "□" else "Y", faceX - faceStep, dpadY, faceR)
+    val xButton = Round(GbaKeys.X, if (shapes) "△" else "X", faceX, dpadY - faceStep, faceR)
+    val yButton = Round(GbaKeys.Y, if (shapes) "□" else "Y", faceX - faceStep, dpadY, faceR)
     private val face = if (diamond) listOf(a, b, xButton, yButton) else listOf(a, b)
     val menu = Round(MENU, "≡", margin + r * 0.7f, margin + r * 1.5f + r * 0.6f + 12f * density, r * 0.6f)
 

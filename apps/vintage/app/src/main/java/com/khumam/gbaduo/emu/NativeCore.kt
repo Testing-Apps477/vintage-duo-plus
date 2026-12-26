@@ -4,7 +4,8 @@ import java.nio.ByteBuffer
 
 /**
  * Thin JNI wrapper around the loaded console's native core: mGBA for GBA, GB and GBC, snes9x or FCEUmm (through
- * libretro) for SNES and NES, melonDS for the DS, PCSX ReARMed (through libretro) for the PS1. Which one is [Console.current] when this is first touched (see
+ * libretro) for SNES and NES, melonDS for the DS, PCSX ReARMed (through libretro) for the PS1,
+ * Mupen64Plus-Next for the N64 and PPSSPP for the PSP (both through libretro). Which one is [Console.current] when this is first touched (see
  * [NativeLibs]). One loaded game at a time (process-global). The game's layout size is [Console.frameWidth] x
  * [Console.frameHeight]. Calls marked DS exist only in the DS library, PS1 only in the PS1 library; DS/PS1 in both.
  */
@@ -27,6 +28,10 @@ object NativeCore {
      * [systemDir] may hold the player's own bios7.bin, bios9.bin and firmware.bin (see DsBios); without them melonDS's
      * free BIOS runs and the game boots directly. [crc32] is the ROM's identity (0: worked out from the ROM), which
      * packs, cheats and [crc32] report. False when the core can't run it.
+     *
+     * PSP: the game at [romPath] (a file the core reads as it plays), [savePath] the folder that is its memory stick
+     * (see PspSaves) and [systemDir] the one with PPSSPP's own files (see PspSystem). Returns once the game has
+     * started, a few seconds for a big one.
      */
     external fun loadFile(romPath: String, savePath: String, systemDir: String, crc32: Long): Boolean
 
@@ -43,13 +48,13 @@ object NativeCore {
     /** PS1 and N64: whether the last [runFrame] drew a new picture (false for a repeated one). */
     external fun framePresented(): Boolean
 
-    /** N64: a number that changes with each new picture in the video buffer (the same number, the same picture). */
+    /** N64 and PSP: a number that changes with each new picture in the video buffer (the same number, the same picture). */
     external fun pictureSerial(): Int
 
-    /** N64: how many game frames ago the picture in the video buffer was drawn (it comes back from the GPU late). */
+    /** N64 and PSP: how many game frames ago the picture in the video buffer was drawn (it comes back from the GPU late). */
     external fun pictureAge(): Int
 
-    /** DS and N64, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
+    /** DS, N64 and PSP, emu thread: the next [runFrame] isn't shown (a fast-forwarded frame), so its picture isn't read back. */
     external fun skipNextReadback()
 
     /** DS, any thread: the stylus on the bottom screen at ([x], [y]) in DS pixels (0-255, 0-191) while [down]. */
@@ -61,7 +66,7 @@ object NativeCore {
     /**
      * DS/PS1: sets a core option. PS1: a `pcsx_rearmed_*` or `swanstation_*` name (see PsxSettings); null goes back to the core's
      * default. DS (see DsSettings): "renderer" software|opengl, "scale" 1-8, "better_polygons", "threaded",
-     * "jit" (from the next game) and "interpolation" on|off. Any thread, with or without a game: a running game picks
+     * "jit" (from the next game) and "interpolation" on|off. PSP: a `ppsspp_*` name (see PspSettings). Any thread, with or without a game: a running game picks
      * it up at its next frame.
      */
     external fun setOption(key: String, value: String?)
@@ -94,7 +99,7 @@ object NativeCore {
     /** PS1, any thread: how many pictures the dump has saved so far; -1 when it can't write to its folder. */
     external fun textureDumpCount(): Int
 
-    /** N64, any thread: stick [stick] (0 the control stick, 1 the C buttons) at [x], [y] in -1..1, y down. */
+    /** N64 and PSP, any thread: stick [stick] (0 the analog stick, 1 the N64's C buttons) at [x], [y] in -1..1, y down. */
     external fun setAnalog(stick: Int, x: Float, y: Float)
 
     /** DS: what renders now: 0 the software renderer, else the OpenGL renderer's scale (1-8). */
@@ -185,7 +190,7 @@ object NativeCore {
     /** Between frames: the rate [audio] delivers samples at (the speaker's rate, nudged by AudioOut's rate control). */
     external fun setAudioRate(rate: Double)
 
-    /** DS: Linux thread ids of the core's own helper threads running now (the software 3D renderer's); see FrameHint. */
+    /** DS and PSP: Linux thread ids of the core's own helper threads running now (the DS's software 3D renderer, the PSP itself); see FrameHint. */
     external fun workerThreads(): IntArray
 
     /** Restarts the loaded game, like the console's reset button. The save file is kept. */
@@ -313,4 +318,12 @@ object NativeDisc {
 
     /** The serial ("SLUS-00892") of the disc at [path] (.cue, .chd, .iso, .pbp, or an .m3u's first disc); null if none. Blocking. */
     @JvmStatic external fun serial(path: String): String?
+
+    /** Opens the .chd at [path] to read what is on the disc (see PspDisc); 0 when it can't be. Close it with [chdClose]. */
+    @JvmStatic external fun chdOpen(path: String): Long
+
+    /** Up to [length] of the disc's bytes at [position] (2048 to a sector) into [out]; how many, 0 or less at the end. */
+    @JvmStatic external fun chdRead(handle: Long, position: Long, out: ByteArray, offset: Int, length: Int): Int
+
+    @JvmStatic external fun chdClose(handle: Long)
 }

@@ -108,6 +108,8 @@ class RomLibrary(private val context: Context) {
                     val serial = com.khumam.gbaduo.emu.NativeDisc.serial(mount.firstDisc)
                     com.khumam.gbaduo.disc.DiscFiles.identityCrc32(serial, mount.listed.title)
                 }
+            } else if (entry.platform == Platform.PSP) {
+                com.khumam.gbaduo.psp.PspDisc.identityCrc32(entry.gameCode, entry.fileName)
             } else context.contentResolver.openInputStream(uri)?.use { RomArchive.crc32(entry.fileName, it.buffered(256 * 1024)) }
         }.getOrNull() ?: return null
         index.put(key, entry.size, entry.lastModified, crc)
@@ -137,7 +139,7 @@ class RomLibrary(private val context: Context) {
     fun createPatchedCopy(entry: RomEntry, patchName: String, patch: ByteArray): String {
         val uri = entry.uri ?: throw java.io.IOException("No file for ${entry.fileName}")
         // A disc is hundreds of megabytes: PCSX ReARMed applies .ppf patches itself, nothing is rewritten here.
-        if (entry.platform == Platform.PSX) throw java.io.IOException("Discs can't be patched here yet")
+        if (entry.platform == Platform.PSX || entry.platform == Platform.PSP) throw java.io.IOException("Discs can't be patched here yet")
         val rom = context.contentResolver.openInputStream(uri)?.use { RomArchive.readRom(entry.fileName, it) }
             ?: throw java.io.IOException("Could not read ${entry.fileName}")
         val patched = RomPatch.apply(rom.bytes, patch, patchName)
@@ -163,11 +165,35 @@ class RomLibrary(private val context: Context) {
         }
     }
 
-    /** A library file as its folder's children query describes it; [title] is a disc's (see DiscFiles), null for a ROM. */
-    private class RomFile(val uri: Uri, val name: String, val size: Long, val lastModified: Long, val title: String? = null)
+    /**
+     * A library file as its folder's children query describes it; [title] is a disc's (see DiscFiles), null for a ROM.
+     * [psp]: the disc is a PSP game, this one.
+     */
+    private class RomFile(val uri: Uri, val name: String, val size: Long, val lastModified: Long, val title: String? = null,
+                          val psp: RomIndex.Header? = null)
 
     /**
-     * Every ROM and zip, and each folder's PS1 discs as [com.khumam.gbaduo.disc.DiscFiles.select] lists them: a game's
+     * The PSP game in [file], or null for a PS1 disc. Both come as .iso, .chd and .pbp, so a new or changed file is
+     * opened to see which it is; [index] keeps the answer.
+     */
+    private fun pspGame(file: RomFile): RomIndex.Header? {
+        if (!com.khumam.gbaduo.psp.PspDisc.maybePsp(file.name)) return null
+        val key = file.uri.toString()
+        val known = index.header(key, file.size, file.lastModified) ?: run {
+            val info = com.khumam.gbaduo.psp.PspDisc.open(context, file.uri, file.name)
+            // The file's name is the title shown (as for the other discs): its own is often shouted or in Japanese.
+            val header = RomIndex.Header(com.khumam.gbaduo.disc.DiscFiles.stem(file.name), info?.serial.orEmpty(), if (info != null) Platform.PSP else Platform.PSX)
+            index.putHeader(key, file.size, file.lastModified, header)
+            // An index from before the app knew the PSP may hold the identity this game would have had as a PS1 one.
+            if (info != null) index.put(key, file.size, file.lastModified,
+                com.khumam.gbaduo.psp.PspDisc.identityCrc32(info.serial, file.name))
+            header
+        }
+        return known.takeIf { it.platform == Platform.PSP }
+    }
+
+    /**
+     * Every ROM and zip, every PSP game (each file its own), and each folder's PS1 discs as [com.khumam.gbaduo.disc.DiscFiles.select] lists them: a game's
      * .cue or .m3u, not its track files or the discs a playlist plays, and a set of discs named alike as its first disc.
      */
     private fun collectRomFiles(resolver: ContentResolver, tree: Uri): List<RomFile> {
@@ -202,6 +228,13 @@ class RomLibrary(private val context: Context) {
                 }
                 for (listed in com.khumam.gbaduo.disc.DiscFiles.select(discFiles.map { it.name }, read)) {
                     val file = byName[listed.fileName] ?: continue
+                    if (pspGame(file) != null) {
+                        // The PSP has no disc swap here: a game on two discs is listed as both.
+                        for (disc in listed.discs.mapNotNull(byName::get)) {
+                            roms += RomFile(disc.uri, disc.name, disc.size, disc.lastModified, psp = pspGame(disc) ?: continue)
+                        }
+                        continue
+                    }
                     discs += RomFile(file.uri, file.name, file.size, file.lastModified, listed.title)
                     placed += com.khumam.gbaduo.disc.DiscFiles.InFolder(parentId, folderName, listed)
                 }
@@ -218,6 +251,7 @@ class RomLibrary(private val context: Context) {
     }
 
     private fun readEntry(resolver: ContentResolver, file: RomFile): RomEntry? {
+        file.psp?.let { return RomEntry(file.uri, file.name, it.title, it.gameCode, Platform.PSP, file.size, file.lastModified) }
         // A disc has no header to read: its title is its file name's (a disc set's without the disc tag).
         file.title?.let { return RomEntry(file.uri, file.name, it, "", Platform.PSX, file.size, file.lastModified) }
         val key = file.uri.toString()

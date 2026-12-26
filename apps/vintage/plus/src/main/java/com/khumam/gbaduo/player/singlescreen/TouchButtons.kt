@@ -43,7 +43,7 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
             val x = (width - referenceWidth) / 2
             val y = (height - referenceHeight) / 2
             if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.N64) return n64Face(x, y, referenceWidth, referenceHeight)
-            val diamond = com.khumam.gbaduo.emu.Console.current.let { it == com.khumam.gbaduo.emu.Console.SNES || it == com.khumam.gbaduo.emu.Console.NDS || it == com.khumam.gbaduo.emu.Console.PSX }
+            val diamond = com.khumam.gbaduo.emu.Console.current.let { it == com.khumam.gbaduo.emu.Console.SNES || it == com.khumam.gbaduo.emu.Console.NDS || it == com.khumam.gbaduo.emu.Console.PSX || it == com.khumam.gbaduo.emu.Console.PSP }
             val size = if (diamond) min(referenceWidth * .32f, referenceHeight * .34f) else min(referenceWidth * .43f, referenceHeight * .53f)
             fun at(cx: Float, cy: Float) = SingleScreenLayout.Rect(cx - size / 2, cy - size / 2, size, size)
             if (!diamond) return listOf(GbaKeys.A to at(x + referenceWidth * .76f, y + referenceHeight * .28f),

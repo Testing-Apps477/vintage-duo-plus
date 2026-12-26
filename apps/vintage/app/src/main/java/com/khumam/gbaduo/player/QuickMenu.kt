@@ -83,6 +83,7 @@ class QuickMenu(
                 val label = when (com.khumam.gbaduo.emu.Console.current) {
                     com.khumam.gbaduo.emu.Console.PSX -> context.getString(R.string.psx_performance_menu)
                     com.khumam.gbaduo.emu.Console.N64 -> "N64 picture and performance"
+                    com.khumam.gbaduo.emu.Console.PSP -> "PSP picture and performance"
                     else -> context.getString(R.string.ds_performance_menu)
                 }
                 add(label to {

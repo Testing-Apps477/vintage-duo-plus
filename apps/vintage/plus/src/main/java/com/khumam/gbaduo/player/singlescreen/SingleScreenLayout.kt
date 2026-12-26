@@ -15,7 +15,8 @@ internal object SingleScreenLayout {
         val bottom get() = y + height
     }
 
-    enum class Control { DPAD, FACE, L, R, SELECT, START, MENU, QUICK_SAVE, QUICK_LOAD, FAST_FORWARD, THEME, SWAP }
+    /** [STICK]: the PSP's analog stick, beside its D-pad; the other consoles don't have it (see [arrange]'s `stick`). */
+    enum class Control { DPAD, STICK, FACE, L, R, SELECT, START, MENU, QUICK_SAVE, QUICK_LOAD, FAST_FORWARD, THEME, SWAP }
     enum class Mode { PHONE_LANDSCAPE, PORTRAIT_STACK, EXPANDED_LANDSCAPE_STACK, EXPANDED_PORTRAIT_STACK }
     enum class ScreenMode {
         GAME_FIRST, COMPANION_FIRST, GAME_ONLY;
@@ -36,7 +37,44 @@ internal object SingleScreenLayout {
 
     fun arrange(width: Float, height: Float, density: Float, gameAspect: Float = 1.5f,
         portraitTopInset: Float = 0f, swapped: Boolean = false, gameOnly: Boolean = false,
-        fill: Boolean = false, borderless: Boolean = false, joined: Boolean = false): Arrangement {
+        fill: Boolean = false, borderless: Boolean = false, joined: Boolean = false, stick: Boolean = false): Arrangement {
+        val base = arrangeScreens(width, height, density, gameAspect, portraitTopInset, swapped, gameOnly, fill, borderless, joined)
+        return if (stick && !fill) withStick(base, min(8f * density, height * .015f)) else base
+    }
+
+    /**
+     * Makes room for the PSP's analog stick, without moving anything else but the D-pad. A window taller than wide has
+     * it between the D-pad and the face buttons; a wide one has both in the left rail, the D-pad above, as on the PSP.
+     * The logo gives up its place.
+     */
+    private fun withStick(base: Arrangement, gap: Float): Arrangement {
+        val controls = LinkedHashMap(base.controls)
+        val pad = base.controls.getValue(Control.DPAD)
+        val centreY = pad.y + pad.height / 2
+        fun square(cx: Float, cy: Float, size: Float) = Rect(cx - size / 2, cy - size / 2, size, size)
+        if (base.mode == Mode.PORTRAIT_STACK || base.mode == Mode.EXPANDED_PORTRAIT_STACK) {
+            val size = pad.width * .88f
+            val left = square(pad.x + size / 2, centreY, size)
+            val face = base.controls.getValue(Control.FACE)
+            val room = face.x - left.right
+            controls[Control.DPAD] = left
+            controls[Control.STICK] = square(left.right + room / 2, centreY, min(room - gap * 2, size).coerceAtLeast(1f))
+        } else {
+            val theme = base.controls.getValue(Control.THEME)
+            val top = if (theme.x < pad.right) theme.bottom + gap else base.gameArea.y + gap
+            val bottom = base.controls.getValue(Control.L).y - gap
+            val size = min(pad.width, (bottom - top - gap) / 2).coerceAtLeast(1f)
+            val cx = pad.x + pad.width / 2
+            val stickY = max(min(centreY, bottom - size / 2), top + size * 1.5f + gap)
+            controls[Control.STICK] = square(cx, stickY, size)
+            controls[Control.DPAD] = square(cx, stickY - size - gap, size)
+        }
+        return base.copy(controls = controls, logo = Rect(0f, 0f, 0f, 0f))
+    }
+
+    private fun arrangeScreens(width: Float, height: Float, density: Float, gameAspect: Float,
+        portraitTopInset: Float, swapped: Boolean, gameOnly: Boolean,
+        fill: Boolean, borderless: Boolean, joined: Boolean): Arrangement {
         val w = width.coerceAtLeast(1f)
         val topInset = if (width < height) portraitTopInset.coerceIn(0f, (height - 1f).coerceAtLeast(0f)) else 0f
         val h = (height - topInset).coerceAtLeast(1f)

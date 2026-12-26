@@ -431,4 +431,93 @@ Java_com_khumam_gbaduo_emu_NativeDisc_serial(JNIEnv* env, jclass clazz, jstring 
     (*env)->ReleaseStringUTFChars(env, path, chars);
     return ok ? (*env)->NewStringUTF(env, serial) : NULL;
 }
+
+/*
+ * The data of the .chd at [path] as one run of 2048-byte sectors, for telling a PSP disc from a PS1 one (PspDisc.kt).
+ * A PSP disc is usually a "DVD" CHD, whose hunks are the sectors themselves; one made as a CD has them in track 1.
+ */
+struct ChdData {
+    struct ChdTrack* track; /* a CD CHD's; NULL for a DVD one, which the rest is for */
+    chd_file* chd;
+    FILE* file;
+    uint32_t hunkBytes;
+    uint64_t size;
+    uint32_t cachedHunk;
+    uint8_t* hunk;
+};
+
+static void chd_data_free(struct ChdData* data) {
+    if (data->track) {
+        chd_close_file(data->track->chd, data->track->file);
+        free(data->track->hunk);
+        free(data->track);
+    } else if (data->chd) {
+        chd_close_file(data->chd, data->file);
+    }
+    free(data->hunk);
+    free(data);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_khumam_gbaduo_emu_NativeDisc_chdOpen(JNIEnv* env, jclass clazz, jstring path) {
+    const char* chars = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
+    if (!chars) return 0;
+    struct ChdData* data = calloc(1, sizeof(*data));
+    if (data && !(data->track = chd_open_track(chars, 1))) {
+        data->file = gbaduo_fd_fopen_read(chars);
+        if (data->file && chd_open_file(data->file, CHD_OPEN_READ, NULL, &data->chd) != CHDERR_NONE) {
+            fclose(data->file);
+            data->chd = NULL;
+        }
+        const chd_header* header = data->file && data->chd ? chd_get_header(data->chd) : NULL;
+        if (header) {
+            data->hunkBytes = header->hunkbytes;
+            data->size = header->logicalbytes;
+            data->cachedHunk = UINT32_MAX;
+            data->hunk = malloc(header->hunkbytes);
+        }
+        if (!data->hunk) {
+            chd_data_free(data);
+            data = NULL;
+        }
+    }
+    (*env)->ReleaseStringUTFChars(env, path, chars);
+    return (jlong) (intptr_t) data;
+}
+
+/* Up to [length] bytes at [position] into [out] at [offset]; how many, 0 at the end, -1 for a block that can't be read. */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeDisc_chdRead(JNIEnv* env, jclass clazz, jlong handle, jlong position, jbyteArray out, jint offset, jint length) {
+    struct ChdData* data = (struct ChdData*) (intptr_t) handle;
+    if (!data || position < 0 || length <= 0) return 0;
+    uint8_t sector[CD_MAX_SECTOR_DATA];
+    const uint8_t* from;
+    size_t available;
+    if (data->track) {
+        size_t at = (size_t) (position % 2048);
+        size_t got = position / 2048 > UINT32_MAX ? 0 : chd_read_sector(data->track, (uint32_t) (position / 2048), sector, 2048);
+        if (got <= at) return 0;
+        from = sector + at;
+        available = got - at;
+    } else {
+        if ((uint64_t) position >= data->size) return 0;
+        uint32_t hunk = (uint32_t) ((uint64_t) position / data->hunkBytes);
+        if (hunk != data->cachedHunk) {
+            data->cachedHunk = UINT32_MAX;
+            if (chd_read(data->chd, hunk, data->hunk) != CHDERR_NONE) return -1;
+            data->cachedHunk = hunk;
+        }
+        size_t at = (size_t) ((uint64_t) position % data->hunkBytes);
+        from = data->hunk + at;
+        available = data->hunkBytes - at;
+    }
+    jsize count = (jsize) (available < (size_t) length ? available : (size_t) length);
+    (*env)->SetByteArrayRegion(env, out, offset, count, (const jbyte*) from);
+    return (*env)->ExceptionCheck(env) ? -1 : count;
+}
+
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeDisc_chdClose(JNIEnv* env, jclass clazz, jlong handle) {
+    if (handle) chd_data_free((struct ChdData*) (intptr_t) handle);
+}
 #endif

@@ -126,6 +126,8 @@ dependencies {
     implementation(project(":swancore"))
     // The N64 core (libmupen64plus_next.so), which cpp/n64/core.c opens with dlopen.
     implementation(project(":n64core"))
+    // The PSP core (libppsspp_libretro.so) and its own files, which cpp/psp/core.c opens with dlopen.
+    implementation(project(":pspcore"))
     implementation("androidx.documentfile:documentfile:1.0.1")
     // .7z ROM archives (RomArchive); xz is its LZMA/LZMA2 codec.
     implementation("org.apache.commons:commons-compress:1.27.1")

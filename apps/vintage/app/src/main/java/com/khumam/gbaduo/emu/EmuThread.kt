@@ -23,11 +23,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * A DS or PS1 game as the core opens it: the ROM or disc at [path] (see RomMount, DiscMount), the folder with the
+ * A DS, PS1, N64 or PSP game as the core opens it: the ROM or disc at [path] (see RomMount, DiscMount), the folder with the
  * player's own BIOS ([systemDir], see DsBios, Bios) and the game's identity ([serial], a PS1 disc's; [crc32], 0 has
- * the DS core work it out).
+ * the DS core work it out). [pspSaves]: a PSP game's memory stick, null for the others.
  */
-data class GameDisc(val path: String, val systemDir: String, val serial: String, val crc32: Long)
+data class GameDisc(val path: String, val systemDir: String, val serial: String, val crc32: Long,
+                    val pspSaves: com.khumam.gbaduo.psp.PspSaves? = null)
 
 /**
  * Owns the native core for one play session. Runs frames paced to the game's
@@ -52,7 +53,7 @@ class EmuThread(
     /** Both DS screens to draw (the main one and the other); the other consoles have one picture. */
     private val dsScreens = console == Console.NDS
     private val frameCamera = FloatArray(CAMERA_VALUES)  // N64: each picture's camera, for 3D smoothing
-    private var postedSerial = -1                         // N64: the picture last posted (NativeCore.pictureSerial)
+    private var postedSerial = -1                         // N64 and PSP: the picture last posted (NativeCore.pictureSerial)
 
     /**
      * Which DS screen [gameView] shows ([NativeCore.TOP_SCREEN] or [NativeCore.BOTTOM_SCREEN]); [secondView] and
@@ -209,6 +210,8 @@ class EmuThread(
 
     private val saveFile = File(savePath)
     private var saveSeen = 0L to 0L
+    private val saveWorker by lazy { Executors.newSingleThreadExecutor { r -> Thread(r, "gbaduo-psp-saves") } }
+    private val savesPacking = java.util.concurrent.atomic.AtomicBoolean(false)
     private var framesSinceSaveCheck = 0
 
     private var framesSinceSnapshot = 0
@@ -262,6 +265,7 @@ class EmuThread(
             coreSession.runExclusive { play() }
         } finally {
             snapshotWorker.shutdown() // a snapshot already queued still reaches the screen
+            finishPspSaves()
             onStopped?.invoke()
         }
     }
@@ -378,8 +382,8 @@ class EmuThread(
             applyLighting()
             // DS fast-forward: only the last frame of the pass is shown, so the others skip the GPU read of their
             // picture (rewind keeps every frame's picture, so not while it records them).
-            // The N64's picture is read back from the GPU too.
-            val skipPictures = (dsScreens || console == Console.N64) && speed > 1 && rewinder?.pictures != true
+            // The N64's and PSP's pictures are read back from the GPU too.
+            val skipPictures = (dsScreens || console.drawnByGpu) && speed > 1 && rewinder?.pictures != true
             repeat(speed) { frameInPass ->
                 if (rewindNow && rewinder?.pictures == true) {
                     // DS: the picture one frame back; the game itself waits at the newest frame until let go.
@@ -427,14 +431,14 @@ class EmuThread(
             val pictureWidth = NativeCore.frameWidth()
             val pictureHeight = NativeCore.frameHeight()
             val pictureStart = System.nanoTime()
-            // N64: a game at 20 or 30 fps shows each picture for several frames; the repeats (and frames whose picture
+            // N64 and PSP: a game at 20 or 30 fps shows each picture for several frames; the repeats (and frames whose picture
             // is still on its way back from the GPU) aren't copied and posted again.
-            val serial = if (console == Console.N64) NativeCore.pictureSerial() else 0
-            if (console != Console.N64 || serial != postedSerial) {
+            val serial = if (console.drawnByGpu) NativeCore.pictureSerial() else 0
+            if (!console.drawnByGpu || serial != postedSerial) {
                 postedSerial = serial
                 if (dsScreens) routeScreens()
                 val camera = if (console == Console.N64 && gameView.wantsCamera) frameCamera.takeIf { NativeCore.frameCamera(it) != 0 } else null
-                gameView.postFrame(pictureWidth, pictureHeight, camera, if (console == Console.N64) NativeCore.pictureAge() else 0)
+                gameView.postFrame(pictureWidth, pictureHeight, camera, if (console.drawnByGpu) NativeCore.pictureAge() else 0)
                 secondView?.postFrame(pictureWidth, pictureHeight)
                 shownPip?.postFrame(pictureWidth, pictureHeight)
             } else gameView.frameRepeated()
@@ -446,7 +450,7 @@ class EmuThread(
             // The core's helper threads come and go with the renderer setting: look again about once a second.
             if (framesRun - hintThreadsCheckedAt >= HINT_THREADS_EVERY_FRAMES) {
                 hintThreadsCheckedAt = framesRun
-                hintThreads = if (dsScreens) intArrayOf(emuTid) + NativeCore.workerThreads() else intArrayOf(emuTid)
+                hintThreads = if (dsScreens || console == Console.PSP) intArrayOf(emuTid) + NativeCore.workerThreads() else intArrayOf(emuTid)
             }
             frameHint.update(hintThreads, passNanos)
             val work = System.nanoTime() - workStart
@@ -458,10 +462,10 @@ class EmuThread(
             nextFrameAt += passNanos
             val now = System.nanoTime()
             val behind = now - nextFrameAt
-            if (behind > 0 && (console != Console.N64 || behind > CATCH_UP_FRAMES * passNanos)) {
+            if (behind > 0 && (!console.drawnByGpu || behind > CATCH_UP_FRAMES * passNanos)) {
                 nextFrameAt = now
             } else {
-                // N64: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones, as long
+                // N64 and PSP: a frame that ran long (the GPU busy, a hitch in the system) is made up by the next ones, as long
                 // as it is less than [CATCH_UP_FRAMES] behind: dropping the lost time made the game a little slow
                 // after each hitch and the sound ran dry. They still get 4/5 of a frame each, so making up is at most
                 // 1.25x, not a burst of frames as fast as they run (which showed as the game speeding up).
@@ -518,11 +522,30 @@ class EmuThread(
     private fun checkSaveFile() {
         if (++framesSinceSaveCheck < SAVE_CHECK_FRAMES) return
         framesSinceSaveCheck = 0
+        packPspSaves()
         val now = saveFile.length() to saveFile.lastModified()
         if (now != saveSeen) {
             saveSeen = now
             onSaveDataChanged?.invoke()
         }
+    }
+
+    /** PSP: a zip of the game's save folders is what the rest of the app knows as its save file (see PspSaves). */
+    private fun packPspSaves() {
+        val saves = disc?.pspSaves ?: return
+        if (!savesPacking.compareAndSet(false, true)) return // still at the last one
+        saveWorker.execute {
+            try { saves.packWhenSettled() } catch (e: java.io.IOException) { Log.w(TAG, "PSP saves not packed", e) }
+            finally { savesPacking.set(false) }
+        }
+    }
+
+    /** The core is unloaded: whatever it saved last, at once. */
+    private fun finishPspSaves() {
+        val saves = disc?.pspSaves ?: return
+        saveWorker.shutdown()
+        saveWorker.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)
+        try { saves.pack() } catch (e: java.io.IOException) { Log.w(TAG, "PSP saves not packed", e) }
     }
 
     /** The game's frames a second. Any thread. */
@@ -584,7 +607,7 @@ class EmuThread(
     private fun loadCore(): Boolean {
         disc?.let {
             return if (console == Console.PSX) NativeCore.loadDisc(it.path, savePath, it.systemDir, it.serial, it.crc32)
-            else NativeCore.loadFile(it.path, savePath, it.systemDir, it.crc32)
+            else NativeCore.loadFile(it.path, it.pspSaves?.memoryStick?.path ?: savePath, it.systemDir, it.crc32)
         }
         val rom = romBytes ?: return false
         romBytes = null

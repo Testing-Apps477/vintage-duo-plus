@@ -99,6 +99,8 @@ internal class SingleScreenPlayerHost(
     /** Borderless only applies on top of the filled layout. */
     internal val isBorderless get() = fillsScreen && borderlessScreen
     private var companionAttached = false
+    /** The PSP has an analog stick beside its D-pad (the N64's takes the D-pad's place). */
+    private val hasStick get() = com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSP
     private val held = HashMap<Control, Int>()
     private val controls = Control.entries.associateWith { control ->
         TouchControlView(context, control, { keys ->
@@ -164,6 +166,8 @@ internal class SingleScreenPlayerHost(
         nativeWidth = width
         nativeHeight = height
         setGameAspect(width.toFloat() / height)
+        // The console is known now: before, the last game's was.
+        if ((controls.getValue(Control.STICK).visibility == VISIBLE) != (hasStick && !fillsScreen)) applyControlVisibility()
     }
 
     fun setDisplayOptions(aspect: AspectRatio, integer: Boolean, wide: Boolean) {
@@ -315,7 +319,7 @@ internal class SingleScreenPlayerHost(
         companionFrame.visibility = if (gameOnlyLayout) GONE else VISIBLE
         controls.forEach { (control, view) ->
             val corner = control == Control.MENU || control == Control.SWAP
-            view.visibility = if (!fill || (corner && !cornerButtonsHidden)) VISIBLE else GONE
+            view.visibility = if ((!fill || (corner && !cornerButtonsHidden)) && (control != Control.STICK || hasStick)) VISIBLE else GONE
             view.alpha = if (floating && (control == Control.MENU || control == Control.SWAP)) FLOATING_ALPHA else 1f
         }
         requestLayout()
@@ -437,7 +441,7 @@ internal class SingleScreenPlayerHost(
         setMeasuredDimension(w, h)
         val base = SingleScreenLayout.arrange(w.toFloat(), h.toFloat(), resources.displayMetrics.density,
             gameAspect, portraitTopInset, screensSwapped, gameOnly = gameOnlyLayout, fill = fillsScreen,
-            borderless = isBorderless, joined = joinedNow)
+            borderless = isBorderless, joined = joinedNow, stick = hasStick)
         arrangement = SingleScreenLayout.withDisplayOptions(base, nativeWidth, nativeHeight, aspect, integerScaling, wideView, gameAspect)
         fun measure(view: View, rect: SingleScreenLayout.Rect) = view.measure(
             MeasureSpec.makeMeasureSpec(rect.width.roundToInt(), MeasureSpec.EXACTLY),
@@ -452,7 +456,7 @@ internal class SingleScreenPlayerHost(
         measure(gameFrame, arrangement.game)
         // Keep the hidden companion's last viewport and composition intact.
         if (companionVisible) measure(companionFrame, arrangement.companion)
-        controls.forEach { (control, view) -> if (view.visibility != GONE) measure(view, arrangement.controls.getValue(control)) }
+        controls.forEach { (control, view) -> if (view.visibility != GONE) measure(view, arrangement.controls[control] ?: SingleScreenLayout.Rect(0f, 0f, 0f, 0f)) }
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -463,7 +467,7 @@ internal class SingleScreenPlayerHost(
         }
         place(gameFrame, arrangement.game)
         if (companionVisible) place(companionFrame, arrangement.companion)
-        controls.forEach { (control, view) -> if (view.visibility != GONE) place(view, arrangement.controls.getValue(control)) }
+        controls.forEach { (control, view) -> if (view.visibility != GONE) place(view, arrangement.controls[control] ?: SingleScreenLayout.Rect(0f, 0f, 0f, 0f)) }
         invalidate()
     }
 

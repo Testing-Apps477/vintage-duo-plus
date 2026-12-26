@@ -207,8 +207,11 @@ class PlayerActivity : Activity() {
     @Volatile private var discMount: DiscMount? = null
 
     private fun readGameSource(uri: String, fileName: String): GameSource = when (plannedConsole) {
+        Console.PSP -> readPspGame(uri, fileName, com.khumam.gbaduo.psp.PspDisc.open(this, Uri.parse(uri), fileName))
         Console.NDS -> readDsGame(uri, fileName)
-        Console.PSX -> readPsxGame(uri, fileName)
+        // The name alone doesn't tell a PSP .iso, .chd or .pbp from a PS1 one; the library knows, other apps don't.
+        Console.PSX -> (if (intent.hasExtra(EXTRA_CONSOLE)) null else com.khumam.gbaduo.psp.PspDisc.open(this, Uri.parse(uri), fileName))
+            ?.let { readPspGame(uri, fileName, it) } ?: readPsxGame(uri, fileName)
         Console.N64 -> readN64Game(uri, fileName)
         else -> readRomGame(uri, fileName)
     }
@@ -304,6 +307,45 @@ class PlayerActivity : Activity() {
         return GameSource(null, disc, header, crc32, storage)
     }
 
+    /**
+     * PSP: the game's file, laid out where the core can read it as it plays (see DiscMount), and who the game is: its
+     * id ("ULUS-10041", see PspDisc), or its file's name for homebrew. Its saves go to a memory stick of its own.
+     */
+    private fun readPspGame(uri: String, fileName: String, info: com.khumam.gbaduo.psp.PspDisc.Info?): GameSource {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val mount = DiscMount.open(this, Uri.parse(uri), fileName)
+        discMount = mount
+        GameMarksStore.recordPlayed(this, fileName)   // feeds the home screen's Recent filter
+        val serial = info?.serial.orEmpty()
+        val title = DiscFiles.stem(fileName)
+        val crc32 = com.khumam.gbaduo.psp.PspDisc.identityCrc32(serial, fileName)
+        val header = RomHeader(Platform.PSP, title, serial)
+        GameMarksStore.setLastTitle(this, GameTitle.display(fileName, header.title))   // the second screen's clock
+        val storage = GameStorage.forGame(filesDir, header.platform, header.title, header.gameCode, crc32)
+        storage.ensureDirs()
+        val system = com.khumam.gbaduo.psp.PspSystem.dir(this)
+        // This file, not the playlist a set of discs gets.
+        val path = File(mount.dir, fileName).takeIf { it.exists() }?.path ?: mount.firstDisc
+        android.util.Log.i("PSPStartup", "game $path: id '$serial', ${android.os.SystemClock.elapsedRealtime() - started} ms")
+        val disc = GameDisc(path, system.path, serial, crc32, com.khumam.gbaduo.psp.PspSaves(storage.dir))
+        return GameSource(null, disc, header, crc32, storage)
+    }
+
+    /**
+     * The save folder's newer saves, before the core opens the game's own. PSP: whatever the last session left unpacked
+     * goes into the save file first, and a newer save file goes onto the memory stick after.
+     */
+    private fun takeInSaves(mirror: SaveMirror?, source: GameSource) {
+        val psp = source.disc?.pspSaves
+        runCatching { psp?.pack() }.onFailure { android.util.Log.w("PSPStartup", "saves not packed", it) }
+        mirror?.syncIn()
+        val unpacked = runCatching { psp?.unpack() ?: true }
+            .onFailure { android.util.Log.w("PSPStartup", "saves not unpacked", it) }.getOrDefault(false)
+        if (!unpacked) runOnUiThread {
+            if (!isFinishing) Toast.makeText(this, "This game's save file isn't a zip of PSP saves, so it was left alone.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun startGame(source: GameSource) {
         if (isFinishing || isDestroyed) return
         // Each console has its own native library and a process can load only one: another console's game needs a
@@ -312,7 +354,7 @@ class PlayerActivity : Activity() {
         // was read: when that guess was wrong (an archive), start again knowing the console.
         val console = source.header.platform.console
         val isDs = console == Console.NDS
-        val opensFile = isDs || console == Console.PSX || console == Console.N64
+        val opensFile = isDs || console == Console.PSX || console == Console.N64 || console == Console.PSP
         val setUpWrong = opensFile != (source.disc != null) || (BuildConfig.SINGLE_SCREEN && isDs != (dsScreens != null))
         if (!NativeLibs.canRun(console) || setUpWrong) {
             romMount?.close()
@@ -331,12 +373,12 @@ class PlayerActivity : Activity() {
             }
         }
         if (BuildConfig.SINGLE_SCREEN) {
-            startupTasks?.submit({ mirror?.syncIn() }) {
+            startupTasks?.submit({ takeInSaves(mirror, source) }) {
                 saveMirror = mirror
                 startEmulation(source)
             }
         } else {
-            mirror?.syncIn()
+            takeInSaves(mirror, source)
             saveMirror = mirror
             startEmulation(source)
         }
@@ -404,6 +446,8 @@ class PlayerActivity : Activity() {
                 window.decorView.postDelayed({ com.khumam.gbaduo.n64.N64Settings.started(this) }, N64_STARTED_MS)
                 showN64TextureNote()
             }
+            // PSP: the picture and performance settings, before the core first reads its options.
+            Console.PSP -> { NativeLibs.load(Console.PSP); com.khumam.gbaduo.psp.PspSettings.apply(this) }
             else -> Unit
         }
         emu = EmuThread(rom?.bytes, disc, storage.saveFile.absolutePath, gameView, audioOut, input, dsScreens?.second)
@@ -427,7 +471,8 @@ class PlayerActivity : Activity() {
             sixtyFpsCrc = crc32
             sixtyFpsCheats = com.khumam.gbaduo.cheats.CheatStore.forGameDir(storage.dir)
         }
-        emu.rewind = com.khumam.gbaduo.emu.RewindSettings.load(this)
+        // A PSP state is the whole console, too big and slow to take while playing.
+        emu.rewind = if (Console.current == Console.PSP) null else com.khumam.gbaduo.emu.RewindSettings.load(this)
         emu.ffMultiplier = FastForwardSpeed.get(this)
         emu.gameSpeed = GameSpeed.get(this) / 100.0
         if (!hardcore) {
@@ -588,6 +633,7 @@ class PlayerActivity : Activity() {
                             Console.NDS -> fun(done: () -> Unit) { DsSettings.showMenu(this@PlayerActivity, done) }
                             Console.PSX -> fun(done: () -> Unit) { PsxSettings.showMenu(this@PlayerActivity, done) }
                             Console.N64 -> fun(done: () -> Unit) { com.khumam.gbaduo.n64.N64Settings.showMenu(this@PlayerActivity, done) }
+                            Console.PSP -> fun(done: () -> Unit) { com.khumam.gbaduo.psp.PspSettings.showMenu(this@PlayerActivity, done) }
                             else -> null
                         },
                         screenLayout = singleScreen?.let { host ->
@@ -1242,7 +1288,7 @@ class PlayerActivity : Activity() {
     }
 
     /**
-     * A controller's sticks, hat and triggers. An N64 game takes the sticks as analog; every game gets the hat (an Xbox
+     * A controller's sticks, hat and triggers. An N64 or PSP game takes the sticks as analog; every game gets the hat (an Xbox
      * pad's d-pad) and the triggers as keys, and the left stick as a d-pad when the console has no analog stick.
      */
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {

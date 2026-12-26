@@ -43,6 +43,9 @@ class LaunchActivity : Activity() {
                         ?.let { RomHeader.parse(it.fileName, it.bytes).platform.console }
                 }.getOrNull()
             }
+                // A PSP game's file can have the same name as a PS1 one's: its contents tell.
+                ?: result.getOrNull()?.takeIf { com.khumam.gbaduo.psp.PspDisc.open(this, it.uri, it.fileName) != null }
+                    ?.let { com.khumam.gbaduo.emu.Console.PSP }
             runOnUiThread {
                 if (isDestroyed || ticket != generation) return@runOnUiThread
                 if (latest != requests.get()) { finish(); return@runOnUiThread }

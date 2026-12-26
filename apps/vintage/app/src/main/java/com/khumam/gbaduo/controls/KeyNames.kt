@@ -33,6 +33,7 @@ object KeyNames {
      */
     fun gameButton(bit: Int, console: com.khumam.gbaduo.emu.Console? = null): String =
         if (console == com.khumam.gbaduo.emu.Console.PSX) psxButton(bit)
+        else if (console == com.khumam.gbaduo.emu.Console.PSP) (if (bit == GbaKeys.L || bit == GbaKeys.R) gameButton(bit) else psxButton(bit))
         else if (console == com.khumam.gbaduo.emu.Console.N64) n64Button(bit) else when (bit) {
         GbaKeys.A -> "A"
         GbaKeys.B -> "B"
