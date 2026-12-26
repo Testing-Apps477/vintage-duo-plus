@@ -66,12 +66,8 @@ private fun Player(session: Session) {
         // Big enough for a finger on a tablet's full resolution.
         val menuScale = (minOf(maxWidth, maxHeight) / 900.dp).coerceIn(1f, 2.5f)
         val density = LocalDensity.current
-        val arranged = when {
-            !session.companionShown -> null
-            session.place == CompanionPlace.AUTO -> if (session.tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
-            else -> session.place
-        }
-        when (arranged) {
+        LaunchedEffect(session.wide) { session.applyWide() }
+        when (session.arrangement) {
             CompanionPlace.BESIDE -> Row(Modifier.fillMaxSize()) {
                 GamePicture(session, Modifier.weight(1.12f).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) { Companion(session) }
@@ -100,6 +96,7 @@ private fun Player(session: Session) {
             CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) {
                 Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton("Menu", onClick = session::openMain)
+                    if (session.hasPack) PixelButton(if (session.companionShown) "Game only" else "Companion", onClick = session::toggleCompanion)
                     PixelButton("Window") { session.fullscreen = false }
                     PixelButton("Exit game", fill = Look.theme.coral) { session.onQuit() }
                 }
@@ -128,7 +125,7 @@ fun Companion(session: Session) {
 }
 
 /** Width over height, as the console's screen showed the game or as the player wants it. */
-private fun gameAspect(session: Session): Float = session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
+private fun gameAspect(session: Session): Float = if (session.wideShown) 16f / 9f else session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
     ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
