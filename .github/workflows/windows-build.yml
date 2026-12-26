@@ -38,7 +38,7 @@ jobs:
             psp) from="engine/ppsspp pspcore" ;;
             *) from= ;;
           esac
-          paths="apps/windows/native/cores.sh apps/windows/native/mingw-w64.cmake apps/windows/native/ppsspp.cmake"
+          paths="apps/windows/native/cores.sh apps/windows/native/n64_save.c apps/windows/native/mingw-w64.cmake apps/windows/native/ppsspp.cmake"
           for f in $from; do paths="$paths apps/vintage/$f"; done
           echo "key=$(git ls-tree HEAD $paths | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
       - name: Look for it already built
