@@ -46,7 +46,9 @@ foreach ($rom in 'ds.nds', 'ps1.cue', 'psp.iso', 'n64.n64') {
     Write-Host "PICTURE $rom $([Convert]::ToBase64String($bytes.ToArray()))"
     Get-Content "$Work\$rom.err", "$Work\$rom.out" -ErrorAction SilentlyContinue | Select-Object -First 15 | Write-Host
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -match 'opengl|gallium|vulkan|ppsspp|mupen|swan' } | ForEach-Object { Write-Host "  $($_.FileName)" }
-    if ($ended -or $colours.Count -lt 3) { $failed += $rom }
+    # The N64 program fills the screen with yellow.
+    $right = if ($rom -eq 'n64.n64') { $colours.ContainsKey([System.Drawing.Color]::FromArgb(255, 255, 0).ToArgb()) } else { $colours.Count -ge 40 }
+    if ($ended -or -not $right) { $failed += $rom }
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1
 }
