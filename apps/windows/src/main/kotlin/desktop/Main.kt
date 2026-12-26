@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.awtEventOrNull
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -94,6 +95,8 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
     LaunchedEffect(Unit) { while (true) { delay(500); popups.tick() } }
 
     val settings = remember {
+        Menus.open = ::open
+        Menus.current = { menu }
         Settings(::open, { open(null) }, { message = it }, { games.orEmpty() }, { scope.launch { refresh() } },
             { open(null); page = LibraryPage.PACKS }, { capture = it }, popups, ::exitApplication)
     }
@@ -118,26 +121,42 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
             event.type == KeyEventType.KeyDown && event.key == Key.Escape -> { back(); true }
             else -> false
         }
+    }, onKeyEvent = { event ->
+        // A text field that is typed in keeps the ones it uses.
+        val direction = when (event.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            else -> null
+        }
+        if (direction != null && event.type == KeyEventType.KeyDown && menu == null) Focus.move(direction)
+        direction != null
     }) {
         kept.Keep(window)
         DisposableEffect(Unit) {
             window.minimumSize = java.awt.Dimension(420, 420)
             val focus = object : java.awt.event.WindowAdapter() {
-                override fun windowActivated(e: java.awt.event.WindowEvent) { active = true }
-                override fun windowDeactivated(e: java.awt.event.WindowEvent) { active = false }
+                override fun windowActivated(e: java.awt.event.WindowEvent) { active = true; Pad.wanted = true }
+                override fun windowDeactivated(e: java.awt.event.WindowEvent) { active = false; Pad.wanted = false }
             }
             window.addWindowListener(focus)
             var held = 0
-            Pad.watch { state -> javax.swing.SwingUtilities.invokeLater {
+            fun press(new: Int) = menu?.onPad(new) ?: if (new and Pad.B != 0) { if (page != LibraryPage.GAMES) page = LibraryPage.GAMES else Unit } else Focus.onPad(new)
+            val repeat = PadRepeat(::press)
+            // A game that is played has the controller; coming back from it isn't news.
+            var told: Pad.Device? = null
+            Pad.watch({ device -> if (device != null && device != told) { told = device; message = "${Pads.name(device.id)} connected" } }) { state ->
                 val now = state.pressed or state.leftAsPad
                 val new = now and held.inv()
                 held = now
+                if (active) repeat.follow(new, now) else repeat.stop()
                 val waiting = capture
                 if (!active || new == 0) Unit
                 else if (popups.close()) Unit
                 else if (waiting != null) { capture = null; waiting(null, Integer.lowestOneBit(new)) }
-                else menu?.onPad(new) ?: run { if (new and Pad.B != 0) back() }
-            } }
+                else press(new)
+            }
             onDispose { window.removeWindowListener(focus) }
         }
         val import = {
@@ -153,7 +172,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
                 options = choices::show,
                 changePack = choices::pack,
                 play = ::play,
-            ))
+            ), ::open)
             LibraryPage.SETTINGS -> SettingsScreen(settings, section, { section = it }) { page = LibraryPage.GAMES }
             LibraryPage.PACKS -> PacksScreen({ message = it }, { scope.launch { match() } }, import, packsVersion) { page = LibraryPage.GAMES }
         }
@@ -186,7 +205,9 @@ private fun launchPlayer(rom: File, fullscreen: Boolean) {
 
 private fun play(rom: File, fullscreen: Boolean) {
     val game = runCatching { Library.read(rom) }.getOrNull() ?: run {
-        JOptionPane.showMessageDialog(null, "This game can't be played here:\n$rom", "Vintage Duo Plus", JOptionPane.ERROR_MESSAGE)
+        val dialog = JOptionPane("This game can't be played here:\n$rom", JOptionPane.ERROR_MESSAGE).createDialog("Vintage Duo Plus")
+        Pad.watch({ }) { if (it.pressed != 0) dialog.dispose() }
+        dialog.isVisible = true
         return
     }
     Packs.installOwn()

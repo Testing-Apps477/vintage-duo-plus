@@ -131,7 +131,7 @@ if(WIN32)
     target_compile_options(vdp_disc PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/shim-win/files.h")
     target_link_libraries(vdp_disc vdp_win)
     set_target_properties(vdp_disc PROPERTIES PREFIX "")
-    add_library(vdp_pad SHARED pc.c)
-    target_link_libraries(vdp_pad crypt32)
-    set_target_properties(vdp_pad PROPERTIES PREFIX "")
 endif()
+
+# Controllers, and what the app asks of Windows itself.
+add_subdirectory(pad)

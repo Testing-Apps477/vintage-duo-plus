@@ -2,7 +2,7 @@ package desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -22,6 +22,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,9 +57,9 @@ class LibraryActions(
 )
 
 /** The library window: every game as its cartridge. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: String?, layout: LibraryLayout, isFullscreen: Boolean, actions: LibraryActions) {
+fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: String?, layout: LibraryLayout, isFullscreen: Boolean, actions: LibraryActions, open: (MenuPage?) -> Unit) {
     var query by remember { mutableStateOf("") }
     var platform by remember { mutableStateOf<Platform?>(null) }
     var picked by remember { mutableStateOf<Game?>(null) }
@@ -65,6 +68,22 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
     }
     val selected = picked?.takeIf { it in shown } ?: shown.firstOrNull()
     fun click(game: Game) { if (game == selected) actions.play(game) else picked = game }
+    val present = games.orEmpty().map { it.platform }.distinct().sortedBy { it.ordinal }
+    val first = remember { FocusRequester() }
+    val firstButton = remember { FocusRequester() }
+    val play = remember { FocusRequester() }
+    FocusPage(if (shown.isEmpty()) firstButton else first, games != null,
+        turn = { by -> val tabs = listOf<Platform?>(null) + present; platform = tabs[(tabs.indexOf(platform) + by).mod(tabs.size)] },
+        search = {
+            val field = MenuField("Title", query)
+            open(MenuPage("Search games", listOf("Search" to { query = field.value; open(null) }, "Show every game" to { query = ""; open(null) }), back = { open(null) },
+                fields = listOf(field)).also { it.type(0) })
+        },
+        menu = {
+            open(MenuPage("Vintage Duo Plus", listOf("Settings" to { open(null); actions.settings() }, "Companion packs" to { open(null); actions.packs() },
+                "Add games" to { open(null); actions.addFolder() }, (if (isFullscreen) "Leave full screen" else "Full screen") to { open(null); actions.fullscreen() },
+                "Exit" to actions.exit), back = { open(null) }))
+        })
     BoxWithConstraints(Modifier.fillMaxSize().graphPaper()) {
         // On an upright screen the game's details go below, and the buttons under the name.
         val wide = maxWidth >= 860.dp
@@ -76,27 +95,28 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
                 }
                 Box(Modifier.width(200.dp).background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(12.dp, 10.dp)) {
                     if (query.isEmpty()) Label("Search games", size = 13.sp, color = Look.theme.inkSoft)
-                    BasicTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    // A controller searches with Y.
+                    BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusProperties { canFocus = LastUsed.now != LastUsed.CONTROLLER }, singleLine = true,
                         textStyle = TextStyle(Color(Look.theme.ink), 13.sp, fontFamily = Look.body), cursorBrush = SolidColor(Color(Look.theme.ink)))
                 }
-                PixelButton("Add games", onClick = actions.addFolder)
+                PixelButton("Add games", at = firstButton, onClick = actions.addFolder)
                 PixelButton("Companion packs", onClick = actions.packs)
                 PixelButton("Settings", onClick = actions.settings)
                 PixelButton(if (isFullscreen) "Leave full screen" else "Full screen", onClick = actions.fullscreen)
                 PixelButton("Exit", fill = Look.theme.coral, onClick = actions.exit)
             }
             FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val present = games.orEmpty().map { it.platform }.distinct().sortedBy { it.ordinal }
                 if (present.size > 1) (listOf<Platform?>(null) + present).forEach { p ->
                     PixelButton(p?.label ?: "All", size = 12.sp, outline = 2.dp,
                         fill = if (p == platform) Look.theme.yellow else Look.theme.whiteSoft) { platform = p }
                 }
             }
             val details = @Composable { modifier: Modifier ->
-                if (selected != null) Details(selected, packs[selected], wide, modifier, { actions.changePack(selected) }, { actions.options(selected) }) { actions.play(selected) }
+                if (selected != null) Details(selected, packs[selected], wide, modifier, play, { actions.changePack(selected) }, { actions.options(selected) }) { actions.play(selected) }
             }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                Box(Modifier.weight(1f).fillMaxHeight()) {
+                // Right of the last game are the picked one's buttons.
+                Box(Modifier.weight(1f).fillMaxHeight().focusProperties { exit = { if (wide && it == FocusDirection.Right && selected != null) play else FocusRequester.Default } }.focusGroup()) {
                     if (shown.isEmpty()) Label(
                         when {
                             games == null -> "Reading your games…"
@@ -108,11 +128,11 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
                         LibraryLayout.GRID -> LazyVerticalGrid(GridCells.Adaptive(158.dp), contentPadding = PaddingValues(24.dp, 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             items(shown, key = { it.file.path }) { game ->
-                                Cartridge(game, game in packs, game == selected, Modifier.fillMaxWidth(), { actions.options(game) }) { click(game) }
+                                Cartridge(game, game in packs, game == selected, Modifier.fillMaxWidth(), first, { picked = game }, { actions.options(game) }) { click(game) }
                             }
                         }
                         LibraryLayout.LIST -> LazyColumn(contentPadding = PaddingValues(24.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(shown, key = { it.file.path }) { game -> ListRow(game, game in packs, game == selected, { actions.options(game) }) { click(game) } }
+                            items(shown, key = { it.file.path }) { game -> ListRow(game, game in packs, game == selected, first, { picked = game }, { actions.options(game) }) { click(game) } }
                         }
                         LibraryLayout.SHELF -> BoxWithConstraints(Modifier.fillMaxSize()) {
                             val height = (maxHeight - 48.dp).coerceIn(160.dp, 460.dp)
@@ -121,7 +141,7 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
                             LazyRow(Modifier.align(Alignment.Center), state, contentPadding = PaddingValues(24.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 items(shown, key = { it.file.path }) { game ->
-                                    Cartridge(game, game in packs, game == selected, Modifier.height(if (game == selected) height else height * 0.8f), { actions.options(game) }) { click(game) }
+                                    Cartridge(game, game in packs, game == selected, Modifier.height(if (game == selected) height else height * 0.8f), first, { picked = game }, { actions.options(game) }) { click(game) }
                                 }
                             }
                         }
@@ -132,7 +152,9 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
             if (!wide) details(Modifier.fillMaxWidth().padding(24.dp, 0.dp, 24.dp, 14.dp))
             Row(Modifier.fillMaxWidth().background(Color(Look.theme.ink)).padding(24.dp, 8.dp)) {
                 Label(message ?: "${games.orEmpty().size} games", Modifier.weight(1f), size = 12.sp, color = Look.theme.onInk, maxLines = 2)
-                if (wide) Label("Click a game to pick it, click again to play", size = 12.sp, color = Look.theme.onInkSoft)
+                if (LastUsed.now == LastUsed.CONTROLLER) Label("${Pad.short(Pad.A)} plays, ${Pad.short(Pad.X)} more, ${Pad.short(Pad.Y)} searches, " +
+                    "${Pad.short(Pad.LEFT_BUTTON)} and ${Pad.short(Pad.RIGHT_BUTTON)} change console, ${Pad.short(Pad.START)} is the menu", size = 12.sp, color = Look.theme.onInkSoft)
+                else if (wide) Label("Click a game to pick it, click again to play", size = 12.sp, color = Look.theme.onInkSoft)
             }
         }
     }
@@ -141,7 +163,7 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
 /** The picked game: tall beside the games, or flat below them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(game: Game, pack: PackManifest?, tall: Boolean, modifier: Modifier, onChangePack: () -> Unit, onOptions: () -> Unit, onPlay: () -> Unit) {
+private fun Details(game: Game, pack: PackManifest?, tall: Boolean, modifier: Modifier, play: FocusRequester, onChangePack: () -> Unit, onOptions: () -> Unit, onPlay: () -> Unit) {
     val cover = rememberCover(game)
     val panel = modifier.background(Color(Look.theme.lavender)).border(3.dp, Color(Look.theme.ink)).padding(18.dp)
     val about = @Composable {
@@ -158,7 +180,7 @@ private fun Details(game: Game, pack: PackManifest?, tall: Boolean, modifier: Mo
         }
         PixelButton(if (pack == null) "Find a pack" else "Change pack", Modifier.fillMaxWidth().padding(top = 10.dp), onClick = onChangePack)
         PixelButton("More", Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onOptions)
-        PixelButton("Play", Modifier.fillMaxWidth().padding(top = 8.dp), fill = Look.theme.yellow, size = 17.sp, onClick = onPlay)
+        PixelButton("Play", Modifier.fillMaxWidth().padding(top = 8.dp), fill = Look.theme.yellow, size = 17.sp, at = play, onClick = onPlay)
     } else Row(panel) {
         if (cover != null) Cover(cover, Modifier.width(120.dp).heightIn(max = 170.dp).padding(end = 14.dp))
         Column(Modifier.weight(1f)) {
@@ -177,11 +199,11 @@ private fun Details(game: Game, pack: PackManifest?, tall: Boolean, modifier: Mo
 private fun Modifier.options(open: () -> Unit) = onPointerEvent(PointerEventType.Press) { if (it.button == PointerButton.Secondary) open() }
 
 @Composable
-private fun ListRow(game: Game, hasPack: Boolean, selected: Boolean, onOptions: () -> Unit, onClick: () -> Unit) {
+private fun ListRow(game: Game, hasPack: Boolean, selected: Boolean, at: FocusRequester, onFocus: () -> Unit, onOptions: () -> Unit, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Row(Modifier.fillMaxWidth().background(Color(if (selected) Look.theme.yellow else if (hovered) Look.theme.yellowSoft else Look.theme.whiteSoft)).border(2.dp, Color(Look.theme.ink))
-        .options(onOptions).clickable(source, null, onClick = onClick).padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(if (selected) Look.theme.yellow else if (hovered && LastUsed.now == LastUsed.MOUSE) Look.theme.yellowSoft else Look.theme.whiteSoft)).border(2.dp, Color(Look.theme.ink))
+        .options(onOptions).pressable(source, at.takeIf { selected }, onOptions, onFocus, onClick).padding(14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Label(game.platform.label, Modifier.width(48.dp), size = 11.sp, bold = true, color = Look.theme.inkSoft)
         Label(game.title, Modifier.weight(1f), size = 14.sp, bold = true, maxLines = 1)
         if (hasPack) Label("PACK", Modifier.background(Color(Look.theme.pink)).border(2.dp, Color(Look.theme.ink)).padding(7.dp, 3.dp), size = 9.sp, display = true)
@@ -190,14 +212,14 @@ private fun ListRow(game: Game, hasPack: Boolean, selected: Boolean, onOptions: 
 
 /** The phone app's cartridge (CartridgeView): the console's shell with a label for the title. */
 @Composable
-private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, modifier: Modifier, onOptions: () -> Unit, onClick: () -> Unit) {
+private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, modifier: Modifier, at: FocusRequester, onFocus: () -> Unit, onOptions: () -> Unit, onClick: () -> Unit) {
     val cover = rememberCover(game)
     val t = Look.theme
     val shell = Color(when (game.platform) { Platform.GBA -> t.purple; Platform.GBC -> t.yellow; else -> t.screen })
     val accents = listOf(t.yellow, t.coral, t.pink, t.mint, t.purpleLight)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Box(modifier.aspectRatio(0.78f).options(onOptions).clickable(source, null, onClick = onClick).drawBehind {
+    Box(modifier.aspectRatio(0.78f).options(onOptions).pressable(source, at.takeIf { selected }, onOptions, onFocus, onClick).drawBehind {
         val inset = 7.dp.toPx()
         val left = inset; val top = inset; val right = size.width - inset; val bottom = size.height - inset
         val step = (right - left) * 0.09f
@@ -212,7 +234,7 @@ private fun Cartridge(game: Game, hasPack: Boolean, selected: Boolean, modifier:
             }
             close()
         }
-        if (selected || hovered) drawPath(body, Color(if (selected) t.yellow else t.yellowSoft), style = Stroke(11.dp.toPx()))
+        if (selected || hovered && LastUsed.now == LastUsed.MOUSE) drawPath(body, Color(if (selected) t.yellow else t.yellowSoft), style = Stroke(11.dp.toPx()))
         drawPath(body, shell)
         val w = right - left; val h = bottom - top
         clipPath(body) {

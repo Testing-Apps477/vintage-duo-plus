@@ -75,7 +75,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     val title get() = game.title
     val hasPack get() = pack != null
     val controller = CompanionController(context, game.title, game.gameCode, game.crc32)
-    val controls = Controls(console)
+    /** For the controller that is played with. */
+    private var controls = Controls(console)
 
     var frame by mutableStateOf<Frame?>(null)
         private set
@@ -146,11 +147,17 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     var away = false
         set(value) {
             field = value
-            if (value) { held.clear(); heldKeys.clear() }
+            Pad.wanted = !value
+            if (value) { held.clear(); heldKeys.clear(); pointer = null }
             publish()
         }
 
     private var pad = Pad.NOTHING
+    private var device: Pad.Device? = null
+    private val repeat = PadRepeat { onPress(it) }
+    /** The controller moves the mouse, for the companion and the DS's lower screen. */
+    private var pointer: Pointer? = null
+        set(value) { field?.end(); field = value }
     /** Buttons that did something in the menu: not the game's until they are let go. */
     private var padSpent = 0
     /** Waiting for the key or button to put an input on. */
@@ -222,6 +229,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             emulator.wideMode = WideMode.entries.firstOrNull { it.name == emulator.settings.getString("wide_mode") } ?: WideMode.OFF
         }
         PixelMenuDialog.open = ::open
+        Menus.open = ::open
+        Menus.current = { menu }
         Toast.show = ::say
     }
 
@@ -230,7 +239,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         RetroAchievements.init(context)
         RetroAchievements.addGameListener(popups)
         emulator.start()
-        Pad.watch { SwingUtilities.invokeLater { onPad(it) } }
+        Pad.watch(::onDevice, ::onPad)
     }
 
     /** Stops the game and waits for its save to be written. */
@@ -294,6 +303,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (page == null) return close()
         if (menu == null) padSpent = pad.pressed or (if (console.hasStick) 0 else pad.leftAsPad)
         menu = page
+        pointer = null
+        repeat.stop()
         capture = null
         emulator.paused = true
         held.clear()
@@ -303,6 +314,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     fun close() {
         padSpent = padSpent or pad.pressed
         menu = null
+        repeat.stop()
         capture = null
         emulator.paused = false
         publish()
@@ -319,6 +331,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
             add("Companion: ${place.label.lowercase()}" to ::openPlace)
         }
+        if (device != null && (companionShown || isDs)) add("Point with the controller" to ::point)
         if (free && show(QuickMenuItem.SAVE_STATE)) add("Save state" to ::openSave)
         if (free && show(QuickMenuItem.LOAD_STATE)) add("Load state" to ::openLoad)
         if (free && rewindSettings.enabled && rewindSettings.screen) add("Rewind" to { close(); openRewind() })
@@ -336,7 +349,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
         if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, ::openMain).show() })
         if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
-        add("Keys and buttons" to { ControlsMenu(console, controls, ::open, ::openMain) { capture = it }.show() })
+        add("Keys and buttons" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
         add("Window and full screen" to { openWindow() })
         if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
         add("Exit game" to { onQuit() })
@@ -520,10 +533,13 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             when (code) {
                 KeyEvent.VK_UP -> if (down) page.move(-1)
                 KeyEvent.VK_DOWN -> if (down) page.move(1)
-                KeyEvent.VK_PAGE_UP -> if (down) page.row = (page.row - 8).coerceAtLeast(0)
-                KeyEvent.VK_PAGE_DOWN -> if (down) page.row = (page.row + 8).coerceAtMost(page.rows.size - 1)
+                KeyEvent.VK_LEFT -> if (page.fields.isNotEmpty()) return false else if (down) page.side(-1)
+                KeyEvent.VK_RIGHT -> if (page.fields.isNotEmpty()) return false else if (down) page.side(1)
+                KeyEvent.VK_DELETE -> if (page.fields.isNotEmpty()) return false else if (first) page.clear?.invoke(page.row)
+                KeyEvent.VK_PAGE_UP -> if (down) page.page(-1)
+                KeyEvent.VK_PAGE_DOWN -> if (down) page.page(1)
                 KeyEvent.VK_ENTER -> if (first) page.pick()
-                KeyEvent.VK_ESCAPE -> if (first) page.back()
+                KeyEvent.VK_ESCAPE -> if (first) { if (page.typing != null) page.typing = null else page.back() }
                 else -> return page.fields.isEmpty()
             }
             return true
@@ -562,34 +578,59 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** With a stick of its own the console gets the left stick as one; the others get it as the D-pad. */
     private fun pressed(state: Pad.State) = if (console.hasStick && menu == null && rewinding == null) state.pressed else state.pressed or state.leftAsPad
 
+    private fun readControls() { controls = Controls(console, device?.id, device?.kind ?: Pad.Kind.XBOX) }
+
+    /** Another controller is played with, or none: each may have its own buttons. */
+    private fun onDevice(next: Pad.Device?) {
+        val before = device
+        device = next
+        readControls()
+        pointer = null
+        if (next != null) say("${Pads.name(next.id)} connected" + if (ControlSetups.hasPad(next.id)) ", with its own buttons" else "")
+        else if (before != null) say("${Pads.name(before.id)} disconnected")
+        publish()
+    }
+
+    private fun point() {
+        close()
+        pointer = runCatching { Pointer() }.getOrNull() ?: return say("The mouse can't be moved here.")
+        say("The left stick points, ${Pad.short(Pad.A)} taps, the right stick scrolls. ${Pad.short(Pad.B)} ends it.")
+    }
+
+    /** What a press does where one button after another is what counts. */
+    private fun onPress(new: Int) {
+        val page = menu
+        val choice = rewinding
+        if (choice != null) when {
+            new and Pad.LEFT != 0 -> choice.move(-1)
+            new and Pad.RIGHT != 0 -> choice.move(1)
+            new and Pad.LEFT_BUTTON != 0 -> choice.move(-5)
+            new and Pad.RIGHT_BUTTON != 0 -> choice.move(5)
+            new and Pad.A != 0 -> playFromRewind()
+            new and Pad.B != 0 -> closeRewind()
+        } else if (page != null) {
+            val closes = page.typing == null && (new and Pad.START != 0 || controls.forPad(new).any { it == Input.MENU })
+            if (closes) close() else page.onPad(new)
+        }
+    }
+
     private fun onPad(state: Pad.State) {
         val before = pressed(pad)
         pad = state
         val now = pressed(state)
         val new = now and before.inv()
         padSpent = padSpent and now
-        val page = menu
+        if (!away && (menu != null || rewinding != null)) repeat.follow(new, now) else repeat.stop()
+        pointer?.let { if (menu == null && rewinding == null && !away) { if (!it.onPad(state, new) || controls.forPad(new).any { input -> input == Input.MENU }) { pointer = null; padSpent = padSpent or now }; publish(); return } }
         if (!away && new != 0) {
             val waiting = capture
             if (popups.close()) padSpent = padSpent or now
             else if (waiting != null) {
                 padSpent = padSpent or now
                 waiting(null, Integer.lowestOneBit(new))
-            } else if (rewinding != null) {
+            } else if (rewinding != null || menu != null) {
                 padSpent = padSpent or now
-                val choice = rewinding!!
-                when {
-                    new and Pad.LEFT != 0 -> choice.move(-1)
-                    new and Pad.RIGHT != 0 -> choice.move(1)
-                    new and Pad.LEFT_BUTTON != 0 -> choice.move(-5)
-                    new and Pad.RIGHT_BUTTON != 0 -> choice.move(5)
-                    new and Pad.A != 0 -> playFromRewind()
-                    new and Pad.B != 0 -> closeRewind()
-                }
-            } else if (page != null) {
-                padSpent = padSpent or now
-                val closes = new and Pad.START != 0 || controls.forPad(new).any { it == Input.MENU }
-                if (closes) close() else page.onPad(new)
+                onPress(new)
             } else controls.forPad(new).forEach { act(it) }
         }
         publish()
@@ -598,7 +639,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** Hands the emulator everything held now. */
     private fun publish() {
         val playing = !away && menu == null && rewinding == null
-        val inputs = if (playing) held + controls.forPad(pressed(pad) and padSpent.inv()) else emptySet()
+        val sticks = if (playing && pointer == null) pad.sticks else Pad.NOTHING.sticks
+        val inputs = if (playing) held + controls.forPad(if (pointer != null) 0 else pressed(pad) and padSpent.inv()) else emptySet()
         emulator.keys = inputs.fold(0) { bits, input -> bits or input.bit }
         emulator.fastForward = Input.FAST_FORWARD in inputs
         emulator.rewind = Input.REWIND in inputs
@@ -606,10 +648,10 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         var x = inputs.filter { it.stick == 0 }.sumOf { it.x.toDouble() }.toFloat()
         var y = inputs.filter { it.stick == 0 }.sumOf { it.y.toDouble() }.toFloat()
         if (x != 0f && y != 0f) { x *= 0.7071f; y *= 0.7071f }
-        if (playing && x == 0f && y == 0f) { x = pad.sticks[0]; y = pad.sticks[1] }
+        if (playing && x == 0f && y == 0f) { x = sticks[0]; y = sticks[1] }
         NativeCore.setAnalog(0, x, y)
         // The C buttons.
-        if (console == Console.N64) NativeCore.setAnalog(1, if (playing) pad.sticks[2] else 0f, if (playing) pad.sticks[3] else 0f)
+        if (console == Console.N64) NativeCore.setAnalog(1, sticks[2], sticks[3])
     }
 
     /** The stylus on the DS's bottom screen, in its own pixels. */

@@ -22,3 +22,6 @@
 [submodule "apps/vintage/engine/ppsspp"]
 	path = apps/vintage/engine/ppsspp
 	url = https://github.com/hrydgard/ppsspp.git
+[submodule "apps/windows/native/sdl"]
+	path = apps/windows/native/sdl
+	url = https://github.com/libsdl-org/SDL.git

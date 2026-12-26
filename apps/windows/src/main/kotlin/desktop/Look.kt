@@ -2,7 +2,6 @@ package desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -73,13 +73,17 @@ fun PixelButton(
     outline: Dp = 3.dp,
     align: Alignment = Alignment.Center,
     lightUp: Boolean = true,
+    /** Room beside the text. */
+    side: Dp = 14.dp,
+    /** Where the focus can be sent. */
+    at: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
-        modifier.background(Color(if (hovered && lightUp) Look.theme.yellow else fill)).border(outline, Color(Look.theme.ink))
-            .clickable(source, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier.background(Color(if (hovered && lightUp && LastUsed.now == LastUsed.MOUSE) Look.theme.yellow else fill)).border(outline, Color(Look.theme.ink))
+            .pressable(source, at, onClick = onClick).padding(horizontal = side, vertical = 9.dp),
         contentAlignment = align,
     ) { Label(text, size = size, bold = true, maxLines = 1) }
 }
