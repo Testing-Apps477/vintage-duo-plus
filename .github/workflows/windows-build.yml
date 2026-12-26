@@ -59,6 +59,10 @@ jobs:
           fi
           x86_64-w64-mingw32-strip build/native/lib/*.dll
           ls -la build/native/lib
+          # The compiler's own .dll files aren't on people's PCs.
+          for f in build/native/lib/*.dll; do
+            ! x86_64-w64-mingw32-objdump -p "$f" | grep -E "DLL Name: (libwinpthread|libgcc|libstdc|zlib|libz)" || { echo "$f needs it"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: core-${{ matrix.core }}

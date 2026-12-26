@@ -57,7 +57,7 @@ SOURCES_C += $(CORE_DIR)/src/main/CheatUndo.c
 M
     local options=(platform=unix HAVE_PARALLEL_RSP=1 HAVE_PARALLEL_RDP=1 LLE=1)
     [ "$target" = windows ] && options=(platform=win MSYSTEM=MINGW64 STRINGS=x86_64-w64-mingw32-strings)
-    make -j"$jobs" "${options[@]}" ARCH=x86_64 CC="${CC:-gcc}" CXX="${CXX:-g++}" CC_AS="${CC:-gcc}" GIT_VERSION='" app"'
+    make -j"$jobs" "${options[@]}" ARCH=x86_64 CC="${CC:-gcc}" CXX="${CXX:-g++} ${static%% *}" CC_AS="${CC:-gcc}" GIT_VERSION='" app"'
     cp mupen64plus_next_libretro.$ext "$build/lib/libmupen64plus_next.$ext"
 }
 
