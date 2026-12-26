@@ -1,0 +1,16 @@
+name: Try
+on:
+  push:
+    branches: [windows-fullscreen-start]
+jobs:
+  try:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download vintage-ss-full-218 --pattern Vintage-Duo-Plus-Windows.zip
+          Expand-Archive Vintage-Duo-Plus-Windows.zip app
+          .\try.ps1 "app\Vintage Duo Plus\Vintage Duo Plus.exe"
