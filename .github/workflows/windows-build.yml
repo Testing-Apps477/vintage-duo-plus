@@ -55,7 +55,7 @@ jobs:
             cmake -G Ninja -S native -B build/native -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake
             cmake --build build/native --target vdp_gba vdp_snes vdp_nes vdp_nds vdp_psx vdp_n64 vdp_psp vdp_disc vdp_shade vdp_pad
           else
-            native/cores.sh windows build/native ${{ matrix.core }} > build/native/log.txt 2>&1 || { tail -n 200 build/native/log.txt; exit 1; }
+            native/cores.sh windows build/native ${{ matrix.core }} > build/native/log.txt 2>&1 || { grep -nE "error|FAILED|undefined" build/native/log.txt | head -100; tail -n 50 build/native/log.txt; exit 1; }
           fi
           x86_64-w64-mingw32-strip build/native/lib/*.dll
           ls -la build/native/lib
@@ -102,6 +102,10 @@ jobs:
         with:
           name: screen
           path: ${{ runner.temp }}/screen.png
+      - name: Try the DS, PS1, PSP and N64
+        # Without a graphics card this says little about a real PC's speed or picture, so it doesn't stop a release.
+        continue-on-error: true
+        run: .\test\consoles.ps1 "build\compose\binaries\main\app\Vintage Duo Plus" "$env:RUNNER_TEMP\consoles"
       - name: Name the downloads
         run: |
           mkdir download

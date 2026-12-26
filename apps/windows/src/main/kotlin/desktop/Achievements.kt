@@ -107,7 +107,7 @@ fun signInPage(open: (MenuPage?) -> Unit, back: () -> Unit, done: () -> Unit): M
                 is RetroAchievements.State.LoggedIn -> { listener?.let(RetroAchievements::removeStateListener); android.widget.Toast.show("Signed in as ${state.displayName}"); done() }
                 is RetroAchievements.State.Failed -> if (started) {
                     listener?.let(RetroAchievements::removeStateListener)
-                    open(MenuPage("RetroAchievements", listOf("Try again" to { open(signInPage(open, back, done)) }, "Back" to back), back = back, text = state.message))
+                    open(MenuPage("RetroAchievements", listOf("Try again" to { open(signInPage(open, back, done)) }, "Back" to back), back = back, text = state.message.ifBlank { "Couldn't reach retroachievements.org. Check your connection." }))
                 }
                 else -> Unit
             }

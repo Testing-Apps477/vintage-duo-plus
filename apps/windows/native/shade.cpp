@@ -1,6 +1,8 @@
 // The phone app's slang shader chain, run off screen: a picture in, the shaded one out, both plain RGBA in memory.
 // JNI for desktop.Shade. All of it belongs to the one thread that opened it.
+#define ReadFile SlangReadFile   // Windows has a function of that name
 #include "slang_chain.h"
+#undef ReadFile
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
