@@ -105,7 +105,8 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
             }
             LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(page.rows) { i, (text, action) ->
-                    PixelButton(text, Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { page.row = i }, lightUp = false,
+                    // Windows draws ▶ as a colored picture.
+                    PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { page.row = i }, lightUp = false,
                         fill = if (i == page.row) Look.theme.yellow else Look.theme.whiteSoft, align = Alignment.CenterStart, onClick = action)
                 }
             }
