@@ -41,6 +41,7 @@ foreach ($rom in 'ds.nds', 'ps1.cue', 'psp.iso', 'n64.n64') {
     Write-Host "$rom : $(if ($ended) { "ended with code $($game.ExitCode)" } else { 'running' }), $($colours.Count) colours"
     Write-Host "PICTURE $rom $([Convert]::ToBase64String($bytes.ToArray()))"
     Get-Content "$Work\$rom.err", "$Work\$rom.out" -ErrorAction SilentlyContinue | Select-Object -Last 15 | Write-Host
+    Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.ModuleName -match 'opengl|gallium|glapi|vulkan|ppsspp|mupen|swan' } | ForEach-Object { Write-Host "  $($_.FileName)" }
     if ($ended -or $colours.Count -lt 3) { $failed += $rom }
     Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 1

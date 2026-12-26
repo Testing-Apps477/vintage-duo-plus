@@ -141,3 +141,9 @@ void* dlsym(void* handle, const char* symbol) {
 int dlclose(void* handle) { return FreeLibrary((HMODULE) handle) ? 0 : -1; }
 
 const char* dlerror(void) { return g_error; }
+
+/* For the android/log.h stand-in. */
+void vdp_error_line(const char* line, size_t length) {
+    DWORD done;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), line, (DWORD) length, &done, NULL);
+}

@@ -26,7 +26,29 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # An emulator whose sources didn't change isn't built again. The consoles' own libraries are quick and always are.
+      - name: Name what this emulator is built from
+        id: sources
+        run: |
+          case ${{ matrix.core }} in
+            psx) from="engine/pcsx_rearmed psxcore" ;;
+            swan) from="engine/swanstation swancore" ;;
+            n64) from="engine/mupen64plus n64core" ;;
+            psp) from="engine/ppsspp pspcore" ;;
+            *) from= ;;
+          esac
+          paths="apps/windows/native/cores.sh apps/windows/native/mingw-w64.cmake apps/windows/native/ppsspp.cmake"
+          for f in $from; do paths="$paths apps/vintage/$f"; done
+          echo "key=$(git ls-tree HEAD $paths | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+      - name: Look for it already built
+        id: built
+        if: matrix.core != 'consoles'
+        uses: actions/cache@v4
+        with:
+          path: apps/windows/build/native/lib
+          key: windows-core-${{ matrix.core }}-${{ steps.sources.outputs.key }}
       - name: Get the emulators' sources
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/vintage/engine
         run: |
           get() { for e in "$@"; do git submodule update --init --depth 1 "$e" || git submodule update --init "$e"; done; }
@@ -41,14 +63,17 @@ jobs:
             n64) get mupen64plus ;;
             psp) get ppsspp; git -C ppsspp submodule update --init --recursive --depth 1 ext libretro ;;
           esac
-      - run: |
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: |
           sudo apt-get update -q
           sudo apt-get install -yq mingw-w64 ninja-build nasm gawk rsync libz-mingw-w64-dev libgles-dev libegl-dev libvulkan-dev
-      - uses: actions/setup-java@v4
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-      - working-directory: apps/windows
+      - if: steps.built.outputs.cache-hit != 'true'
+        working-directory: apps/windows
         run: |
           mkdir -p build/native
           if [ ${{ matrix.core }} = consoles ]; then

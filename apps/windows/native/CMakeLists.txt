@@ -127,6 +127,7 @@ target_link_libraries(vdp_shade slang_toolchain GLESv3 EGL)
 
 if(WIN32)
     set_target_properties(vdp_shade PROPERTIES PREFIX "")
+    target_link_libraries(vdp_shade vdp_win)
     target_compile_options(vdp_disc PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/shim-win/files.h")
     target_link_libraries(vdp_disc vdp_win)
     set_target_properties(vdp_disc PROPERTIES PREFIX "")
