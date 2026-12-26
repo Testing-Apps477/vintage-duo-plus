@@ -36,16 +36,34 @@ class AchievementPopups : RetroAchievements.GameListener {
     private val waiting = ArrayDeque<Queued>()
     private var until = 0L
 
-    private class Queued(val card: Card, val sound: () -> Unit)
+    /** The big one, for a whole set. */
+    var complete by mutableStateOf<RetroAchievements.SetCompletion?>(null)
+        private set
 
-    private fun show(next: Card, sound: () -> Unit = {}) { waiting += Queued(next, sound); tick() }
+    private class Queued(val card: Card?, val complete: RetroAchievements.SetCompletion? = null, val sound: () -> Unit)
+
+    private fun show(next: Card, sound: () -> Unit = {}) { waiting += Queued(next, sound = sound); tick() }
+
+    /** A click or any button puts the big one away; false when there is none. */
+    fun close(): Boolean {
+        if (complete == null) return false
+        until = 0
+        tick()
+        return true
+    }
 
     /** For the settings: how a popup looks and sounds now. */
     fun sample() {
         until = 0
         waiting.clear()
         show(Card("Sample achievement · 10", "This is how an unlocked achievement looks.", null)) { UnlockSound.playForUnlock(AppFiles.context) }
-        show(Card("Mastered: Sample game", "All 42 achievements, 400 points", null)) { SetCompleteSound.playForSetComplete(AppFiles.context) }
+    }
+
+    /** The same for a whole set. */
+    fun sampleSet() {
+        until = 0
+        waiting.clear()
+        onSetCompleted(RetroAchievements.SetCompletion(false, "Test game", null, null, 48, 805, false))
     }
 
     fun tick() {
@@ -53,8 +71,9 @@ class AchievementPopups : RetroAchievements.GameListener {
         if (now < until) return
         val next = waiting.removeFirstOrNull()
         card = next?.card
+        complete = next?.complete
         next?.sound?.invoke()
-        until = if (card == null) 0 else now + 5_000_000_000
+        until = if (next == null) 0 else now + if (next.complete != null) 8_000_000_000 else 5_000_000_000
     }
 
     override fun onGameLoaded(title: String?, total: Int, unlocked: Int, imageUrl: String?, error: String?) = when {
@@ -80,8 +99,10 @@ class AchievementPopups : RetroAchievements.GameListener {
         }
     }
 
-    override fun onSetCompleted(done: RetroAchievements.SetCompletion) =
-        show(Card((if (done.hardcore) "Mastered: " else "Completed: ") + (done.setTitle ?: done.gameTitle), "All ${done.achievements} achievements, ${done.points} points", done.imageUrl)) { SetCompleteSound.playForSetComplete(AppFiles.context) }
+    override fun onSetCompleted(done: RetroAchievements.SetCompletion) {
+        waiting += Queued(null, done) { SetCompleteSound.playForSetComplete(AppFiles.context) }
+        tick()
+    }
 }
 
 @Composable
@@ -107,7 +128,7 @@ private fun CardContent(card: AchievementPopups.Card, modifier: Modifier, small:
     }
 }
 
-private object Badges {
+internal object Badges {
     private val kept = ConcurrentHashMap<String, ImageBitmap>()
 
     fun load(url: String): ImageBitmap? = kept[url] ?: runCatching {

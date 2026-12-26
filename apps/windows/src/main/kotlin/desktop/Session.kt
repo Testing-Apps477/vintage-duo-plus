@@ -235,6 +235,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     /** Stops the game and waits for its save to be written. */
     fun end() {
+        countTime()
         emulator.ending = true
         emulator.join(8_000)
         shader.end()
@@ -242,9 +243,20 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     fun say(text: String) { note = text; noteUntil = System.nanoTime() + 2_000_000_000L + text.length * 50_000_000L }
 
+    private var countedAt = System.nanoTime()
+    /** The game's play time, this session included. */
+    val played: Long get() = PlayTime.of(game) + (System.nanoTime() - countedAt) / 1_000_000
+    private fun countTime() {
+        val now = System.nanoTime()
+        // Asleep in between, a PC wasn't playing.
+        PlayTime.add(game, ((now - countedAt) / 1_000_000).coerceAtMost(120_000))
+        countedAt = now
+    }
+
     private var ticks = 0
     /** Twice a second. */
     fun tick() {
+        if (System.nanoTime() - countedAt > 60_000_000_000) countTime()
         if (note != null && System.nanoTime() > noteUntil) note = null
         popups.tick()
         if (overlay != PerfOverlay.OFF && ++ticks % 2 == 0) {
@@ -499,6 +511,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         // A held key repeats its press: everything but moving through a menu takes the first only.
         val first = down && heldKeys.add(code)
         if (!down) heldKeys.remove(code)
+        if (first && popups.close()) return true
         if (code == KeyEvent.VK_ENTER && event.isAltDown) { if (first) fullscreen = !fullscreen; return true }
         val page = menu
         if (page != null) {
@@ -558,7 +571,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         val page = menu
         if (!away && new != 0) {
             val waiting = capture
-            if (waiting != null) {
+            if (popups.close()) padSpent = padSpent or now
+            else if (waiting != null) {
                 padSpent = padSpent or now
                 waiting(null, Integer.lowestOneBit(new))
             } else if (rewinding != null) {

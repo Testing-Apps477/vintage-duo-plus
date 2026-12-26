@@ -11,8 +11,10 @@ import com.khumam.gbaduo.artwork.LibretroArtworkProvider
 import com.khumam.gbaduo.library.GameTitle
 import com.khumam.gbaduo.library.artwork.Sgdb
 import com.khumam.gbaduo.library.artwork.SteamGridDb
+import com.khumam.gbaduo.library.artwork.SteamGridDb.CoverShape
 import com.khumam.gbaduo.library.artwork.UrlHttp
 import java.io.File
+import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.skia.Image
@@ -77,7 +79,11 @@ object Covers {
             ?.let { Secrets.seal(it.trim().toByteArray()) }?.let { Base64.getEncoder().encodeToString(it) }).apply()
 
     /** Finds and keeps the game's cover; false when nobody has one by its name. Throws when the source can't be reached. Blocking. */
-    fun find(game: Game): Boolean = fromLibretro(game) || fromSteamGridDb(game)
+    fun find(game: Game): Boolean {
+        // One source out of reach doesn't keep the other from being asked.
+        val libretro = runCatching { fromLibretro(game) }
+        return libretro.getOrDefault(false) || fromSteamGridDb(game) || libretro.getOrThrow()
+    }
 
     private fun fromLibretro(game: Game): Boolean {
         val stem = game.file.name.substringBeforeLast('.')
@@ -93,10 +99,39 @@ object Covers {
         return set(game, ArtworkHttp.download(picture))
     }
 
+    /** SteamGridDB's answer, or null when it has none. Throws with what to tell the player when it couldn't answer. */
+    private fun <T> Sgdb<T>.answer(): T? = when (this) {
+        is Sgdb.Ok -> value
+        is Sgdb.Failed -> when (reason) {
+            Sgdb.Reason.NOT_FOUND -> null
+            Sgdb.Reason.KEY_REJECTED -> throw IOException("SteamGridDB didn't accept your key. Copy it again from their website.")
+            Sgdb.Reason.SLOW_DOWN -> throw IOException("SteamGridDB asks to wait a while. Try again later.")
+            Sgdb.Reason.OFFLINE -> throw IOException("Couldn't reach SteamGridDB.")
+        }
+    }
+
     private fun fromSteamGridDb(game: Game): Boolean {
         val source = SteamGridDb(steamGridDbKey ?: return false, UrlHttp())
-        val cover = (source.cover(game.title) as? Sgdb.Ok)?.value ?: return false
-        return (source.download(cover.url) as? Sgdb.Ok)?.let { set(game, it.value) } == true
+        val titles = listOf(game.title, GameTitle.fromFileName(game.file.name)).flatMap { listOf(it, it.substringBefore(":").substringBefore(" - ").trim()) }
+        val wanted = titles.map(::plain).toSet()
+        for (title in titles.filter { it.isNotBlank() }.distinct()) {
+            // Many games have several entries, and some of those have no pictures.
+            val found = source.search(title).answer().orEmpty().sortedBy { plain(it.name) !in wanted }.take(3)
+            for (entry in found) for (shape in listOf(CoverShape.PORTRAIT, CoverShape.SQUARE, CoverShape.ALL)) {
+                for (picture in source.grids(entry.id, shape).answer().orEmpty().take(3)) {
+                    if (source.download(picture.url).answer()?.let { set(game, it) } == true) return true
+                }
+            }
+        }
+        return false
+    }
+
+    /** Asks SteamGridDB whether the key works; what to tell the player. Blocking. */
+    fun checkKey(): String = try {
+        SteamGridDb(steamGridDbKey!!, UrlHttp()).testKey().answer()
+        "The key works."
+    } catch (e: IOException) {
+        e.message!!
     }
 
     /** Takes the pictures named like a game from a folder of the player's own; how many. Blocking. */
