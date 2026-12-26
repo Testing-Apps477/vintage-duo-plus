@@ -86,7 +86,7 @@ jobs:
       - name: Updater and pack catalog tests
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests '*ForkUpdatesTest' --tests '*PackCatalogTest'
+          ./gradlew :app:testDebugUnitTest --tests '*ForkUpdatesTest' --tests '*PackCatalogTest' --tests '*ArtworkNetworkTest'
       - name: Use a separate app id and name, so it installs next to the official SS app
         env:
           APP_ID: ${{ inputs.app-id }}
