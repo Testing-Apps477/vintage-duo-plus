@@ -89,8 +89,6 @@ private fun Player(session: Session) {
             Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
                 size = 13.sp, color = Look.theme.onInk)
         }
-        session.popups.card?.let { AchievementCard(it, Modifier.align(Alignment.TopCenter).padding(16.dp)) }
-        session.popups.progress?.let { AchievementCard(it, Modifier.align(Alignment.TopEnd).padding(12.dp), small = true) }
         session.performance?.let {
             Label(it, Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xaa000000)).padding(8.dp, 4.dp), size = 12.sp, color = 0xFFFFFFFF.toInt(), bold = true)
         }
@@ -190,15 +188,22 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
     }
 }
 
+/** The game, with what RetroAchievements says over it: the companion beside it stays clear. */
 @Composable
-private fun GamePicture(session: Session, modifier: Modifier) {
+private fun GamePicture(session: Session, modifier: Modifier) = Box(modifier) {
+    GamePicture(session)
+    AchievementOverlay(session.popups)
+}
+
+@Composable
+private fun GamePicture(session: Session) {
     // Without a keyboard (a tablet streaming the PC), a tap on the game is the way to the menu; on the DS's bottom screen it is the stylus.
     var room by remember { mutableStateOf(IntSize.Zero) }
     session.frame?.let { frame ->
         val at = place(session, frame, Size(room.width.toFloat(), room.height.toFloat())).first().at
         LaunchedEffect(at.size) { session.setDrawn(at.width.toInt(), at.height.toInt()) }
     }
-    Canvas(modifier.onSizeChanged { room = it; session.setRoom(it.width, it.height) }.pointerInput(session) {
+    Canvas(Modifier.fillMaxSize().onSizeChanged { room = it; session.setRoom(it.width, it.height) }.pointerInput(session) {
         awaitEachGesture {
             val down = awaitFirstDown()
             val room = Size(size.width.toFloat(), size.height.toFloat())

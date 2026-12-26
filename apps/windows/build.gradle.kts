@@ -91,6 +91,8 @@ dependencies {
     implementation("org.json:json:20231013")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
+    // Reads .mp3 files, for an achievement sound of the player's own (LGPL-2.1).
+    implementation("com.googlecode.soundlibs:jlayer:1.0.1.4") { exclude("junit") }
 }
 
 compose.desktop.application {

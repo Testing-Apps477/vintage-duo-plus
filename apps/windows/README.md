@@ -47,6 +47,11 @@ The library and every menu work with a controller alone, with a keyboard on the 
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
 
+## Achievement sounds
+
+Settings > RetroAchievements takes an .mp3, .wav, .aiff or .au file for each. The .mp3 files are read by
+[JLayer](http://www.javazoom.net/javalayer/javalayer.html) (LGPL-2.1).
+
 ## Playnite
 
 Add it under Library > Configure Emulators as a custom emulator, with the program as the executable, these arguments,

@@ -78,7 +78,7 @@ open class MenuPage(
     }
 
     /** Controller buttons just pressed. */
-    fun onPad(new: Int) {
+    open fun onPad(new: Int) {
         typing?.let { return it.onPad(new) }
         when {
             new and Pad.UP != 0 -> move(-1)
@@ -103,6 +103,7 @@ open class MenuPage(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
+    if (page is AchievementPage) return AchievementList(page, onOutside)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000))
         .clickable(remember { MutableInteractionSource() }, null, onClick = onOutside), contentAlignment = Alignment.Center) {
         // A click between the rows is not a click beside the menu.

@@ -87,6 +87,7 @@ object Library {
                 discsIn(folder, inIt).mapNotNull { runCatching { readDisc(folder, it) }.getOrNull() }
             }
         index.save()
+        DiscCheck.save()
         return games.filter { it.platform in PLATFORMS }.sortedBy { it.title.lowercase() }
     }
 
@@ -97,11 +98,14 @@ object Library {
     private fun discsIn(folder: File, files: List<File>) =
         DiscFiles.select(files.map { it.name }) { name -> File(folder, name).takeIf { it.length() < 1 shl 20 }?.readText() }
 
-    private fun readDisc(folder: File, listed: DiscFiles.Listed): Game {
+    /** Null for another console's disc. */
+    private fun readDisc(folder: File, listed: DiscFiles.Listed): Game? {
         val file = File(folder, listed.fileName)
         val discs = if (listed.grouped) listed.discs.map { File(folder, it) } else listOf(file)
         val known = index.header(file.path, file.length(), file.lastModified())
         val header = known ?: identify(file, listed).also { index.putHeader(file.path, file.length(), file.lastModified(), it) }
+        // A game's code comes from the disc itself. Without one it could be any console's.
+        if (header.gameCode.isEmpty() && (header.platform == Platform.PSX || DiscFiles.extension(file.name) == "cso") && !DiscCheck.plays(file)) return null
         val crc = if (header.platform == Platform.PSP) PspDisc.identityCrc32(header.gameCode, file.name)
             else DiscFiles.identityCrc32(header.gameCode, listed.title)
         return Game(file, titleOf(file.name, header.title, header.platform), header.gameCode, header.platform, crc, discs)
@@ -126,7 +130,7 @@ object Library {
                 PspDisc.identify(source { position, out, offset, length -> open.seek(position); open.read(out, offset, length) })
             }
         }.getOrNull()
-        // Only the PSP has .cso files.
+        // The PS1 has no .cso files.
         return found ?: if (DiscFiles.extension(file.name) == "cso") PspDisc.Info("", "") else null
     }
 

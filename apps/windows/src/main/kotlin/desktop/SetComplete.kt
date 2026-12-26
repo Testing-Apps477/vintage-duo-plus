@@ -159,7 +159,8 @@ private fun Modifier.shrinkToFit(room: Dp) = layout { measurable, constraints ->
     layout(placeable.width, height) { placeable.placeWithLayer(0, (height - placeable.height) / 2) { scaleX = fit; scaleY = fit } }
 }
 
-private val mark by lazy {
+/** RetroAchievements' own mark, where there is no picture. */
+internal val mark by lazy {
     RetroAchievements::class.java.getResourceAsStream("/retroachievements_mark.webp")?.use { org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap() }
 }
 

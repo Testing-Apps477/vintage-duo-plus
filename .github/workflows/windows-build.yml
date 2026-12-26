@@ -135,6 +135,13 @@ jobs:
         with:
           name: screen
           path: ${{ runner.temp }}/screen.png
+      - name: Check that only PS1 and PSP discs are listed
+        run: |
+          python -m pip install --quiet pycdlib
+          python test\make_test_discs.py "$env:RUNNER_TEMP\discs"
+          $env:VINTAGE_DUO_HOME = "$env:RUNNER_TEMP\discs-home"
+          $app = "build\compose\binaries\main\app\Vintage Duo Plus\app"
+          & "$env:JAVA_HOME\bin\java.exe" "-Djava.library.path=$app\resources" -cp "$app\*" test\Discs.java "$env:RUNNER_TEMP\discs"
       - name: Try the DS, PS1, PSP and N64
         # Without a graphics card this says little about a real PC's speed or picture, so it doesn't stop a release.
         continue-on-error: true

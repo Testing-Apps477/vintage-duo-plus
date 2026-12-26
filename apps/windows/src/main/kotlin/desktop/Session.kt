@@ -238,6 +238,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         shader.choose(Shaders.of(console))
         RetroAchievements.init(context)
         RetroAchievements.addGameListener(popups)
+        RetroAchievements.addStateListener(popups::onState)
         emulator.start()
         Pad.watch(::onDevice, ::onPad)
     }
@@ -474,14 +475,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, ::openMain) { openMain() })
         RetroAchievements.achievements { sets, summary ->
             if (menu == null) return@achievements
-            val rows = sets?.sets.orEmpty().flatMap { set ->
-                (set.almostThere + set.locked + set.earned).map { a ->
-                    val state = if (a.unlocked) "GOT IT  " else ""
-                    val progress = a.progress.takeIf { it.isNotBlank() && !a.unlocked }?.let { "  ($it)" }.orEmpty()
-                    "$state${a.title} · ${a.points}$progress\n${a.description}" to { }
-                }
-            }
-            open(MenuPage("RetroAchievements", rows.ifEmpty { listOf("Back" to ::openMain) }, back = ::openMain, text = summary))
+            open(AchievementPage.of(sets, summary, ::open, ::openMain))
         }
     }
 
@@ -533,8 +527,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             when (code) {
                 KeyEvent.VK_UP -> if (down) page.move(-1)
                 KeyEvent.VK_DOWN -> if (down) page.move(1)
-                KeyEvent.VK_LEFT -> if (page.fields.isNotEmpty()) return false else if (down) page.side(-1)
-                KeyEvent.VK_RIGHT -> if (page.fields.isNotEmpty()) return false else if (down) page.side(1)
+                KeyEvent.VK_LEFT -> if (page.fields.isNotEmpty()) return false else if (first) page.side(-1)
+                KeyEvent.VK_RIGHT -> if (page.fields.isNotEmpty()) return false else if (first) page.side(1)
                 KeyEvent.VK_DELETE -> if (page.fields.isNotEmpty()) return false else if (first) page.clear?.invoke(page.row)
                 KeyEvent.VK_PAGE_UP -> if (down) page.page(-1)
                 KeyEvent.VK_PAGE_DOWN -> if (down) page.page(1)

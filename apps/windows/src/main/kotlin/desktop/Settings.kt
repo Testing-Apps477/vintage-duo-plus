@@ -1,5 +1,6 @@
 package desktop
 
+import android.media.SoundFile
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -323,9 +324,9 @@ class Settings(
     private fun soundPage(title: String, sound: PickedSound): Unit = open(MenuPage(title, listOfNotNull(
         "Sound: ${if (sound.enabled(context)) "on" else "off"}" to { sound.setEnabled(context, !sound.enabled(context)); soundPage(title, sound) },
         "Volume: ${sound.volume(context)}%" to { pick("Volume", sound.VOLUMES, sound.volume(context), { "$it%" }, back = { soundPage(title, sound) }) { sound.setVolume(context, it); sound.play(context); soundPage(title, sound) } },
-        "Use a file of your own (.wav)" to { pickFile("Choose a .wav sound") { file ->
-            if (runCatching { javax.sound.sampled.AudioSystem.getAudioFileFormat(file) }.isSuccess) { sound.setCustom(context, Uri(file), file.name); sound.play(context) }
-            else say("That file can't be played here. Pick a .wav.")
+        "Use a file of your own (.mp3 or .wav)" to { pickFile("Choose an .mp3 or .wav sound") { file ->
+            if (SoundFile.plays(file)) { sound.setCustom(context, Uri(file), file.name); sound.play(context) }
+            else say("That file can't be played here. Pick an .mp3 or a .wav.")
             soundPage(title, sound)
         } },
         ("Back to the built-in sound" to { sound.setCustom(context, null, null); soundPage(title, sound) }).takeIf { sound.customUri(context) != null },
