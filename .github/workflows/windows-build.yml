@@ -116,9 +116,12 @@ jobs:
           path: apps/windows/build/libraries/windows-x64
       - name: Build the program and its installer
         run: |
-          # Hours since December 2026: always more than the last one, as Windows wants of a version.
-          $build = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalHours)
-          .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramBuild=$build"
+          # Counts five minutes since December 2026: always more than the last one, as an update needs. Windows takes at
+          # most 65535 in the last place and 255 in the middle.
+          $count = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalMinutes / 5)
+          $version = "1.$([math]::Floor($count / 65000)).$($count % 65000)"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramVersion=$version"
       - name: Start it with a test game
         run: |
           python test\make_test_rom.py "$env:RUNNER_TEMP\Tést game.nes"
@@ -140,12 +143,19 @@ jobs:
         run: |
           mkdir download
           Copy-Item (Get-ChildItem build\compose\binaries\main\exe\*.exe)[0] download\Vintage-Duo-Plus-Windows-Setup.exe
+          # Tells the program that it runs from a folder, so an update replaces it there.
+          Set-Content "build\compose\binaries\main\app\Vintage Duo Plus\portable.txt" 'This copy runs from any folder. An update replaces it where it is.'
           Compress-Archive "build\compose\binaries\main\app\Vintage Duo Plus" download\Vintage-Duo-Plus-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Vintage-Duo-Plus-Windows
           path: apps/windows/download
           if-no-files-found: error
+      - name: Update the released version to this one
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\test\update.ps1 download "$env:VERSION" "$env:RUNNER_TEMP\update"
       - name: Put them on the release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -156,4 +166,5 @@ jobs:
           # A change to the phone app too makes a release of its own and builds these for it.
           if (-not $tag -and (gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename' | Select-String '^apps/vintage/')) { exit 0 }
           if (-not $tag) { $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][0]' }
-          gh release upload $tag download\Vintage-Duo-Plus-Windows-Setup.exe download\Vintage-Duo-Plus-Windows.zip --clobber
+          # The label has the version: Settings > About in the program looks for it there.
+          gh release upload $tag "download\Vintage-Duo-Plus-Windows-Setup.exe#Vintage-Duo-Plus-Windows-Setup.exe ($env:VERSION)" "download\Vintage-Duo-Plus-Windows.zip#Vintage-Duo-Plus-Windows.zip ($env:VERSION)" --clobber

@@ -7,6 +7,11 @@ one window or two. It compiles the phone app's own pack engine, ROM reading, ach
 Every release has `Vintage-Duo-Plus-Windows-Setup.exe`, the installer, and `Vintage-Duo-Plus-Windows.zip`, which runs from
 any folder. Games, packs and settings are kept in `%APPDATA%\Vintage Duo Plus` either way.
 
+Settings > About looks for a newer version, downloads it and puts it in: the installer for an installed copy, the zip for one
+that runs from a folder (it has `portable.txt` beside the program). The version is read from the label of the release's
+download, which the build workflow writes. A Windows-only change replaces the downloads on the newest release, so the release's
+own number doesn't tell.
+
 ## Building
 
 ```
