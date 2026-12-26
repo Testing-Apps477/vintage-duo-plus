@@ -17,7 +17,8 @@ gradle classes
 ## Keys
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
-Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F11 is full screen.
+Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F10 shows
+or hides the companion, F11 is full screen.
 
 ## Playnite
 
@@ -32,9 +33,13 @@ The game opens directly and the program ends with it, so Playnite's play time is
 
 ## Streaming to a tablet
 
-The window arranges itself: companion beside the game on a wide screen, below it on a tall one. With Apollo and Artemis,
+The window follows the screen's shape: the companion is below the game on a tall screen, and a wide one is all game.
+Beside, below or a window of its own can be chosen in the menu instead. With Apollo and Artemis,
 turn on Artemis's virtual display and portrait resolution, and set its touchscreen mode to Absolute touch, so a tap is a
 click where the finger is.
+
+A stream keeps the shape it started with. To turn the tablet for the game alone, press F10 or tap the game and choose
+Game only: on a tall screen it is drawn sideways, filling the turned tablet. Show companion brings both back.
 
 ## Not there yet
 

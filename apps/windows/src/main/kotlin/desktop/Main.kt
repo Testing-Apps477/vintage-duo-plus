@@ -15,6 +15,7 @@ import com.khumam.gbaduo.library.artwork.UrlHttp
 import com.khumam.gbaduo.library.ui.Appearance
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.beans.PropertyChangeListener
@@ -32,6 +33,8 @@ import kotlinx.coroutines.withContext
  * console's native library has the same function names and a process can hold only one of them.
  */
 fun main(args: Array<String>) {
+    // On a PC with two graphics cards, draw with the strong one.
+    System.setProperty("skiko.gpu.priority", "discrete")
     Appearance.load(AppFiles.context)
     val rom = args.firstOrNull { !it.startsWith("--") }
     if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args) else library()
@@ -128,12 +131,14 @@ private fun play(rom: File, fullscreen: Boolean) {
             onDispose { focus.removeKeyEventDispatcher(keys); focus.removePropertyChangeListener("activeWindow", left) }
         }
         val quit = { session.end(); exitApplication() }
-        val below = session.place == CompanionPlace.BELOW
+        val below = session.place == CompanionPlace.BELOW || session.place == CompanionPlace.AUTO
+        // Tall enough for both, without going past the taskbar.
+        val tallest = remember { minOf(1000, GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds.height) }
         val state = rememberWindowState(
             placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating,
             size = when {
-                !session.hasPack || session.place == CompanionPlace.WINDOW || session.place == CompanionPlace.HIDDEN -> DpSize(880.dp, 700.dp)
-                below -> DpSize(620.dp, 1000.dp)
+                !session.hasPack || session.place == CompanionPlace.WINDOW -> DpSize(880.dp, 700.dp)
+                below -> DpSize((tallest * 0.62f).dp, tallest.dp)
                 else -> DpSize(1240.dp, 610.dp)
             },
             position = WindowPosition(Alignment.Center))
@@ -141,7 +146,7 @@ private fun play(rom: File, fullscreen: Boolean) {
             state.placement = if (session.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
         }
         Window(quit, state, title = session.title) { PlayerScreen(session, quit) }
-        if (session.hasPack && session.place == CompanionPlace.WINDOW) {
+        if (session.companionShown && session.place == CompanionPlace.WINDOW) {
             Window({ session.choose(CompanionPlace.AUTO) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
                 title = "${session.title}: companion") { Companion(session) }
         }

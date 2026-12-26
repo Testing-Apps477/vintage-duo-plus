@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -37,9 +38,9 @@ import org.jetbrains.skia.ImageInfo
 
 /** Where the companion goes. */
 enum class CompanionPlace(val label: String) {
-    /** Beside the game on a wide screen, below it on a tall one (a tablet held upright). */
-    AUTO("Fit the screen"),
-    BESIDE("Beside the game"), BELOW("Below the game"), WINDOW("In its own window"), HIDDEN("Hidden"),
+    /** As on the phone: below the game on a tall screen, only the game on a wide one. */
+    AUTO("Follow the screen"),
+    BESIDE("Beside the game"), BELOW("Below the game"), WINDOW("In its own window")
 }
 
 /** A running game: what its windows show and what their keys do. UI thread, except where the emulator calls back. */
@@ -61,6 +62,18 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     var place by mutableStateOf(
         CompanionPlace.entries.firstOrNull { it.name == prefs.getString("companion_place", null) } ?: CompanionPlace.AUTO)
         private set
+    /** The window is taller than wide. */
+    var tall by mutableStateOf(false)
+        private set
+    /** Set when the player hid or showed the companion by hand; until the window changes shape. */
+    private var shownByHand by mutableStateOf<Boolean?>(null)
+    val companionShown get() = hasPack && (shownByHand ?: (place != CompanionPlace.AUTO || tall))
+    /** Only the game on a tall window: drawn sideways, the way to fill a tablet that is turned while it streams. */
+    val sideways get() = hasPack && tall && !companionShown
+
+    fun shaped(isTall: Boolean) { if (isTall != tall) { tall = isTall; shownByHand = null } }
+    fun toggleCompanion() { if (hasPack) shownByHand = !companionShown; open(null) }
+
     private var typing = false
     private val held = HashSet<Int>()
 
@@ -99,6 +112,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
 
     fun choose(next: CompanionPlace) {
         place = next
+        shownByHand = null
         prefs.edit().putString("companion_place", next.name).apply()
         open(null)
     }
@@ -132,6 +146,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
             KeyEvent.VK_ESCAPE -> if (first) open(if (menu == null) Menu.MAIN else null)
             KeyEvent.VK_F5 -> if (first) save(1)
             KeyEvent.VK_F8 -> if (first) load(1)
+            KeyEvent.VK_F10 -> if (first) toggleCompanion()
             KeyEvent.VK_F11 -> if (first) fullscreen = !fullscreen
             else -> return false
         }
@@ -150,12 +165,26 @@ class Session(private val game: Game, private val pack: PackManifest?) {
 
 @Composable
 fun PlayerScreen(session: Session, onQuit: () -> Unit) {
-    val place = if (session.hasPack) session.place else CompanionPlace.HIDDEN
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF101014))) {
+        val isTall = maxHeight > maxWidth
+        SideEffect { session.shaped(isTall) }
+        // Sideways, it is laid out for the turned screen and drawn a quarter clockwise. Clicks turn with it.
+        val shape = if (session.sideways) Modifier.requiredSize(maxHeight, maxWidth).rotate(90f) else Modifier.fillMaxSize()
+        Box(shape.align(Alignment.Center)) { Player(session, onQuit) }
+    }
+}
+
+@Composable
+private fun Player(session: Session, onQuit: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // Big enough for a finger on a tablet's full resolution.
         val menuScale = (minOf(maxWidth, maxHeight) / 900.dp).coerceIn(1f, 2.5f)
         val density = LocalDensity.current
-        val arranged = if (place != CompanionPlace.AUTO) place else if (maxHeight > maxWidth) CompanionPlace.BELOW else CompanionPlace.BESIDE
+        val arranged = when {
+            !session.companionShown -> null
+            session.place == CompanionPlace.AUTO -> if (session.tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
+            else -> session.place
+        }
         when (arranged) {
             CompanionPlace.BESIDE -> Row(Modifier.fillMaxSize()) {
                 GamePicture(session, Modifier.weight(1.12f).fillMaxHeight())
@@ -219,6 +248,7 @@ private fun GameMenu(session: Session, menu: Session.Menu, onQuit: () -> Unit) {
     val rows: List<Pair<String, () -> Unit>> = when (menu) {
         Session.Menu.MAIN -> buildList {
             add("Resume" to { session.open(null) })
+            if (session.hasPack) add((if (session.companionShown) "Game only" else "Show companion") to session::toggleCompanion)
             add("Save state" to { session.open(Session.Menu.SAVE) })
             add("Load state" to { session.open(Session.Menu.LOAD) })
             if (session.hasPack) add("Companion: ${session.place.label.lowercase()}" to { session.open(Session.Menu.PLACE) })

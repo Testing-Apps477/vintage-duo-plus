@@ -176,7 +176,8 @@ class Emulator(
     }
 
     companion object {
-        const val FAST_FORWARD = 4
+        /** The fastest the phone app offers: a PC has the power to spare. */
+        const val FAST_FORWARD = 10
 
         /** Which core the game needs; before anything touches [NativeCore]. */
         fun prepare(game: Game) { Console.current = game.platform.console }
