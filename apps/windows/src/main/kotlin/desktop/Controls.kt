@@ -19,31 +19,70 @@ class Input(val id: String, val label: String, val bit: Int = 0, val stick: Int 
     }
 }
 
-/** What each input of one console is on, for the keyboard (AWT key codes) and the controller ([Pad]'s bits). Kept per console. */
-class Controls(private val console: Console) {
-    val inputs: List<Input> = buttons() + sticks() + listOf(Input.MENU, Input.FAST_FORWARD, Input.REWIND, Input.COMPANION,
-        Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.SAVE, Input.LOAD)
-
+/**
+ * The saved setups, as in the phone app (its ControlPrefs): one for every console, and a console's own where the player gave
+ * it one. A controller can have the same of its own; without, it plays with the ones for any controller.
+ */
+object ControlSetups {
     private val prefs = AppFiles.context.getSharedPreferences("controls", android.content.Context.MODE_PRIVATE)
+
+    private fun key(console: Console?, pad: String?) = (if (pad == null) "" else "pad_${pad}_") + (console?.id ?: "all")
+
+    internal fun read(console: Console?, pad: String?): JSONObject? =
+        prefs.getString(key(console, pad), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    internal fun write(console: Console?, pad: String?, setup: JSONObject) = prefs.edit().putString(key(console, pad), setup.toString()).apply()
+
+    /** True when [console] doesn't follow the setup for every console. */
+    fun hasOwn(console: Console, pad: String?) = prefs.contains(key(console, pad))
+    /** Starts as the console plays now. */
+    fun startOwn(console: Console, pad: String?) = Controls(console, pad).save()
+    fun dropOwn(console: Console, pad: String?) = prefs.edit().remove(key(console, pad)).apply()
+
+    fun hasPad(pad: String) = prefs.contains(key(null, pad))
+    /** A copy of any controller's, with the consoles' own. */
+    fun startPad(pad: String) {
+        Controls(null, null).save(pad)
+        for (console in Console.entries) if (hasOwn(console, null)) Controls(console, null).save(pad)
+    }
+    fun dropPad(pad: String) {
+        val edit = prefs.edit()
+        (Console.entries + null).forEach { edit.remove(key(it, pad)) }
+        edit.apply()
+    }
+}
+
+/**
+ * What each input is on, for the keyboard (AWT key codes) and a controller ([Pad]'s bits): in [console]'s games, or null for
+ * the setup every console follows. [pad] is the controller's id, null for any.
+ */
+class Controls(private val console: Console?, private val pad: String? = null, private val kind: Pad.Kind = pad?.let(Pads::kind) ?: Pad.Kind.XBOX) {
+    val inputs: List<Input> = buttons() + sticks() + PLAYER
+
     private val keys = HashMap<String, Int>()
-    private val pad = HashMap<String, Int>()
+    private val buttons = HashMap<String, Int>()
 
     init { load() }
 
     fun forKey(code: Int): Input? = inputs.firstOrNull { keys[it.id] == code }
 
-    /** Everything the controller's [pressed] buttons mean at once. */
-    fun forPad(pressed: Int): List<Input> = inputs.filter { input -> pad[input.id]?.let { pressed and it != 0 } == true }
+    /** Everything the controller's [pressed] buttons mean at once. Its Home button is the menu, unless it is something else. */
+    fun forPad(pressed: Int): List<Input> = inputs.filter { input -> buttons[input.id]?.let { pressed and it != 0 } == true }
+        .ifEmpty { if (pressed and Pad.HOME != 0) listOf(Input.MENU) else emptyList() }
 
-    /** "X · A button". */
+    /** "X · A button". The keyboard is the same for every controller, so one with its own setup shows only its buttons. */
     fun describe(input: Input): String =
-        listOfNotNull(keys[input.id]?.let(KeyEvent::getKeyText), pad[input.id]?.let(Pad::name)).joinToString(" · ").ifEmpty { "nothing" }
+        listOfNotNull(keys[input.id]?.takeIf { pad == null }?.let(KeyEvent::getKeyText), buttons[input.id]?.let { Pad.name(it, kind) }).joinToString(" · ").ifEmpty { "nothing" }
 
     fun setKey(input: Input, code: Int) = set(keys, input, code)
-    fun setPad(input: Input, button: Int) = set(pad, input, button)
+    fun setPad(input: Input, button: Int) = set(buttons, input, button)
 
-    fun clear(input: Input) { keys -= input.id; pad -= input.id; save() }
-    fun reset() { prefs.edit().remove(console.id).apply(); load() }
+    fun clear(input: Input) { if (pad == null) keys -= input.id; buttons -= input.id; save() }
+    fun reset() {
+        keys.clear(); keys.putAll(defaultKeys(console))
+        buttons.clear(); buttons.putAll(printed(defaultPad(console)))
+        inputs.map { it.id }.toSet().let { keys.keys.retainAll(it); buttons.keys.retainAll(it) }
+        save()
+    }
 
     /** A key has one job: the input that had it gets the old one of this. */
     private fun set(map: HashMap<String, Int>, input: Input, code: Int) {
@@ -54,28 +93,76 @@ class Controls(private val console: Console) {
     }
 
     private fun load() {
-        keys.clear()
-        pad.clear()
-        val saved = prefs.getString(console.id, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        fun read(name: String, into: HashMap<String, Int>, defaults: Map<String, Int>) {
-            val map = saved?.optJSONObject(name)
-            if (map == null) into.putAll(defaults) else {
-                map.keySet().forEach { into[it] = map.getInt(it) }
-                // Saved before an input was there: it gets its usual key, if that is still free.
-                val known = saved.optJSONArray("known")?.map { it.toString() }
-                val added = if (known == null) listOf(Input.COMPANION_BESIDE, Input.COMPANION_BELOW) else inputs.filter { it.id !in known }
-                for (input in added) defaults[input.id]?.let { if (it !in into.values) into[input.id] = it }
-            }
-            into.keys.retainAll(inputs.map { it.id }.toSet())
-        }
-        read("keys", keys, defaultKeys())
-        read("pad", pad, defaultPad())
+        val owner = pad?.takeIf(ControlSetups::hasPad)
+        keys.putAll(find("keys", null, ::defaultKeys))
+        val found = find("pad", owner, ::defaultPad)
+        buttons.putAll(if (console != null && pad != null && owner != null && ControlSetups.hasOwn(console, owner)) found else printed(found))
+        inputs.map { it.id }.toSet().let { keys.keys.retainAll(it); buttons.keys.retainAll(it) }
     }
 
-    private fun save() = prefs.edit().putString(console.id, JSONObject().put("keys", JSONObject(keys)).put("pad", JSONObject(pad))
-        .put("known", org.json.JSONArray(inputs.map { it.id })).toString()).apply()
+    /** The console's own [map], or the one for every console as this console plays it. */
+    private fun find(map: String, owner: String?, defaults: (Console?) -> Map<String, Int>): Map<String, Int> {
+        // Only of the buttons this console has.
+        val own = defaults(console).filterKeys { id -> inputs.any { it.id == id } }
+        console?.let { ControlSetups.read(it, owner) }?.let { return read(it, map, inputs, own) }
+        val usual = defaults(null)
+        val all = ControlSetups.read(null, owner)?.let { read(it, map, buttons(null) + PLAYER, usual) } ?: usual
+        return if (console == null) all else spread(all, usual, own)
+    }
 
-    private fun buttons(): List<Input> {
+    private fun read(setup: JSONObject, name: String, inputs: List<Input>, defaults: Map<String, Int>): Map<String, Int> {
+        val saved = setup.optJSONObject(name) ?: return defaults
+        val out = HashMap<String, Int>()
+        for (input in inputs) if (saved.has(input.id)) out[input.id] = saved.getInt(input.id)
+        // One that is new since this was saved starts on its usual key, if that is free.
+        val known = setup.optJSONArray("known")?.map { it.toString() } ?: FIRST
+        for (input in inputs) if (input.id !in known) defaults[input.id]?.let { if (it !in out.values) out[input.id] = it }
+        return out
+    }
+
+    /**
+     * What the player changed for every console ([all], where it isn't [usual]) put onto this console's [defaults]. The
+     * buttons only this console has (the PS1's L2 and R2, the N64's Z) keep theirs from a hotkey, and whatever loses its
+     * button gets one that is free, so nothing the console starts with is left without.
+     */
+    private fun spread(all: Map<String, Int>, usual: Map<String, Int>, defaults: Map<String, Int>): Map<String, Int> {
+        val everywhere = buttons(null).map { it.id }.toSet()
+        val hotkeys = PLAYER.map { it.id }.toSet()
+        val changed = inputs.map { it.id }.filter { (it in everywhere || it in hotkeys) && all[it] != usual[it] }
+        val out = HashMap(defaults - changed.toSet())
+        val homeless = ArrayList<String>()
+        fun place(id: String) {
+            val code = all[id] ?: return
+            val owner = out.entries.firstOrNull { it.value == code }?.key
+            if (owner != null && id in hotkeys && owner !in hotkeys) { homeless += id; return }
+            if (owner != null) { out -= owner; homeless += owner }
+            out[id] = code
+        }
+        changed.filter { it in everywhere }.forEach(::place)
+        // Rewind on the PS1, for one, starts without a button: it only gets one that nothing else needs.
+        val (needed, extra) = changed.filter { it in hotkeys }.partition { it in defaults }
+        needed.forEach(::place)
+        for (id in inputs.map { it.id }.filter { it in homeless }) {
+            val free = listOfNotNull(defaults[id]) + inputs.mapNotNull { defaults[it.id] }.asReversed()
+            free.firstOrNull { it !in out.values }?.let { out[id] = it }
+        }
+        for (id in extra) all[id]?.let { if (it !in out.values) out[id] = it }
+        return out
+    }
+
+    /** On a PlayStation controller, PlayStation games' Cross and the others are where they are printed, until they are changed. */
+    private fun printed(found: Map<String, Int>): Map<String, Int> {
+        val usual = mapOf("a" to Pad.A, "b" to Pad.B, "x" to Pad.X, "y" to Pad.Y)
+        if (kind != Pad.Kind.PLAYSTATION || console != Console.PSX && console != Console.PSP || usual.any { (id, button) -> found[id] != button }) return found
+        return found + mapOf("a" to Pad.B, "b" to Pad.A, "x" to Pad.Y, "y" to Pad.X)
+    }
+
+    internal fun save(to: String? = pad) {
+        val setup = JSONObject().put("pad", JSONObject(buttons)).put("known", org.json.JSONArray(inputs.map { it.id }))
+        ControlSetups.write(console, to, if (to == null) setup.put("keys", JSONObject(keys)) else setup)
+    }
+
+    private fun buttons(console: Console? = this.console): List<Input> {
         val names = when (console) {
             Console.N64 -> mapOf(GbaKeys.L2 to "Z", GbaKeys.X to "C-up", GbaKeys.Y to "C-left", GbaKeys.L3 to "C-down", GbaKeys.R3 to "C-right")
             Console.PSX, Console.PSP -> mapOf(GbaKeys.A to "Circle", GbaKeys.B to "Cross", GbaKeys.X to "Triangle", GbaKeys.Y to "Square",
@@ -83,17 +170,17 @@ class Controls(private val console: Console) {
             Console.NES -> mapOf(GbaKeys.X to "Turbo A", GbaKeys.Y to "Turbo B")
             else -> emptyMap()
         }
-        return BUTTONS.filter { it.bit and console.keyMask != 0 }.map { Input(it.id, names[it.bit] ?: it.label, it.bit) }
+        return BUTTONS.filter { if (console == null) it.id !in NOT_EVERYWHERE else it.bit and console.keyMask != 0 }.map { Input(it.id, names[it.bit] ?: it.label, it.bit) }
     }
 
     private fun sticks(): List<Input> {
         fun stick(index: Int, id: String, label: String) = listOf(
             Input("${id}_up", "$label up", stick = index, y = -1f), Input("${id}_down", "$label down", stick = index, y = 1f),
             Input("${id}_left", "$label left", stick = index, x = -1f), Input("${id}_right", "$label right", stick = index, x = 1f))
-        return if (console.hasStick) stick(0, "stick", "Stick") else emptyList()
+        return if (console?.hasStick == true) stick(0, "stick", "Stick") else emptyList()
     }
 
-    private fun defaultKeys(): Map<String, Int> {
+    private fun defaultKeys(console: Console?): Map<String, Int> {
         val arrows = listOf(KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)
         val second = listOf(KeyEvent.VK_I, KeyEvent.VK_K, KeyEvent.VK_J, KeyEvent.VK_L)
         val pad = listOf("up", "down", "left", "right")
@@ -114,7 +201,7 @@ class Controls(private val console: Console) {
     }
 
     /** The phone app's layout: menu on L2 and fast-forward on R2, or on the stick clicks where the console has buttons there itself. */
-    private fun defaultPad(): Map<String, Int> = mapOf(
+    private fun defaultPad(console: Console?): Map<String, Int> = mapOf(
         "up" to Pad.UP, "down" to Pad.DOWN, "left" to Pad.LEFT, "right" to Pad.RIGHT, "a" to Pad.A, "b" to Pad.B, "x" to Pad.X, "y" to Pad.Y,
         "l" to Pad.LEFT_BUTTON, "r" to Pad.RIGHT_BUTTON, "start" to Pad.START, "select" to Pad.BACK,
     ) + when (console) {
@@ -125,6 +212,14 @@ class Controls(private val console: Console) {
     }
 
     private companion object {
+        /** What the player does, not the console. */
+        val PLAYER = listOf(Input.MENU, Input.FAST_FORWARD, Input.REWIND, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW,
+            Input.SAVE, Input.LOAD)
+        /** Buttons few consoles have: a setup for every console leaves them where they are. */
+        val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")
+        /** The inputs there were before setups said which ones they know. */
+        val FIRST = listOf("a", "b", "x", "y", "l", "r", "l2", "r2", "l3", "r3", "start", "select", "up", "down", "left", "right",
+            "stick_up", "stick_down", "stick_left", "stick_right", "menu", "fast_forward", "rewind", "companion", "save", "load")
         val BUTTONS = listOf(
             Input("a", "A", GbaKeys.A), Input("b", "B", GbaKeys.B), Input("x", "X", GbaKeys.X), Input("y", "Y", GbaKeys.Y),
             Input("l", "L", GbaKeys.L), Input("r", "R", GbaKeys.R), Input("l2", "L2", GbaKeys.L2), Input("r2", "R2", GbaKeys.R2),

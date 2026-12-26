@@ -54,7 +54,7 @@ jobs:
         run: |
           get() { for e in "$@"; do git submodule update --init --depth 1 "$e" || git submodule update --init "$e"; done; }
           case ${{ matrix.core }} in
-            consoles) get mgba snes9x fceumm melonDS
+            consoles) get mgba snes9x fceumm melonDS ../../windows/native/sdl
                       # The headers of the others, and the CHD reader the disc library shares.
                       get pcsx_rearmed swanstation mupen64plus ppsspp
                       git -C pcsx_rearmed submodule update --init --recursive --depth 1

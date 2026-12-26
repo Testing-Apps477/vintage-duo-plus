@@ -16,6 +16,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
@@ -43,24 +44,34 @@ open class MenuPage(
     /** Said above the rows. */
     val text: String? = null,
     val fields: List<MenuField> = emptyList(),
+    /** What Delete, or X on a controller, does to a row. */
+    val clear: ((Int) -> Unit)? = null,
 ) {
-    /** The row the arrow keys or the controller are on. */
-    var row by mutableStateOf(focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
+    /** The row the arrow keys or the controller are on. The fields are above the rows: the last one is -1. */
+    var row by mutableStateOf(if (fields.isNotEmpty()) -fields.size else focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
 
-    /** Left and right, for a page with something beside it. */
+    /** The keys on the screen, while a controller types into a field. */
+    var typing by mutableStateOf<Typing?>(null)
+
+    fun move(by: Int) { if (rows.size + fields.size > 0) row = (row + fields.size + by).mod(rows.size + fields.size) - fields.size }
+    /** Left and right. */
     open fun side(by: Int) {}
 
-    fun move(by: Int) { if (rows.isNotEmpty()) row = (row + by).mod(rows.size) }
+    fun type(field: Int) {
+        val into = fields[field]
+        typing = Typing(into, close = { typing = null }) { typing = null; row = field + 1 - fields.size }
+    }
     /** For a window without a game, which has the keys to itself. */
     fun onKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
         when (event.key) {
             Key.DirectionUp -> move(-1)
             Key.DirectionDown -> move(1)
-            Key.DirectionLeft -> side(-1)
-            Key.DirectionRight -> side(1)
+            Key.DirectionLeft -> { if (fields.isNotEmpty()) return false; side(-1) }
+            Key.DirectionRight -> { if (fields.isNotEmpty()) return false; side(1) }
             Key.Enter -> pick()
-            Key.Escape -> back()
+            Key.Delete -> { if (fields.isNotEmpty()) return false; clear?.invoke(row) }
+            Key.Escape -> if (typing != null) typing = null else back()
             else -> return false
         }
         return true
@@ -68,19 +79,25 @@ open class MenuPage(
 
     /** Controller buttons just pressed. */
     open fun onPad(new: Int) {
+        typing?.let { return it.onPad(new) }
         when {
             new and Pad.UP != 0 -> move(-1)
             new and Pad.DOWN != 0 -> move(1)
             new and Pad.LEFT != 0 -> side(-1)
             new and Pad.RIGHT != 0 -> side(1)
-            new and Pad.LEFT_BUTTON != 0 -> row = (row - 8).coerceAtLeast(0)
-            new and Pad.RIGHT_BUTTON != 0 -> row = (row + 8).coerceAtMost(rows.size - 1)
-            new and Pad.A != 0 -> pick()
+            new and Pad.LEFT_BUTTON != 0 -> page(-1)
+            new and Pad.RIGHT_BUTTON != 0 -> page(1)
+            new and Pad.A != 0 -> if (row < 0) type(row + fields.size) else pick()
+            new and Pad.X != 0 -> clear?.invoke(row)
             new and Pad.B != 0 -> back()
         }
     }
 
-    fun pick() { rows.getOrNull(row)?.second?.invoke() }
+    /** Eight rows at once. */
+    fun page(by: Int) { row = (row + 8 * by).coerceIn(0, (rows.size - 1).coerceAtLeast(0)) }
+
+    /** From a field, Enter does the first row: Sign in, Save. */
+    fun pick() { rows.getOrNull(row.coerceAtLeast(0))?.second?.invoke() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -94,27 +111,29 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
             .background(Color(Look.theme.lavender)).border(3.dp, Color(Look.theme.ink)).padding(18.dp)) {
             Label(page.title, Modifier.padding(bottom = 12.dp), size = 16.sp, bold = true, display = true, maxLines = 2)
             page.text?.let { Label(it, Modifier.padding(bottom = 12.dp), size = 13.sp) }
-            val first = remember(page) { FocusRequester() }
+            val asked = remember(page) { page.fields.map { FocusRequester() } }
             page.fields.forEachIndexed { i, field ->
                 Label(field.label, Modifier.padding(bottom = 4.dp), size = 12.sp, bold = true)
+                val at = i - page.fields.size
                 BasicTextField(field.value, { field.value = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                    .let { if (i == 0) it.focusRequester(first) else it }
-                    .background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(10.dp),
+                    .focusRequester(asked[i]).onFocusChanged { if (it.isFocused && page.typing == null) page.row = at }
+                    .background(Color(if (page.row == at && LastUsed.now != LastUsed.MOUSE) Look.theme.yellow else Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(10.dp),
                     textStyle = TextStyle(Color(Look.theme.ink), 14.sp, fontFamily = Look.body), singleLine = true, cursorBrush = SolidColor(Color(Look.theme.ink)),
                     visualTransformation = if (field.secret) PasswordVisualTransformation() else VisualTransformation.None)
             }
-            if (page.fields.isNotEmpty()) LaunchedEffect(page) { first.requestFocus() }
+            LaunchedEffect(page, page.row) { asked.getOrNull(page.row + page.fields.size)?.requestFocus() }
+            page.typing?.let { KeysOnScreen(it); return@Column }
             val state = rememberLazyListState((page.row - 3).coerceAtLeast(0))
             LaunchedEffect(page, page.row) {
                 val shown = state.layoutInfo.visibleItemsInfo
-                if (shown.isEmpty()) return@LaunchedEffect
+                if (shown.isEmpty() || page.row < 0) return@LaunchedEffect
                 val fits = shown.any { it.index == page.row && it.offset >= 0 && it.offset + it.size <= state.layoutInfo.viewportEndOffset }
                 if (!fits) state.scrollToItem(if (page.row <= shown.first().index) page.row else (page.row - shown.size + 2).coerceAtLeast(0))
             }
             LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(page.rows) { i, (text, action) ->
                     // Windows draws ▶ as a colored picture.
-                    PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { page.row = i }, lightUp = false,
+                    PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { if (LastUsed.now == LastUsed.MOUSE) page.row = i }, lightUp = false,
                         fill = if (i == page.row) Look.theme.yellow else Look.theme.whiteSoft, align = Alignment.CenterStart, onClick = action)
                 }
             }

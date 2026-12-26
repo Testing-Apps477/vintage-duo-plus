@@ -47,7 +47,6 @@ import com.khumam.gbaduo.psp.PspSettings
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
-import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
@@ -67,7 +66,7 @@ class Settings(
     private val games: () -> List<Game> = { emptyList() },
     private val gamesChanged: () -> Unit = {},
     private val openPacks: () -> Unit = {},
-    private val capture: ((Int?, Int?) -> Unit) -> Unit = {},
+    private val capture: (((Int?, Int?) -> Unit)?) -> Unit = {},
     private val popups: AchievementPopups? = null,
     private val exit: () -> Unit = {},
 ) {
@@ -99,7 +98,7 @@ class Settings(
         SettingRow("Game folders", Library.folders.size.let { if (it == 0) "None yet" else "$it added" }, pick = ::folders),
         SettingRow("Find missing covers", Covers.count().let { if (it == 0) "Downloads box art by each game's name" else "$it games have one" }, pick = ::findCovers),
         SettingRow("Covers from a folder", "Uses pictures named like your games") {
-            chooseFolder("Choose a folder of cover pictures")?.let { folder ->
+            chooseFolder("Choose a folder of cover pictures") { folder ->
                 say("Looking through the pictures…")
                 background({ Covers.fromFolder(folder, games()) }) { say("$it covers added"); changed() }
             }
@@ -108,11 +107,11 @@ class Settings(
         SettingRow("Companion packs", "${AppFiles.packs.list().size} installed", pick = openPacks),
     ))
 
-    private fun folders(): Unit = open(MenuPage("Game folders", listOf("Add a folder" to { addFolder(); folders() }) +
+    private fun folders(): Unit = open(MenuPage("Game folders", listOf("Add a folder" to { addFolder(::folders) }) +
         Library.folders.map { folder -> "Remove ${folder.path}" to { Library.folders -= folder; gamesChanged(); changes++; folders() } } + ("Done" to ::changed),
         0, ::changed, "Removing a folder only takes it off the list. The files stay."))
 
-    fun addFolder() { chooseFolder("Choose a game folder")?.let { Library.folders += it; gamesChanged(); changes++ } }
+    fun addFolder(then: () -> Unit = {}) = chooseFolder("Choose a game folder") { Library.folders += it; gamesChanged(); changes++; then() }
 
     private fun findCovers() {
         val missing = games().filter { !Covers.has(it) }
@@ -248,8 +247,9 @@ class Settings(
         "Move it" to { moveSaves() }, "Done" to ::changed), 0, ::changed,
         "${AppFiles.saves.path}\n\nIn a synced folder such as OneDrive your saves follow you to another PC. Close your games before you move it."))
 
-    private fun moveSaves() {
-        val chosen = chooseFolder("Choose where the saves go") ?: return
+    private fun moveSaves() = chooseFolder("Choose where the saves go", ::moveSaves)
+
+    private fun moveSaves(chosen: File) {
         val from = AppFiles.saves
         val to = if (chosen.name == "Vintage Duo Plus saves") chosen else File(chosen, "Vintage Duo Plus saves")
         if (to.absoluteFile.startsWith(from.absoluteFile)) return say("Pick a folder outside the one the saves are in now.")
@@ -267,15 +267,13 @@ class Settings(
     // ---- controls
 
     private fun controls() = SettingSection("Controls", listOf(
-        SettingRow("Keys and buttons", "For each console") { consoleKeys() },
+        SettingRow("Keys and buttons", Pad.device?.let { "Connected: ${Pads.name(it.id)}" } ?: "For every console, one console or one controller") {
+            ControlsMenu(null, open, ::changed, capture).show()
+        },
         SettingRow("Quick menu", "${QuickMenuItems.hidden(context).size.let { if (it == 0) "Shows everything" else "$it rows hidden" }}") { quickMenu() },
         choice("Game speed", GameSpeed.SPEEDS, GameSpeed.get(context), GameSpeed::label) { GameSpeed.set(context, it) },
         choice("Fast-forward speed", FastForwardSpeed.SPEEDS, FastForwardSpeed.get(context), { "${it}x" }) { FastForwardSpeed.set(context, it) },
     ))
-
-    private fun consoleKeys(): Unit = pick("Keys and buttons", Console.entries, null, { it.label }) { console ->
-        ControlsMenu(console, Controls(console), open, ::consoleKeys, capture).show()
-    }
 
     private fun quickMenu(row: Int = 0) {
         val items = QuickMenuItem.entries - QuickMenuItem.SMOOTHING
@@ -351,7 +349,7 @@ class Settings(
         SettingRow("Source on GitHub", SOURCE.removePrefix("https://")) { browse(SOURCE) },
         SettingRow("Credits", "Who made what this is built on") { open(MenuPage("Credits", listOf("Support khumam on Ko-fi" to { browse("https://ko-fi.com/khumam") }, "Close" to done), 1, done,
             "Based on GBA Duo by khumam and the GBA Duo Plus fork by levi-soft. Games run on mGBA (GBA, GBC, GB), Snes9x (SNES), FCEUmm (NES), melonDS (DS), " +
-                "SwanStation and PCSX ReARMed (PS1), Mupen64Plus-Next (N64) and PPSSPP (PSP). Covers come from Libretro and SteamGridDB.")) },
+                "SwanStation and PCSX ReARMed (PS1), Mupen64Plus-Next (N64) and PPSSPP (PSP). Controllers work by SDL. Covers come from Libretro and SteamGridDB.")) },
     ))
 
     private fun checkForUpdates() {
@@ -406,10 +404,4 @@ class Settings(
     }
 
     private companion object { const val SOURCE = "https://github.com/Testing-Apps477/vintage-duo-plus" }
-}
-
-/** The system's own folder window; null when the player changed their mind. */
-fun chooseFolder(title: String): File? {
-    val chooser = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = title }
-    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }

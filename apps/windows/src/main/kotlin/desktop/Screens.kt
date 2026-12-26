@@ -3,7 +3,6 @@ package desktop
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -11,12 +10,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -31,10 +31,12 @@ import kotlinx.coroutines.withContext
 
 /** The pages that fill the library's window: the settings and the companion packs. */
 @Composable
-private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun Page(title: String, onBack: () -> Unit, turn: (Int) -> Unit, part: Any? = null, inside: FocusRequester? = null, content: @Composable () -> Unit) {
+    val first = remember { FocusRequester() }
+    FocusPage(inside ?: first, part = part, turn = turn)
     Column(Modifier.fillMaxSize().graphPaper()) {
         Row(Modifier.fillMaxWidth().padding(24.dp, 18.dp, 24.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            PixelButton("Back", onClick = onBack)
+            PixelButton("Back", at = first, onClick = onBack)
             Spacer(Modifier.width(16.dp))
             Label(title, size = 24.sp, bold = true, display = true)
         }
@@ -51,14 +53,20 @@ private fun <T> Tabs(tabs: List<T>, now: T, label: (T) -> String, modifier: Modi
     }
 
 @Composable
-fun SettingsScreen(settings: Settings, at: Int, onSection: (Int) -> Unit, onBack: () -> Unit) = Page("Settings", onBack) {
+fun SettingsScreen(settings: Settings, at: Int, onSection: (Int) -> Unit, onBack: () -> Unit) {
+    val first = remember { FocusRequester() }
+    Page("Settings", onBack, { onSection((at + it).mod(settings.sections().size)) }, at, first) { Sections(settings, at, first, onSection) }
+}
+
+@Composable
+private fun Sections(settings: Settings, at: Int, first: FocusRequester, onSection: (Int) -> Unit) {
     val sections = settings.sections()
     val section = sections[at.coerceIn(sections.indices)]
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 760.dp
         @Composable fun Rows() = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(if (wide) 8.dp else 24.dp, 4.dp, 24.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(section.rows) { SettingCard(it) }
+            itemsIndexed(section.rows) { i, row -> SettingCard(row, first.takeIf { i == 0 }) }
             section.note?.let { note -> item { Label(note, Modifier.widthIn(max = 720.dp).padding(top = 6.dp), size = 12.sp, color = Look.theme.inkSoft) } }
         }
         if (wide) Row(Modifier.fillMaxSize()) {
@@ -76,11 +84,11 @@ fun SettingsScreen(settings: Settings, at: Int, onSection: (Int) -> Unit, onBack
 }
 
 @Composable
-private fun SettingCard(row: SettingRow) {
+private fun SettingCard(row: SettingRow, at: FocusRequester?) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().background(Color(if (hovered) Look.theme.yellowSoft else Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink))
-        .clickable(source, null, onClick = row.pick).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().background(Color(if (hovered && LastUsed.now == LastUsed.MOUSE) Look.theme.yellowSoft else Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink))
+        .pressable(source, at, onClick = row.pick).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Label(row.title, size = 15.sp, bold = true)
             Label(row.value, Modifier.padding(top = 2.dp), size = 12.sp, color = Look.theme.inkSoft, maxLines = 2)
@@ -97,7 +105,14 @@ private val PLATFORM_ORDER = listOf("GBA", "SNES", "NES", "DS", "N64", "PS1", "P
 
 /** Every companion pack there is, by console: the ones here and the ones on the web. */
 @Composable
-fun PacksScreen(say: (String) -> Unit, changed: () -> Unit, onImport: () -> Unit, version: Int, onBack: () -> Unit) = Page("Companion packs", onBack) {
+fun PacksScreen(say: (String) -> Unit, changed: () -> Unit, onImport: () -> Unit, version: Int, onBack: () -> Unit) {
+    var turned by remember { mutableStateOf(0) }
+    Page("Companion packs", onBack, { turned += it }) { Packs(say, changed, onImport, version, turned) { turned = 0 } }
+}
+
+/** [turned]: how many tabs LB and RB went on since [onTurned]. */
+@Composable
+private fun Packs(say: (String) -> Unit, changed: () -> Unit, onImport: () -> Unit, version: Int, turned: Int, onTurned: () -> Unit) {
     var web by remember { mutableStateOf<Fetch<List<CatalogPack>>?>(null) }
     var asked by remember { mutableStateOf(0) }
     var installed by remember { mutableStateOf<Map<String, PackManifest>>(emptyMap()) }
@@ -117,6 +132,12 @@ fun PacksScreen(say: (String) -> Unit, changed: () -> Unit, onImport: () -> Unit
     // The ones that aren't on the web, or all of them while there is no connection.
     val others = installed.values.filter { pack -> listed.none { it.id == pack.id } }.sortedWith(compareBy({ !Packs.isOwn(it.id) }, { it.name }))
     val platforms = listed.mapNotNull { it.platform }.distinct().sortedBy { PLATFORM_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+    LaunchedEffect(turned) {
+        if (turned == 0) return@LaunchedEffect
+        val tabs = listOf<String?>(null) + platforms
+        platform = tabs[(tabs.indexOf(platform) + turned).mod(tabs.size)]
+        onTurned()
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(24.dp, 0.dp, 24.dp, 6.dp), verticalAlignment = Alignment.Top) {
             Tabs(listOf<String?>(null) + platforms, platform, { it ?: "All" }, Modifier.weight(1f)) { platform = it }
