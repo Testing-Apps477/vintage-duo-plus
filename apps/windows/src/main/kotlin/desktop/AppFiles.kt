@@ -80,6 +80,10 @@ object Library {
         return games.filter { it.platform in PLATFORMS }.sortedBy { it.title.lowercase() }
     }
 
+    /** DS and GBA dumps are often named with their release number in front ("0479 - "). */
+    private fun titleOf(fileName: String, headerTitle: String, platform: Platform) = GameTitle.display(
+        if (platform == Platform.NDS || platform == Platform.GBA) fileName.replace(Regex("^\\d{4} - "), "") else fileName, headerTitle)
+
     private fun discsIn(folder: File, files: List<File>) =
         DiscFiles.select(files.map { it.name }) { name -> File(folder, name).takeIf { it.length() < 1 shl 20 }?.readText() }
 
@@ -90,7 +94,7 @@ object Library {
         val header = known ?: identify(file, listed).also { index.putHeader(file.path, file.length(), file.lastModified(), it) }
         val crc = if (header.platform == Platform.PSP) PspDisc.identityCrc32(header.gameCode, file.name)
             else DiscFiles.identityCrc32(header.gameCode, listed.title)
-        return Game(file, GameTitle.display(file.name, header.title), header.gameCode, header.platform, crc, discs)
+        return Game(file, titleOf(file.name, header.title, header.platform), header.gameCode, header.platform, crc, discs)
     }
 
     /** A disc says itself whether it is a PSP's or a PS1's, and which game it is. */
@@ -132,7 +136,7 @@ object Library {
         val known = index.header(key, size, modified)
         val knownCrc = index.crc32(key, size, modified)
         if (known != null && knownCrc != null && (known.platform != Platform.NES || CrcAliases.has(knownCrc))) {
-            return Game(file, GameTitle.display(file.name, known.title), known.gameCode, known.platform, knownCrc)
+            return Game(file, titleOf(file.name, known.title, known.platform), known.gameCode, known.platform, knownCrc)
         }
         val rom = file.inputStream().buffered().use { RomArchive.readRom(file.name, it) } ?: return null
         val header = RomHeader.parse(rom.fileName, rom.bytes.copyOf(minOf(rom.bytes.size, RomHeader.SIZE)))
@@ -140,6 +144,6 @@ object Library {
         if (header.platform == Platform.NES) CrcAliases.nesCoreCrc32(rom.bytes)?.let { CrcAliases.put(crc, it) }
         index.putHeader(key, size, modified, RomIndex.Header(header.title, header.gameCode, header.platform))
         index.put(key, size, modified, crc)
-        return Game(file, GameTitle.display(file.name, header.title), header.gameCode, header.platform, crc)
+        return Game(file, titleOf(file.name, header.title, header.platform), header.gameCode, header.platform, crc)
     }
 }

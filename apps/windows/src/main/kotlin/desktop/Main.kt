@@ -2,6 +2,8 @@ package desktop
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
@@ -22,6 +24,7 @@ import java.beans.PropertyChangeListener
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.JOptionPane
+import javax.swing.UIManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -35,9 +38,14 @@ import kotlinx.coroutines.withContext
 fun main(args: Array<String>) {
     // On a PC with two graphics cards, draw with the strong one.
     System.setProperty("skiko.gpu.priority", "discrete")
+    runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
     val rom = args.firstOrNull { !it.startsWith("--") }
     if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args) else library()
+}
+
+private val icon by lazy {
+    BitmapPainter(Library::class.java.getResourceAsStream("/icon.png")!!.use { org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()) }.toComposeImageBitmap())
 }
 
 private fun library() = application {
@@ -59,7 +67,7 @@ private fun library() = application {
     val settings = remember { Settings({ menu = it }, { message = it }) { scope.launch { refresh() } } }
     remember { android.widget.Toast.show = { message = it } }
 
-    Window(::exitApplication, rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition(Alignment.Center)), title = "Vintage Duo Plus",
+    Window(::exitApplication, rememberWindowState(size = DpSize(1180.dp, 760.dp), position = WindowPosition(Alignment.Center)), title = "Vintage Duo Plus", icon = icon,
         onPreviewKeyEvent = { event -> menu?.onKey(event) ?: false }) {
         LibraryScreen(
             games, packs, message,
@@ -152,10 +160,10 @@ private fun play(rom: File, fullscreen: Boolean) {
         LaunchedEffect(session.fullscreen) {
             state.placement = if (session.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
         }
-        Window(quit, state, title = session.title) { PlayerScreen(session) }
+        Window(quit, state, title = session.title, icon = icon) { PlayerScreen(session) }
         if (session.companionShown && session.place == CompanionPlace.WINDOW) {
             Window({ session.choose(CompanionPlace.AUTO) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
-                title = "${session.title}: companion") { Companion(session) }
+                title = "${session.title}: companion", icon = icon) { Companion(session) }
         }
     }
 }

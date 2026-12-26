@@ -20,6 +20,7 @@ permissions:
 jobs:
   cores:
     strategy:
+      fail-fast: false
       matrix:
         core: [consoles, psx, swan, n64, psp]
     runs-on: ubuntu-24.04
@@ -33,7 +34,8 @@ jobs:
             consoles) get mgba snes9x fceumm melonDS
                       # The headers of the others, and the CHD reader the disc library shares.
                       get pcsx_rearmed swanstation mupen64plus ppsspp
-                      git -C pcsx_rearmed submodule update --init --recursive --depth 1 ;;
+                      git -C pcsx_rearmed submodule update --init --recursive --depth 1
+                      git -C ppsspp submodule update --init --recursive --depth 1 libretro ;;
             psx) get pcsx_rearmed; git -C pcsx_rearmed submodule update --init --recursive --depth 1 ;;
             swan) get swanstation; git -C swanstation submodule update --init --recursive --depth 1 ;;
             n64) get mupen64plus ;;

@@ -1,35 +1,39 @@
 # Vintage Duo Plus for Windows
 
-The desktop version of `apps/vintage`: GBA, GB, GBC, SNES and NES games with their companion packs, in one window or two.
-It compiles the phone app's own pack engine, ROM reading and emulator cores from `apps/vintage`, so a change there
-reaches both. Only the windows, sound, keyboard and files are written here.
+The desktop version of `apps/vintage`: GBA, GB, GBC, SNES, NES, DS, PS1, N64 and PSP games with their companion packs, in
+one window or two. It compiles the phone app's own pack engine, ROM reading, achievements, cheats and emulator cores from
+`apps/vintage`, so a change there reaches both. Only the windows, sound, keyboard and files are written here.
+
+Every release has `Vintage-Duo-Plus-Windows-Setup.exe`, the installer, and `Vintage-Duo-Plus-Windows.zip`, which runs from
+any folder. Games, packs and settings are kept in `%APPDATA%\Vintage Duo Plus` either way.
 
 ## Building
 
 ```
-git submodule update --init apps/vintage/engine/mgba apps/vintage/engine/snes9x apps/vintage/engine/fceumm
+git submodule update --init apps/vintage/engine/mgba apps/vintage/engine/snes9x ...   # see .github/workflows/windows-build.yml
 cd apps/windows
 cmake -G Ninja -S native -B build/native     # add -DCMAKE_TOOLCHAIN_FILE=mingw-w64.cmake to build the .dll files on Linux
-cmake --build build/native --target vdp_gba vdp_snes vdp_nes
+cmake --build build/native
+native/cores.sh windows build/native         # the PS1, N64 and PSP emulators (or: linux)
 gradle classes
 ```
 
-The "Windows build" workflow makes the program itself: a folder with its own Java, packed as a zip. Unzip it anywhere and
-start `Vintage Duo Plus.exe`.
+The "Windows build" workflow makes the program itself, with its own Java, and its installer.
 
 ## Keys
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F10 shows
-or hides the companion, F11 is full screen.
+or hides the companion, F11 is full screen. Holding R rewinds. All but F11 can be changed in the menu, under Keys and buttons,
+separately for each console.
 
 An Xbox controller (or one that Apollo or Steam presents as one) has the phone app's layout: L2 opens the menu, R2
-fast-forwards, and pressing the right stick shows or hides the companion.
+fast-forwards, holding the left stick in rewinds, and pressing the right stick shows or hides the companion.
 
 ## Playnite
 
 Add it under Library > Configure Emulators as a custom emulator, with the program as the executable, these arguments,
-and the file types `gba, gb, gbc, sfc, smc, nes, zip, 7z`:
+and the file types `gba, gb, gbc, sfc, smc, nes, nds, n64, z64, v64, chd, cue, pbp, iso, cso, m3u, zip, 7z`:
 
 ```
 --fullscreen "{ImagePath}"
@@ -47,7 +51,8 @@ click where the finger is.
 A stream keeps the shape it started with. To turn the tablet for the game alone, press F10 or tap the game and choose
 Game only: on a tall screen it is drawn sideways, filling the turned tablet. Show companion brings both back.
 
-## Not there yet
+## Power
 
-An installer, changing the keys, DS, PS1, N64, PSP, cheats, rewind, shaders and RetroAchievements. Packs can't change the
-game yet. Frame smoothing is left out on purpose.
+3D consoles start at a high resolution here: DS at 6x, N64 at 1920 wide, PSP at 4x with 16x anisotropic filtering. Each
+has its picture settings in the menu. With two graphics cards the stronger one is used. Frame smoothing is left out on
+purpose: Lossless Scaling does that.
