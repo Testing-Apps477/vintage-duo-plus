@@ -3,6 +3,7 @@ package desktop
 import android.content.Context
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -45,7 +46,10 @@ class KeptWindow(private val name: String, usual: DpSize, fullscreen: Boolean = 
 
     val state = WindowState(placement(), position = position, size = size)
 
-    private fun placement() = if (fullscreen) WindowPlacement.Fullscreen else if (maximized) WindowPlacement.Maximized else WindowPlacement.Floating
+    /** Whether the window covers the screen now, without Compose knowing. */
+    private var covered = false
+
+    private fun placement() = if (fullscreen && !WholeScreen.ready) WindowPlacement.Fullscreen else if (maximized) WindowPlacement.Maximized else WindowPlacement.Floating
 
     /** A part of the screen: [width] and [height] from 0 to 1. */
     fun resize(width: Float, height: Float) {
@@ -54,16 +58,30 @@ class KeptWindow(private val name: String, usual: DpSize, fullscreen: Boolean = 
         position = WindowPosition(Alignment.Center)
         maximized = false
         fullscreen = false
+        if (covered) return // Keep sees to it once the window is one again.
         state.placement = WindowPlacement.Floating
         state.size = size
         state.position = position
     }
 
-    fun maximize() { fullscreen = false; maximized = true; state.placement = WindowPlacement.Maximized }
+    fun maximize() { fullscreen = false; maximized = true; if (!covered) state.placement = WindowPlacement.Maximized }
 
     @Composable
-    fun Keep() {
+    fun Keep(window: ComposeWindow) {
         LaunchedEffect(fullscreen) {
+            if (WholeScreen.ready) {
+                if (covered == fullscreen) return@LaunchedEffect
+                while (!window.isShowing) delay(10)
+                if (!WholeScreen.cover(window.windowHandle, fullscreen)) return@LaunchedEffect
+                covered = fullscreen
+                if (fullscreen) return@LaunchedEffect
+                delay(150)
+                state.placement = placement()
+                if (maximized) return@LaunchedEffect
+                state.size = size
+                state.position = position
+                return@LaunchedEffect
+            }
             if ((state.placement == WindowPlacement.Fullscreen) == fullscreen) return@LaunchedEffect
             state.placement = placement()
             if (fullscreen || maximized) return@LaunchedEffect
@@ -78,7 +96,7 @@ class KeptWindow(private val name: String, usual: DpSize, fullscreen: Boolean = 
             var opened: Any? = Triple(state.size, state.position, state.placement)
             snapshotFlow { Triple(state.size, state.position, state.placement) }.collectLatest { (now, at, placement) ->
                 delay(400)
-                if (fullscreen || placement == WindowPlacement.Fullscreen || state.isMinimized) return@collectLatest
+                if (fullscreen || covered || placement == WindowPlacement.Fullscreen || state.isMinimized) return@collectLatest
                 if (Triple(now, at, placement) == opened) return@collectLatest
                 opened = null
                 maximized = placement == WindowPlacement.Maximized
@@ -102,8 +120,19 @@ class KeptWindow(private val name: String, usual: DpSize, fullscreen: Boolean = 
         var libraryFullscreen: Boolean
             get() = prefs.getBoolean("library.fullscreen", false)
             set(value) = prefs.edit().putBoolean("library.fullscreen", value).apply()
+        /** Set while the library opens in full screen: still there at the next start, it never got that far. */
+        var opening: Boolean
+            get() = prefs.getBoolean("library.opening", false)
+            set(value) { prefs.edit().putBoolean("library.opening", value).commit() }
         var gamesFullscreen: Boolean
             get() = prefs.getBoolean("games.fullscreen", false)
             set(value) = prefs.edit().putBoolean("games.fullscreen", value).apply()
     }
+}
+
+/** Windows' part of full screen: see pc.c. */
+object WholeScreen {
+    val ready = System.getProperty("os.name").startsWith("Windows") && runCatching { System.loadLibrary("vdp_pad") }.isSuccess
+
+    external fun cover(window: Long, on: Boolean): Boolean
 }
