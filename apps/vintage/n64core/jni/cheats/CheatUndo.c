@@ -7,10 +7,16 @@
 #include "main/cheat.h"
 #include "main/main.h"
 
+#ifdef _WIN32
+#define EXPORTED __declspec(dllexport)
+#else
+#define EXPORTED __attribute__((visibility("default")))
+#endif
+
 extern struct cheat_ctx g_cheat_ctx;
 
 /* Turns off the cheat retro_cheat_set added as [index], and puts back what it overwrote. Between frames only. */
-__attribute__((visibility("default"))) void retro_gbaduo_cheat_undo(unsigned index)
+EXPORTED void retro_gbaduo_cheat_undo(unsigned index)
 {
     char name[32];
     snprintf(name, sizeof(name), "cheat_%u", index); /* retro_cheat_set's name for it */
@@ -18,7 +24,7 @@ __attribute__((visibility("default"))) void retro_gbaduo_cheat_undo(unsigned ind
 }
 
 /* The app changed the game's code at [address] itself: the core must not go on running what it made of the old code. */
-__attribute__((visibility("default"))) void retro_gbaduo_code_changed(uint32_t address, uint32_t bytes)
+EXPORTED void retro_gbaduo_code_changed(uint32_t address, uint32_t bytes)
 {
     invalidate_r4300_cached_code(&g_dev.r4300, address, bytes);
 }

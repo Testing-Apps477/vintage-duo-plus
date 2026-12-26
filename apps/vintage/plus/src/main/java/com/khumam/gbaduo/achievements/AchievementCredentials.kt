@@ -42,4 +42,9 @@ class AchievementCredentials(context: Context) {
         }.getOrElse { clear(); null }
     }
     fun clear() { prefs.edit().clear().apply() }
+
+    companion object {
+        /** What RetroAchievements is told this runs on. */
+        val SYSTEM = "Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MODEL}"
+    }
 }

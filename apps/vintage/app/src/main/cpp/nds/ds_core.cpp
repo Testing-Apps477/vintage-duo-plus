@@ -1060,6 +1060,11 @@ bool dsduo_load(const std::string& romPath, const std::string& savePath, const s
         LOGI("the player's own firmware");
     }
     if (!settings.jit) args.JIT = std::nullopt;
+#ifdef VDP_DESKTOP
+    // Fast memory catches the game's bad reads with a handler that takes every bad read of the process for the game's.
+    // Desktop Java makes such reads on purpose, on its own threads: the desktop build has no such handler.
+    if (args.JIT) args.JIT->FastMemory = false;
+#endif
     args.Interpolation = settings.interpolation ? AudioInterpolation::Cosine : AudioInterpolation::None;
     args.OutputSampleRate = g.outRate;
 

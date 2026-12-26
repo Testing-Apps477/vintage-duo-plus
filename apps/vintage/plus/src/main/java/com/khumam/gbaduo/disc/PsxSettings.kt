@@ -231,7 +231,7 @@ object PsxSettings {
         }
         for (setting in settings) rows += "${setting.title}: ${current(context, setting).label}" to { showSetting(context, setting, onClosed) }
         // The dump is PCSX ReARMed's; its pictures make packs for SwanStation.
-        if (!swan) rows += PsxTextureDump.label(context) to {
+        if (!swan && PsxTextureDump.AVAILABLE) rows += PsxTextureDump.label(context) to {
             PsxTextureDump.set(context, !PsxTextureDump.isOn(context))
             showMenu(context, onClosed)
         }

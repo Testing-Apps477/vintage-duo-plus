@@ -1,17 +1,12 @@
 package com.khumam.gbaduo.psp
 
-import android.content.Context
-import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.system.Os
 import com.khumam.gbaduo.disc.DiscFiles
-import com.khumam.gbaduo.emu.NativeDisc
 import java.util.zip.Inflater
 
 /**
  * What a PSP game file says about itself. A PSP game shares its file types with the PS1 (.iso, .chd, .pbp), so its
  * contents decide which of the two it is, and its PARAM.SFO gives its id ("ULUS10041"). The reading is pure (see
- * [Source]) and unit tested; [open] is the only part that needs Android.
+ * [Source]) and unit tested; PspDiscFile.kt opens the phone's files for it.
  */
 object PspDisc {
 
@@ -32,35 +27,6 @@ object PspDisc {
     /** The game's identity, which keeps its saves, states, pack and cheats together: its serial, else its file's name. */
     fun identityCrc32(serial: String, fileName: String): Long = DiscFiles.identityCrc32(serial, DiscFiles.stem(fileName))
 
-    /** The PSP game in the file at [uri], or null when it is a PS1 game (or can't be read). Blocking: a few small reads. */
-    fun open(context: Context, uri: Uri, fileName: String): Info? {
-        if (!maybePsp(fileName)) return null
-        // Only the PSP has .cso files, so one that can't be read is still a PSP game.
-        val fallback = if (DiscFiles.extension(fileName) == "cso") Info("", "") else null
-        return runCatching {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { file -> read(file, fileName) }
-        }.getOrNull() ?: fallback
-    }
-
-    private fun read(file: ParcelFileDescriptor, fileName: String): Info? {
-        if (DiscFiles.extension(fileName) == "chd") {
-            val handle = NativeDisc.chdOpen("/proc/self/fd/${file.fd}")
-            if (handle == 0L) return null
-            try {
-                return iso(object : Source {
-                    override fun read(position: Long, out: ByteArray, offset: Int, length: Int) =
-                        NativeDisc.chdRead(handle, position, out, offset, length)
-                })
-            } finally {
-                NativeDisc.chdClose(handle)
-            }
-        }
-        return identify(object : Source {
-            override fun read(position: Long, out: ByteArray, offset: Int, length: Int) =
-                Os.pread(file.fileDescriptor, out, offset, length, position)
-        })
-    }
-
     /** The PSP game in [file] (.iso, .cso or .pbp, told apart by their first bytes), or null when it isn't one. */
     fun identify(file: Source): Info? {
         val head = file.bytes(0, 4) ?: return null
@@ -72,7 +38,7 @@ object PspDisc {
     }
 
     /** A disc image: a PSP one says so in its volume descriptor and has PSP_GAME/PARAM.SFO. */
-    private fun iso(disc: Source): Info? {
+    fun iso(disc: Source): Info? {
         val volume = disc.bytes(16L * SECTOR, SECTOR) ?: return null
         if (String(volume, 1, 5, Charsets.ISO_8859_1) != "CD001") return null
         val system = String(volume, 8, 32, Charsets.ISO_8859_1).trim()

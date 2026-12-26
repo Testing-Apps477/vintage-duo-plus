@@ -100,6 +100,11 @@ static fpos64_t funopen_seek(void* c, fpos64_t offset, int whence) {
 FILE* gbaduo_fd_fopen_read(const char* path) {
     int fd = gbaduo_fd_open_read(path);
     if (fd < 0) return NULL;
+#ifdef _WIN32
+    FILE* plain = fdopen(fd, "rb"); /* no held descriptors there: this one's position is its own */
+    if (!plain) close(fd);
+    return plain;
+#else
     struct Cookie* cookie = calloc(1, sizeof(*cookie));
     if (!cookie) {
         close(fd);
@@ -114,6 +119,7 @@ FILE* gbaduo_fd_fopen_read(const char* path) {
 #endif
     if (!file) cookie_close(cookie);
     return file;
+#endif
 }
 
 /* ---- libretro VFS --------------------------------------------------------------------------- */
@@ -267,8 +273,10 @@ static const char* RETRO_CALLCONV vfs_dirent_name(struct retro_vfs_dir_handle* h
 
 static bool RETRO_CALLCONV vfs_dirent_is_dir(struct retro_vfs_dir_handle* h) {
     if (!h || !h->entry) return false;
+#ifndef _WIN32
     if (h->entry->d_type == DT_DIR) return true;
     if (h->entry->d_type != DT_UNKNOWN && h->entry->d_type != DT_LNK) return false;
+#endif
     char full[PATH_MAX];
     snprintf(full, sizeof(full), "%s/%s", h->path, h->entry->d_name);
     bool dir = false;

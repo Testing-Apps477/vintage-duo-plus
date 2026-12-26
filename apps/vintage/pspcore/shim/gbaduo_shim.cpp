@@ -19,7 +19,11 @@
 #include "Core/Loaders.h"
 #include "Core/System.h"
 
+#ifdef _WIN32
+#define GBADUO_API extern "C" __declspec(dllexport)
+#else
 #define GBADUO_API extern "C" __attribute__((visibility("default")))
+#endif
 
 namespace Libretro {
 extern bool g_pendingBoot;

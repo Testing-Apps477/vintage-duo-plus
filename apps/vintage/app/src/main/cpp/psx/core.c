@@ -523,9 +523,10 @@ static bool open_core(struct LibretroApi* api, bool swan) {
         SYM(scene_motion_serial, "retro_scene_motion_serial");
         SYM(scene_motion, "retro_scene_motion");
     } else {
-        SYM(texdump_start, "retro_texdump_start");
-        SYM(texdump_stop, "retro_texdump_stop");
-        SYM(texdump_frame, "retro_texdump_frame");
+        /* The PC's build has no dumper. */
+        *(void**) (&api->texdump_start) = dlsym(api->handle, "retro_texdump_start");
+        *(void**) (&api->texdump_stop) = dlsym(api->handle, "retro_texdump_stop");
+        *(void**) (&api->texdump_frame) = dlsym(api->handle, "retro_texdump_frame");
     }
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {

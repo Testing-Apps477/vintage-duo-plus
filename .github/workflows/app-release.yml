@@ -38,6 +38,10 @@ on:
         required: false
       keystore-password:
         required: false
+    outputs:
+      tag:
+        description: The release's tag (empty on a pull request)
+        value: ${{ jobs.release.outputs.tag }}
 permissions:
   contents: write
 env:
@@ -47,6 +51,8 @@ env:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     defaults:
       run:
         working-directory: apps/${{ inputs.app }}
@@ -149,6 +155,7 @@ jobs:
           name: ${{ inputs.app }}-ss-full-pr-apk
           path: apps/${{ inputs.app }}/app/build/outputs/apk/release/*.apk
       - name: Publish release
+        id: publish
         # Pull requests only build and test; pushes to main and manual runs publish.
         if: github.event_name != 'pull_request'
         env:
@@ -164,3 +171,4 @@ jobs:
           gh release create "$tag" "$APK_NAME" --target "${{ github.sha }}" --latest=false \
             --title "$LABEL (build $BUILD)" \
             --notes "$NOTES Commit ${{ github.sha }}."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"

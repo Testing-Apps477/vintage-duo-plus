@@ -14,6 +14,9 @@
 #include <string.h>
 #include <android/log.h>
 #include "vulkan.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #define LOG_TAG "N64DuoVulkan"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -171,6 +174,12 @@ bool n64vk_up(const struct retro_hw_render_context_negotiation_interface_vulkan*
         LOGE("the core gave no way to make its Vulkan device");
         return false;
     }
+#ifdef _WIN32
+    if (!LoadLibraryA("vulkan-1.dll")) { /* linked to be looked for at the first call */
+        LOGE("no Vulkan on this PC");
+        return false;
+    }
+#endif
     const VkApplicationInfo* app = negotiation->get_application_info ? negotiation->get_application_info() : NULL;
     VkApplicationInfo fallback = {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -185,18 +194,26 @@ bool n64vk_up(const struct retro_hw_render_context_negotiation_interface_vulkan*
         LOGE("no Vulkan instance");
         return false;
     }
-    uint32_t count = 1;
-    VkPhysicalDevice gpu = VK_NULL_HANDLE;
-    VkResult r = vkEnumeratePhysicalDevices(vk.instance, &count, &gpu);
+    uint32_t count = 8;
+    VkPhysicalDevice gpus[8];
+    VkResult r = vkEnumeratePhysicalDevices(vk.instance, &count, gpus);
     if ((r != VK_SUCCESS && r != VK_INCOMPLETE) || count == 0) {
         LOGE("no Vulkan GPU");
         n64vk_down();
         return false;
     }
+    /* A PC can have two: the graphics card goes before the processor's own. */
+    VkPhysicalDevice gpu = gpus[0];
+    for (uint32_t i = count; i-- > 0;) {
+        VkPhysicalDeviceProperties found;
+        vkGetPhysicalDeviceProperties(gpus[i], &found);
+        if (found.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) gpu = gpus[i];
+    }
     struct retro_vulkan_context context;
     memset(&context, 0, sizeof(context));
+    const VkPhysicalDeviceFeatures none = {0}; /* the core reads what is asked for without a look at NULL */
     if (!negotiation->create_device(&context, vk.instance, gpu, VK_NULL_HANDLE, vkGetInstanceProcAddr,
-                                    NULL, 0, NULL, 0, NULL)) {
+                                    NULL, 0, NULL, 0, &none)) {
         LOGE("the core could not make its Vulkan device");
         n64vk_down();
         return false;

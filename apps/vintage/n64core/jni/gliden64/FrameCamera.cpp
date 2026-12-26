@@ -5,6 +5,12 @@
 #include "gDP.h"
 #include "VI.h"
 
+#ifdef _WIN32
+#define EXPORTED __declspec(dllexport)
+#else
+#define EXPORTED __attribute__((visibility("default")))
+#endif
+
 namespace {
 
 const int BUCKETS = 8;
@@ -138,12 +144,12 @@ void FrameCamera_Present(u32 origin)
 		presented = kept[best];
 }
 
-extern "C" u32 retro_gbaduo_frame_changes(void)
+extern "C" EXPORTED u32 retro_gbaduo_frame_changes(void)
 {
 	return changes;
 }
 
-extern "C" u32 retro_gbaduo_frame_camera(float *out)
+extern "C" EXPORTED u32 retro_gbaduo_frame_camera(float *out)
 {
 	if (presented.serial == 0 || out == nullptr)
 		return 0;

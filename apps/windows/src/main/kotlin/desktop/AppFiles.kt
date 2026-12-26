@@ -1,0 +1,149 @@
+package desktop
+
+import android.content.Context
+import com.khumam.gbaduo.companion.CrcAliases
+import com.khumam.gbaduo.companion.PackAssignments
+import com.khumam.gbaduo.companion.PackManifest
+import com.khumam.gbaduo.companion.PackStore
+import com.khumam.gbaduo.library.GameTitle
+import com.khumam.gbaduo.library.Platform
+import com.khumam.gbaduo.library.RomArchive
+import com.khumam.gbaduo.library.RomHeader
+import com.khumam.gbaduo.library.RomIndex
+import com.khumam.gbaduo.disc.DiscFiles
+import com.khumam.gbaduo.emu.NativeDisc
+import com.khumam.gbaduo.psp.PspDisc
+import java.io.File
+import java.io.RandomAccessFile
+import org.json.JSONArray
+
+/** Where the app keeps its things: %APPDATA%\Vintage Duo Plus. */
+object AppFiles {
+    val home: File = System.getenv("VINTAGE_DUO_HOME")?.let(::File)
+        ?: System.getenv("APPDATA")?.let { File(it, "Vintage Duo Plus") }
+        ?: File(System.getProperty("user.home"), ".vintage-duo-plus")
+
+    /** Where a PC with the power to spare starts out instead of the phone app's own defaults. */
+    val context = Context(home, mapOf(
+        "ds_performance" to mapOf("resolution" to "gl6"),
+        "n64_performance" to mapOf("upscale" to "4x", "resolution" to "1920"),
+        "psp_performance" to mapOf("resolution" to "4x", "anisotropic" to "16x", "filtering" to "best"),
+        "psx_performance" to mapOf("resolution" to "2x", "swan_pgxp" to "on"),
+        "player" to mapOf("rewind" to true, "rewind_buffer_mb" to 256, "rewind_screen" to false, "ff_speed" to 10),
+    ))
+    val packsDir = File(home, "packs")
+    val packs = PackStore(packsDir)
+    val assignments = PackAssignments(File(home, "pack_assignments.json"))
+    val downloads = File(home, "downloads")
+    /** A game taken out of its zip for a core that reads a file. */
+    val unpacked = File(home, "unpacked")
+
+    /** A game's own folder for its save and save states, by checksum so a renamed ROM keeps them. */
+    fun saveFolder(crc32: Long) = File(home, "saves/%08x".format(crc32))
+}
+
+data class Game(val file: File, val title: String, val gameCode: String, val platform: Platform, val crc32: Long,
+                /** Every disc of the game, in order. */
+                val discs: List<File> = listOf(file)) {
+    /** The pack picked for this game, or the first installed one made for it. */
+    fun pack(): PackManifest? {
+        val matching = AppFiles.packs.matching(gameCode, crc32)
+        return AppFiles.assignments.get(file.name)?.let(AppFiles.packs::byId) ?: matching.firstOrNull()
+    }
+}
+
+/** The player's game folders and the games in them that this version can run. */
+object Library {
+    private const val MAX_DEPTH = 8
+    private val prefs = AppFiles.context.getSharedPreferences("library", Context.MODE_PRIVATE)
+    private val index = RomIndex(File(AppFiles.home, "rom_index.json"))
+
+    /** What this version runs. */
+    val PLATFORMS = Platform.entries.toSet()
+
+    var folders: List<File>
+        get() = prefs.getString("folders", null)?.let { JSONArray(it) }?.map { File(it.toString()) } ?: emptyList()
+        set(value) { prefs.edit().putString("folders", JSONArray(value.map { it.path }.distinct()).toString()).apply() }
+
+    /** Blocking: reads each new game once, for its header and checksum. */
+    fun games(): List<Game> {
+        val files = folders.flatMap { folder ->
+            folder.walkTopDown().maxDepth(MAX_DEPTH).onEnter { !it.name.startsWith(".") }
+                .filter { it.isFile && RomArchive.isLibraryFileName(it.name) }
+        }.distinctBy { it.canonicalPath }
+        val (discs, roms) = files.partition { DiscFiles.isDisc(it.name) }
+        val games = roms.mapNotNull { runCatching { read(it) }.getOrNull() } +
+            discs.groupBy { it.parentFile }.flatMap { (folder, inIt) ->
+                discsIn(folder, inIt).mapNotNull { runCatching { readDisc(folder, it) }.getOrNull() }
+            }
+        index.save()
+        return games.filter { it.platform in PLATFORMS }.sortedBy { it.title.lowercase() }
+    }
+
+    /** DS and GBA dumps are often named with their release number in front ("0479 - "). */
+    private fun titleOf(fileName: String, headerTitle: String, platform: Platform) = GameTitle.display(
+        if (platform == Platform.NDS || platform == Platform.GBA) fileName.replace(Regex("^\\d{4} - "), "") else fileName, headerTitle)
+
+    private fun discsIn(folder: File, files: List<File>) =
+        DiscFiles.select(files.map { it.name }) { name -> File(folder, name).takeIf { it.length() < 1 shl 20 }?.readText() }
+
+    private fun readDisc(folder: File, listed: DiscFiles.Listed): Game {
+        val file = File(folder, listed.fileName)
+        val discs = if (listed.grouped) listed.discs.map { File(folder, it) } else listOf(file)
+        val known = index.header(file.path, file.length(), file.lastModified())
+        val header = known ?: identify(file, listed).also { index.putHeader(file.path, file.length(), file.lastModified(), it) }
+        val crc = if (header.platform == Platform.PSP) PspDisc.identityCrc32(header.gameCode, file.name)
+            else DiscFiles.identityCrc32(header.gameCode, listed.title)
+        return Game(file, titleOf(file.name, header.title, header.platform), header.gameCode, header.platform, crc, discs)
+    }
+
+    /** A disc says itself whether it is a PSP's or a PS1's, and which game it is. */
+    private fun identify(file: File, listed: DiscFiles.Listed): RomIndex.Header {
+        psp(file)?.let { return RomIndex.Header(DiscFiles.stem(file.name), it.serial, Platform.PSP) }
+        return RomIndex.Header(listed.title, NativeDisc.serial(file.absolutePath.replace('\\', '/')).orEmpty(), Platform.PSX)
+    }
+
+    private fun psp(file: File): PspDisc.Info? {
+        if (!PspDisc.maybePsp(file.name)) return null
+        val found = runCatching {
+            if (DiscFiles.extension(file.name) == "chd") {
+                val handle = NativeDisc.chdOpen(file.absolutePath.replace('\\', '/'))
+                if (handle == 0L) return null
+                try {
+                    PspDisc.iso(source { position, out, offset, length -> NativeDisc.chdRead(handle, position, out, offset, length) })
+                } finally { NativeDisc.chdClose(handle) }
+            } else RandomAccessFile(file, "r").use { open ->
+                PspDisc.identify(source { position, out, offset, length -> open.seek(position); open.read(out, offset, length) })
+            }
+        }.getOrNull()
+        // Only the PSP has .cso files.
+        return found ?: if (DiscFiles.extension(file.name) == "cso") PspDisc.Info("", "") else null
+    }
+
+    private fun source(read: (Long, ByteArray, Int, Int) -> Int) = object : PspDisc.Source {
+        override fun read(position: Long, out: ByteArray, offset: Int, length: Int) = read(position, out, offset, length)
+    }
+
+    fun read(file: File): Game? {
+        if (DiscFiles.isDisc(file.name)) {
+            val folder = file.absoluteFile.parentFile
+            val listed = discsIn(folder, folder.listFiles().orEmpty().filter { DiscFiles.isDisc(it.name) })
+            return readDisc(folder, listed.firstOrNull { it.fileName == file.name || file.name in it.discs } ?: DiscFiles.Listed(file.name, listOf(file.name), DiscFiles.stem(file.name)))
+        }
+        val key = file.path
+        val size = file.length()
+        val modified = file.lastModified()
+        val known = index.header(key, size, modified)
+        val knownCrc = index.crc32(key, size, modified)
+        if (known != null && knownCrc != null && (known.platform != Platform.NES || CrcAliases.has(knownCrc))) {
+            return Game(file, titleOf(file.name, known.title, known.platform), known.gameCode, known.platform, knownCrc)
+        }
+        val rom = file.inputStream().buffered().use { RomArchive.readRom(file.name, it) } ?: return null
+        val header = RomHeader.parse(rom.fileName, rom.bytes.copyOf(minOf(rom.bytes.size, RomHeader.SIZE)))
+        val crc = RomIndex.crc32Of(rom.bytes)
+        if (header.platform == Platform.NES) CrcAliases.nesCoreCrc32(rom.bytes)?.let { CrcAliases.put(crc, it) }
+        index.putHeader(key, size, modified, RomIndex.Header(header.title, header.gameCode, header.platform))
+        index.put(key, size, modified, crc)
+        return Game(file, titleOf(file.name, header.title, header.platform), header.gameCode, header.platform, crc)
+    }
+}
