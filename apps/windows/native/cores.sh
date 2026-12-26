@@ -50,11 +50,11 @@ n64() {
     cd "$build/n64"
     cp "$vintage"/n64core/jni/gliden64/*.{cpp,h} GLideN64/src/
     cp "$vintage/n64core/jni/cheats/CheatUndo.c" mupen64plus-core/src/main/
-    cp "$here/n64_save.c" mupen64plus-core/src/main/
+    cp "$vintage/n64core/jni/cheats/SaveOnly.c" mupen64plus-core/src/main/
     grep -q FrameCamera Makefile.common || cat >> Makefile.common <<'M'
 
 SOURCES_CXX += $(VIDEODIR_GLIDEN64)/src/FrameCamera.cpp
-SOURCES_C += $(CORE_DIR)/src/main/CheatUndo.c $(CORE_DIR)/src/main/n64_save.c
+SOURCES_C += $(CORE_DIR)/src/main/CheatUndo.c $(CORE_DIR)/src/main/SaveOnly.c
 LDFLAGS += -Wl,--wrap=savestates_save
 M
     local options=(platform=unix HAVE_PARALLEL_RSP=1 HAVE_PARALLEL_RDP=1 LLE=1)

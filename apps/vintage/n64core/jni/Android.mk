@@ -41,6 +41,8 @@ SOURCES_CXX  := $(filter-out $(VIDEODIR_GLIDEN64)/src/gSP.cpp $(VIDEODIR_GLIDEN6
 
 # Ours: turning a cheat off while the game runs (see the file).
 SOURCES_C    += $(LOCAL_PATH)/cheats/CheatUndo.c
+# And saving a state without running the game on (see the file, and --wrap below).
+SOURCES_C    += $(LOCAL_PATH)/cheats/SaveOnly.c
 
 # The dynarec's assembly needs C struct offsets. On Linux they come from the compiled asm_defines.c, as the core's
 # own build does it; elsewhere (Windows, no awk) from asm_defines/, generated the same way for arm64.
@@ -69,7 +71,7 @@ LOCAL_C_INCLUDES       := $(if $(GENERATE_ASM_DEFINES),$(AWK_DEST_DIR),$(LOCAL_P
 LOCAL_ASMFLAGS         := $(COREASMFLAGS) -I$(if $(GENERATE_ASM_DEFINES),$(AWK_DEST_DIR),$(LOCAL_PATH)/asm_defines)/
 LOCAL_CPPFLAGS         := -std=gnu++11 $(CXXFLAGS) $(COREFLAGS)
 LOCAL_CFLAGS           := $(CFLAGS) $(COREFLAGS) -Wno-incompatible-function-pointer-types -Wno-int-conversion
-LOCAL_LDFLAGS          := -Wl,-version-script=$(LIBRETRO_DIR)/link.T
+LOCAL_LDFLAGS          := -Wl,-version-script=$(LIBRETRO_DIR)/link.T -Wl,--wrap=savestates_save
 LOCAL_LDLIBS           := -llog -lEGL $(GLLIB) $(CORELDLIBS)
 LOCAL_CPP_FEATURES     := exceptions
 LOCAL_ARM_NEON         := true
