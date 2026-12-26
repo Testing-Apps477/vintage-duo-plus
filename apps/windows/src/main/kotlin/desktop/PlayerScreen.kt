@@ -13,6 +13,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -32,7 +36,11 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 
 /** Where the companion goes. */
-enum class CompanionPlace(val label: String) { BESIDE("Beside the game"), BELOW("Below the game"), WINDOW("In its own window"), HIDDEN("Hidden") }
+enum class CompanionPlace(val label: String) {
+    /** Beside the game on a wide screen, below it on a tall one (a tablet held upright). */
+    AUTO("Fit the screen"),
+    BESIDE("Beside the game"), BELOW("Below the game"), WINDOW("In its own window"), HIDDEN("Hidden"),
+}
 
 /** A running game: what its windows show and what their keys do. UI thread, except where the emulator calls back. */
 class Session(private val game: Game, private val pack: PackManifest?) {
@@ -51,7 +59,7 @@ class Session(private val game: Game, private val pack: PackManifest?) {
     private var noteAt = 0L
     var fullscreen by mutableStateOf(false)
     var place by mutableStateOf(
-        CompanionPlace.entries.firstOrNull { it.name == prefs.getString("companion_place", null) } ?: CompanionPlace.BESIDE)
+        CompanionPlace.entries.firstOrNull { it.name == prefs.getString("companion_place", null) } ?: CompanionPlace.AUTO)
         private set
     private var typing = false
     private val held = HashSet<Int>()
@@ -143,15 +151,21 @@ class Session(private val game: Game, private val pack: PackManifest?) {
 @Composable
 fun PlayerScreen(session: Session, onQuit: () -> Unit) {
     val place = if (session.hasPack) session.place else CompanionPlace.HIDDEN
-    Box(Modifier.fillMaxSize().background(Color(0xFF101014))) {
-        when (place) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF101014))) {
+        // Big enough for a finger on a tablet's full resolution.
+        val menuScale = (minOf(maxWidth, maxHeight) / 900.dp).coerceIn(1f, 2.5f)
+        val density = LocalDensity.current
+        val arranged = if (place != CompanionPlace.AUTO) place else if (maxHeight > maxWidth) CompanionPlace.BELOW else CompanionPlace.BESIDE
+        when (arranged) {
             CompanionPlace.BESIDE -> Row(Modifier.fillMaxSize()) {
                 GamePicture(session, Modifier.weight(1.12f).fillMaxHeight())
-                Box(Modifier.weight(1f).fillMaxHeight()) { session.controller.Content() }
+                Box(Modifier.weight(1f).fillMaxHeight()) { Companion(session) }
             }
             CompanionPlace.BELOW -> Column(Modifier.fillMaxSize()) {
-                GamePicture(session, Modifier.weight(1f).fillMaxWidth())
-                Box(Modifier.weight(1f).fillMaxWidth()) { session.controller.Content() }
+                // The game as wide as the window, as long as that leaves the companion its half.
+                val picture = minOf(this@BoxWithConstraints.maxWidth / gameAspect(session), this@BoxWithConstraints.maxHeight / 2)
+                GamePicture(session, Modifier.height(picture).fillMaxWidth())
+                Box(Modifier.weight(1f).fillMaxWidth()) { Companion(session) }
             }
             else -> GamePicture(session, Modifier.fillMaxSize())
         }
@@ -159,9 +173,24 @@ fun PlayerScreen(session: Session, onQuit: () -> Unit) {
             Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
                 size = 13.sp, color = Look.theme.onInk)
         }
-        session.menu?.let { GameMenu(session, it, onQuit) }
+        session.menu?.let {
+            CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) { GameMenu(session, it, onQuit) }
+        }
     }
 }
+
+/** The pack's screen, with Android's hold time: Artemis lets go of the button after 550 ms to make a right click. */
+@Composable
+fun Companion(session: Session) {
+    val usual = LocalViewConfiguration.current
+    val touch = remember(usual) { object : ViewConfiguration by usual { override val longPressTimeoutMillis = 400L } }
+    CompositionLocalProvider(LocalViewConfiguration provides touch) { session.controller.Content() }
+}
+
+/** Width over height, as the console's screen showed the game. */
+private fun gameAspect(session: Session): Float = Console.current.displayAspect
+    ?: session.picture?.let { it.width.toFloat() / it.height }
+    ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
 @Composable
 private fun GamePicture(session: Session, modifier: Modifier) {
@@ -173,9 +202,10 @@ private fun GamePicture(session: Session, modifier: Modifier) {
             }.asComposeImageBitmap()
         }
     }
-    Canvas(modifier) {
+    // Without a keyboard (a tablet streaming the PC), a tap on the game is the way to the menu.
+    Canvas(modifier.pointerInput(session) { detectTapGestures { session.open(Session.Menu.MAIN) } }) {
         image ?: return@Canvas
-        val aspect = Console.current.displayAspect ?: (image.width.toFloat() / image.height)
+        val aspect = gameAspect(session)
         val width = minOf(size.width, size.height * aspect)
         val height = width / aspect
         drawImage(image,

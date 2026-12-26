@@ -131,15 +131,19 @@ private fun play(rom: File, fullscreen: Boolean) {
         val below = session.place == CompanionPlace.BELOW
         val state = rememberWindowState(
             placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating,
-            size = if (!session.hasPack || session.place != CompanionPlace.BESIDE) DpSize(880.dp, if (below && session.hasPack) 1000.dp else 700.dp) else DpSize(1240.dp, 610.dp),
+            size = when {
+                !session.hasPack || session.place == CompanionPlace.WINDOW || session.place == CompanionPlace.HIDDEN -> DpSize(880.dp, 700.dp)
+                below -> DpSize(620.dp, 1000.dp)
+                else -> DpSize(1240.dp, 610.dp)
+            },
             position = WindowPosition(Alignment.Center))
         LaunchedEffect(session.fullscreen) {
             state.placement = if (session.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
         }
         Window(quit, state, title = session.title) { PlayerScreen(session, quit) }
         if (session.hasPack && session.place == CompanionPlace.WINDOW) {
-            Window({ session.choose(CompanionPlace.BESIDE) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
-                title = "${session.title}: companion") { session.controller.Content() }
+            Window({ session.choose(CompanionPlace.AUTO) }, rememberWindowState(size = DpSize(640.dp, 590.dp)),
+                title = "${session.title}: companion") { Companion(session) }
         }
     }
 }
