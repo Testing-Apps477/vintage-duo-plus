@@ -116,10 +116,12 @@ jobs:
           path: apps/windows/build/libraries/windows-x64
       - name: Build the program and its installer
         run: |
-          # Hours since December 2026: always more than the last one, as Windows wants of a version.
-          $build = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalHours)
-          "BUILD=$build" >> $env:GITHUB_ENV
-          .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramBuild=$build"
+          # Counts five minutes since December 2026: always more than the last one, as an update needs. Windows takes at
+          # most 65535 in the last place and 255 in the middle.
+          $count = [math]::Floor(((Get-Date).ToUniversalTime() - [datetime]'2026-12-01').TotalMinutes / 5)
+          $version = "1.$([math]::Floor($count / 65000)).$($count % 65000)"
+          "VERSION=$version" >> $env:GITHUB_ENV
+          .\gradlew.bat createDistributable packageExe --no-daemon "-PprogramVersion=$version"
       - name: Start it with a test game
         run: |
           python test\make_test_rom.py "$env:RUNNER_TEMP\Tést game.nes"
@@ -150,9 +152,10 @@ jobs:
           path: apps/windows/download
           if-no-files-found: error
       - name: Update the released version to this one
+        timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .\test\update.ps1 download "1.0.$env:BUILD" "$env:RUNNER_TEMP\update"
+        run: .\test\update.ps1 download "$env:VERSION" "$env:RUNNER_TEMP\update"
       - name: Put them on the release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -164,4 +167,4 @@ jobs:
           if (-not $tag -and (gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA" --jq '.files[].filename' | Select-String '^apps/vintage/')) { exit 0 }
           if (-not $tag) { $tag = gh release list --limit 30 --json tagName --jq '[.[].tagName|select(startswith("vintage-ss-full-"))][0]' }
           # The label has the version: Settings > About in the program looks for it there.
-          gh release upload $tag "download\Vintage-Duo-Plus-Windows-Setup.exe#Vintage-Duo-Plus-Windows-Setup.exe (1.0.$env:BUILD)" "download\Vintage-Duo-Plus-Windows.zip#Vintage-Duo-Plus-Windows.zip (1.0.$env:BUILD)" --clobber
+          gh release upload $tag "download\Vintage-Duo-Plus-Windows-Setup.exe#Vintage-Duo-Plus-Windows-Setup.exe ($env:VERSION)" "download\Vintage-Duo-Plus-Windows.zip#Vintage-Duo-Plus-Windows.zip ($env:VERSION)" --clobber

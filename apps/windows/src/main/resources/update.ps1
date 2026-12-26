@@ -1,5 +1,5 @@
 # Puts a downloaded version in place of the running one and starts it. The program runs this and then closes.
-# $Folder: where the program is. $Download: the installer, or the zip for a copy that runs without installing.
+# $Folder: where the program is. $Download: the installer's package, or the zip for a copy that runs without installing.
 param([string] $Folder, [string] $Download)
 $ErrorActionPreference = 'Stop'
 $program = Join-Path $Folder 'Vintage Duo Plus.exe'
@@ -11,9 +11,9 @@ try {
         if (-not (Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program })) { break }
         Start-Sleep -Milliseconds 500
     }
-    if ($Download -like '*.exe') {
+    if ($Download -like '*.msi') {
         # The folder is named, as an installer doesn't know which one was picked the last time.
-        $setup = Start-Process $Download -ArgumentList '/passive', '/norestart', "INSTALLDIR=`"$Folder`"" -Wait -PassThru
+        $setup = Start-Process msiexec.exe -ArgumentList "/i `"$Download`" /passive /norestart INSTALLDIR=`"$Folder`"" -Wait -PassThru
         if ($setup.ExitCode -notin 0, 3010) { throw "The installer ended with $($setup.ExitCode)" }
     } else {
         Add-Type -AssemblyName System.IO.Compression.FileSystem

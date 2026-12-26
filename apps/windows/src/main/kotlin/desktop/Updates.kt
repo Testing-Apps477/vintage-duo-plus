@@ -3,10 +3,14 @@ package desktop
 import android.content.Context
 import com.khumam.gbaduo.companion.PackCatalog
 import com.khumam.gbaduo.library.artwork.UrlHttp
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import org.json.JSONArray
 
@@ -97,13 +101,14 @@ object Updates {
 
     /** Hands [file] to a script that waits for this program to close, puts the new version in and opens it. */
     fun install(release: Release, file: File) {
+        val new = if (file.extension == "exe") msi(file) else file
         val script = File(folder, "update.ps1")
         script.writeBytes(Updates::class.java.getResourceAsStream("/update.ps1")!!.use { it.readBytes() })
         val started = File(folder, "started")
         started.delete()
         val shell = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\WindowsPowerShell\\v1.0\\powershell.exe")
         val process = ProcessBuilder(shell.path, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
-            "-File", script.path, "-Folder", program!!.parent, "-Download", file.path)
+            "-File", script.path, "-Folder", program!!.parent, "-Download", new.path)
             .directory(folder).redirectErrorStream(true).redirectOutput(File(folder, "log.txt")).start()
         repeat(150) {
             if (started.exists()) {
@@ -115,6 +120,46 @@ object Updates {
         }
         process.destroy()
         throw IOException("Windows didn't let the update start. The download is in $folder")
+    }
+
+    /**
+     * The Windows Installer package inside the installer [setup], next to it. The installer itself can't be told which
+     * folder to use: it passes that on in a way Windows Installer refuses when the folder's name has a space.
+     */
+    fun msi(setup: File): File {
+        val file = File(setup.path.removeSuffix(".exe") + ".msi")
+        RandomAccessFile(setup, "r").use { exe ->
+            fun bytes(at: Long, size: Int) = ByteArray(size).also { exe.seek(at); exe.readFully(it) }.let { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN) }
+            val header = bytes(0x3c, 4).int.toLong()
+            val coff = bytes(header, 24)
+            val sections = header + 24 + coff.getShort(20)
+            // An address in memory, as a place in the file.
+            fun place(address: Int): Long = (0 until coff.getShort(6)).firstNotNullOf { i ->
+                val section = bytes(sections + i * 40, 40)
+                val start = section.getInt(12)
+                if (address in start until start + section.getInt(16)) address.toLong() - start + section.getInt(20) else null
+            }
+            val wide = bytes(header + 24, 2).short == 0x20b.toShort()
+            val resources = place(bytes(header + 24 + (if (wide) 112 else 96) + 2 * 8, 4).int)
+            /** Where every resource is and its size. */
+            fun leaves(at: Long): List<Pair<Int, Int>> {
+                val directory = bytes(at, 16)
+                return (0 until directory.getShort(12) + directory.getShort(14)).flatMap { i ->
+                    val to = bytes(at + 16 + i * 8, 8).getInt(4)
+                    if (to < 0) leaves(resources + (to and Int.MAX_VALUE)) else bytes(resources + to, 8).let { listOf(it.getInt(0) to it.getInt(4)) }
+                }
+            }
+            val (address, size) = leaves(resources).maxBy { it.second }
+            exe.seek(place(address))
+            if (exe.readInt() != 0xD0CF11E0.toInt()) throw IOException("The installer isn't as expected. Get it from the downloads page.")
+            exe.seek(place(address))
+            file.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                var left = size
+                while (left > 0) { val n = exe.read(buffer, 0, minOf(left, buffer.size)); if (n < 0) throw EOFException(); out.write(buffer, 0, n); left -= n }
+            }
+        }
+        return file
     }
 
     /** What to say about an update that just ran, once. */

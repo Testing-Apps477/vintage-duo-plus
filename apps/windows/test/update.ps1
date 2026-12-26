@@ -11,16 +11,20 @@ gh release download $tag --pattern 'Vintage-Duo-Plus-Windows*' --dir "$Work\old"
 
 function Get-Version($Folder) { [regex]::Match((Get-Content "$Folder\app\Vintage Duo Plus.cfg" -Raw), 'app-version=([\d.]+)').Groups[1].Value }
 
+# The program's own code does it, with the classes of the new version.
+function Start-Update($What, $File) {
+    & "$env:JAVA_HOME\bin\java.exe" @args -cp "$Work\classes\Vintage Duo Plus\app\*" "$PSScriptRoot\Update.java" $What $File
+    if ($LASTEXITCODE) { throw "Update.java failed for $What" }
+}
+
 function Test-Update($Folder, $File) {
     $from = Get-Version $Folder
     if (-not $from -or $from -eq $Version) { throw "The old version in $Folder is '$from'" }
-    # The program's own code starts the update, with the classes of the new version.
-    Expand-Archive "$New\Vintage-Duo-Plus-Windows.zip" "$Work\classes" -Force
     $copy = "$env:VINTAGE_DUO_HOME\update\$(Split-Path $File -Leaf)"
     New-Item (Split-Path $copy) -ItemType Directory -Force | Out-Null
     Copy-Item $File $copy
-    & "$env:JAVA_HOME\bin\java.exe" "-Djpackage.app-path=$Folder\Vintage Duo Plus.exe" "-Djpackage.app-version=$from" -cp "$Work\classes\Vintage Duo Plus\app\*" "$PSScriptRoot\Update.java" $Version $copy
-    if ($LASTEXITCODE) { throw 'The update did not start' }
+    Start-Update $Version $copy "-Djpackage.app-path=$Folder\Vintage Duo Plus.exe" "-Djpackage.app-version=$from"
+    Write-Host 'The update runs'
     foreach ($i in 1..120) {
         Start-Sleep 1
         $window = Get-Process 'Vintage Duo Plus' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
@@ -39,7 +43,9 @@ function Test-Update($Folder, $File) {
 }
 
 $installed = "$Work\Prógrams\Vintage Duo Plus"
-$setup = Start-Process "$Work\old\Vintage-Duo-Plus-Windows-Setup.exe" -ArgumentList '/qn', "INSTALLDIR=`"$installed`"" -Wait -PassThru
+Expand-Archive "$New\Vintage-Duo-Plus-Windows.zip" "$Work\classes"
+$package = Start-Update msi "$Work\old\Vintage-Duo-Plus-Windows-Setup.exe"
+$setup = Start-Process msiexec.exe -ArgumentList "/i `"$package`" /qn INSTALLDIR=`"$installed`"" -Wait -PassThru
 if ($setup.ExitCode) { throw "The old installer ended with $($setup.ExitCode)" }
 Test-Update $installed "$New\Vintage-Duo-Plus-Windows-Setup.exe"
 if (Test-Path "$env:LOCALAPPDATA\Vintage Duo Plus\Vintage Duo Plus.exe") { throw 'It was installed a second time' }
