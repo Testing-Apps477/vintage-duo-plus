@@ -73,6 +73,9 @@ psp() {
         for name in D3Dcommon D3Dcompiler InitGuid ShlObj Uxtheme Vssym32 WS2tcpip Wbemidl WinError WinSock2 WinUser Windows WindowsX Windowsx Winsock2 XInput; do
             echo "#include_next <$(echo $name | tr A-Z a-z).h>" > "$cased/$name.h"
         done
+        ln -sf "$($CC -print-file-name=libversion.a)" "$cased/libVersion.a"
+        static+=" -L$cased"
+        toolchain+=(-DZLIB_LIBRARY="$($CC -print-file-name=libz.a)" -DZLIB_LIBRARY_RELEASE="$($CC -print-file-name=libz.a)")
         toolchain+=(-DCMAKE_C_FLAGS="-I$cased" -DCMAKE_CXX_FLAGS="-I$cased -DTCP_MAXSEG=4") # mingw lacks that one
     fi
     cmake -G Ninja -S "$build/ppsspp" -B "$build/psp" -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}" \
