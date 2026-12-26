@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.khumam.gbaduo.companion.CrcAliases
+import com.khumam.gbaduo.psp.open
 import com.khumam.gbaduo.storage.LegacyMigration
 import com.khumam.gbaduo.storage.SaveFolder
 import java.io.File

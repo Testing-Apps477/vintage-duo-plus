@@ -5,6 +5,7 @@
 #ifndef GBADUO_CORE_API_H
 #define GBADUO_CORE_API_H
 
+#include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 

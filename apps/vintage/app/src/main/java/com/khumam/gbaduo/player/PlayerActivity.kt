@@ -1,6 +1,7 @@
 package com.khumam.gbaduo.player
 
 import com.khumam.gbaduo.controls.ControlPrefs
+import com.khumam.gbaduo.psp.open
 import com.khumam.gbaduo.storage.GameSettingsKeys
 
 import android.app.Activity
@@ -27,6 +28,7 @@ import com.khumam.gbaduo.achievements.AchievementIndicators
 import com.khumam.gbaduo.achievements.AchievementPopups
 import com.khumam.gbaduo.achievements.HardcoreMode
 import com.khumam.gbaduo.achievements.RetroAchievements
+import com.khumam.gbaduo.achievements.show
 import com.khumam.gbaduo.companion.WideControl
 import com.khumam.gbaduo.debug.StudioConnectionSettings
 import com.khumam.gbaduo.companion.AmbientControl

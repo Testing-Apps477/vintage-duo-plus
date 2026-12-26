@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import com.khumam.gbaduo.player.PlayerActivity
+import com.khumam.gbaduo.psp.open
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 

@@ -5,6 +5,15 @@
 #include <string.h>
 
 #include "dlfcn.h"
+#include "files.h"
+#undef open
+#undef mkdir
+#undef opendir
+#undef access
+#undef _stat64
+#undef remove
+#undef rename
+#undef fopen
 
 static wchar_t* wide(const char* utf8) {
     if (!utf8) return NULL;
@@ -38,6 +47,62 @@ int vdp_remove(const char* path) {
     int result = p ? _wremove(p) : -1;
     free(p);
     return result;
+}
+
+int vdp_open(const char* path, int flags, ...) {
+    wchar_t* p = wide(path);
+    int fd = p ? _wopen(p, flags | O_BINARY, _S_IREAD | _S_IWRITE) : -1;
+    free(p);
+    return fd;
+}
+
+int vdp_access(const char* path, int mode) {
+    wchar_t* p = wide(path);
+    int result = p ? _waccess(p, mode & ~1) : -1;
+    free(p);
+    return result;
+}
+
+int vdp_stat(const char* path, struct stat* out) {
+    wchar_t* p = wide(path);
+    int result = p ? _wstat64(p, out) : -1;
+    free(p);
+    return result;
+}
+
+int gettid(void) { return (int) GetCurrentThreadId(); }
+
+ssize_t pread(int fd, void* out, size_t size, int64_t offset) {
+    OVERLAPPED at = {.Offset = (DWORD) offset, .OffsetHigh = (DWORD) (offset >> 32)};
+    DWORD done = 0;
+    if (size > 0x40000000) size = 0x40000000;
+    if (ReadFile((HANDLE) _get_osfhandle(fd), out, (DWORD) size, &done, &at)) return (ssize_t) done;
+    return GetLastError() == ERROR_HANDLE_EOF ? 0 : -1;
+}
+
+ssize_t pwrite(int fd, const void* data, size_t size, int64_t offset) {
+    OVERLAPPED at = {.Offset = (DWORD) offset, .OffsetHigh = (DWORD) (offset >> 32)};
+    DWORD done = 0;
+    if (size > 0x40000000) size = 0x40000000;
+    return WriteFile((HANDLE) _get_osfhandle(fd), data, (DWORD) size, &done, &at) ? (ssize_t) done : -1;
+}
+
+int vdp_mkdir(const char* path) {
+    wchar_t* p = wide(path);
+    int result = p ? _wmkdir(p) : -1;
+    free(p);
+    return result;
+}
+
+DIR* vdp_opendir(const char* path) {
+    // The old 8.3 name of the folder, which has only letters every code page has.
+    wchar_t* p = wide(path);
+    wchar_t brief[1024];
+    char narrow[2048];
+    DWORD length = p ? GetShortPathNameW(p, brief, 1024) : 0;
+    if (length == 0 || length >= 1024) wcsncpy(brief, p ? p : L"", 1023), brief[1023] = 0;
+    free(p);
+    return WideCharToMultiByte(CP_ACP, 0, brief, -1, narrow, sizeof(narrow), NULL, NULL) ? opendir(narrow) : NULL;
 }
 
 static char g_error[128];

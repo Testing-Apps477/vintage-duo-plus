@@ -17,8 +17,18 @@ val shared = listOf(
     "companion/{PreparedCompanion,RetainedScriptSnapshot}.kt",
     "companion/{layout,style,tree}/*.kt",
     "companion/ui/{CompanionPlatform,CompanionScreen,CssLayout,CssPainter,CssRasterGrid,DragDrop}.kt",
-    "emu/{Console,NativeCore,CursorProfile,CursorProfileParser}.kt",
-    "disc/DiscFiles.kt",
+    "companion/PackFingerprint.kt",
+    "emu/{Console,NativeCore,CursorProfile,CursorProfileParser,CompanionInput,FeMapCursorNavigator}.kt",
+    "emu/{GameScriptAccess,Rewind,WideView}.kt",
+    "ds/{DsSettings,DsBios}.kt",
+    "n64/{N64Settings,N64Textures,SixtyFps}.kt",
+    "disc/{DiscFiles,Bios,PsxEmulator,PsxSettings,PsxTextures}.kt",
+    "psp/{PspDisc,PspSaves,PspSettings}.kt",
+    "storage/GameSettings.kt",
+    "player/{GameSpeed,FastForwardSpeed}.kt",
+    "cheats/{CheatList,CheatSession,ChtFile,RetroArchCheats}.kt",
+    "achievements/{RetroAchievements,RaNative,HardcoreMode,AchievementSets}.kt",
+    "library/TexturePackFiles.kt",
     "library/{GameTitle,RomArchive,RomHeader,RomIndex}.kt",
     "library/artwork/{SteamGridDb,UrlHttp}.kt",
     "library/ui/AppTheme.kt",
@@ -47,6 +57,18 @@ sourceSets.main {
     resources.srcDir(vintage.resolve("app/src/main/assets"))
     resources.srcDir(vintage.resolve("app/src/main/res/font"))
 }
+
+// PPSSPP's own files (fonts, compatibility list, texts), as pspcore packs them for the phone app.
+val pspSystem by tasks.registering(Zip::class) {
+    archiveFileName = "psp-system.zip"
+    destinationDirectory = layout.buildDirectory.dir("psp")
+    from(vintage.resolve("engine/ppsspp/assets")) {
+        include("compat.ini", "compatvr.ini", "langregion.ini", "knownfuncs.ini", "ppge_atlas.*", "flash0/**")
+        include(listOf("en_US", "ja_JP", "fr_FR", "de_DE", "es_ES", "it_IT", "pt_PT", "ru_RU", "nl_NL", "ko_KR", "zh_TW", "zh_CN").map { "lang/$it.ini" })
+        into("PPSSPP")
+    }
+}
+sourceSets.main { resources.srcDir(files(layout.buildDirectory.dir("psp")).builtBy(pspSystem)) }
 
 dependencies {
     implementation(compose.desktop.currentOs)

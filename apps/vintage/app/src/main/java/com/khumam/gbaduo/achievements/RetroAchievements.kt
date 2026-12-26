@@ -1,7 +1,6 @@
 package com.khumam.gbaduo.achievements
 
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -120,7 +119,7 @@ object RetroAchievements {
         }
         initialized = true
         // <product>/<version> (<system>) <extensions>, as RetroAchievements asks.
-        userAgent = "GBA-Duo-Plus/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL}) " +
+        userAgent = "GBA-Duo-Plus/${BuildConfig.VERSION_NAME} (${AchievementCredentials.SYSTEM}) " +
             RaNative.userAgentClause()
         val stored = credentials?.load()
         val user = stored?.first
@@ -256,23 +255,11 @@ object RetroAchievements {
         pendingProgress = null
     }
 
-    fun show(activity: android.app.Activity, onDismiss: () -> Unit) {
-        if (!isLoggedIn) {
-            android.app.AlertDialog.Builder(activity).setTitle("RetroAchievements")
-                .setMessage("Sign in from Settings > RetroAchievements.")
-                .setPositiveButton("Settings") { _, _ ->
-                    onDismiss()
-                    activity.startActivity(android.content.Intent(activity, com.khumam.gbaduo.settings.RetroAchievementsActivity::class.java))
-                }.setNegativeButton("Close") { _, _ -> onDismiss() }
-                .setOnCancelListener { onDismiss() }.show()
-            return
-        }
+    /** The running game's achievements (null when they can't be read) and a line about them, on the main thread. */
+    fun achievements(ready: (AchievementSets?, String) -> Unit) {
         nativeCommand {
             val sets = runCatching { AchievementSets.parse(RaNative.achievementList().toString(Charsets.UTF_8)) }.getOrNull()
-            main.post {
-                if (activity.isFinishing || activity.isDestroyed) { onDismiss(); return@post }
-                AchievementListDialog(activity, sets, gameSummary).apply { setOnDismissListener { onDismiss() } }.show()
-            }
+            main.post { ready(sets, gameSummary) }
         }
     }
 

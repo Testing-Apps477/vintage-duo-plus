@@ -13,11 +13,14 @@ enum class PsxEmulator(val id: String, val label: String) {
     SWANSTATION(GameSettingsKeys.PSX_CORE_SWANSTATION, "SwanStation");
 
     companion object {
-        /** The player's choice for the game with these [settings], or null before there is one (which plays on PCSX ReARMed). */
+        /** What a game without a choice plays on: the light one, but on a PC the better one. */
+        var default = PCSX
+
+        /** The player's choice for the game with these [settings], or null before there is one (which plays on [default]). */
         fun chosen(settings: GameSettings): PsxEmulator? =
             settings.getString(GameSettingsKeys.PSX_CORE)?.let { id -> entries.firstOrNull { it.id == id } }
 
-        fun of(settings: GameSettings): PsxEmulator = chosen(settings) ?: PCSX
+        fun of(settings: GameSettings): PsxEmulator = chosen(settings) ?: default
 
         fun choose(settings: GameSettings, emulator: PsxEmulator) = settings.put(GameSettingsKeys.PSX_CORE, emulator.id)
     }

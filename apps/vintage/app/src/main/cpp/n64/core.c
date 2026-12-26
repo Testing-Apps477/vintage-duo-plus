@@ -242,7 +242,11 @@ static bool egl_up(void) {
     }
     const EGLint configAttribs[] = {
         EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+#ifdef VDP_DESKTOP_GL
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+#else
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
+#endif
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8,
         EGL_NONE,
@@ -253,6 +257,13 @@ static bool egl_up(void) {
         LOGE("no EGL config for OpenGL ES 3");
         return false;
     }
+#ifdef VDP_DESKTOP_GL
+    /* A PC's core is built for the desktop's own OpenGL. */
+    eglBindAPI(EGL_OPENGL_API);
+    const EGLint contextAttribs[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 3,
+        EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT, EGL_NONE};
+    g.gl.context = eglCreateContext(g.gl.display, config, EGL_NO_CONTEXT, contextAttribs);
+#else
     eglBindAPI(EGL_OPENGL_ES_API);
     const EGLint contextAttribs[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 2, EGL_NONE};
     g.gl.context = eglCreateContext(g.gl.display, config, EGL_NO_CONTEXT, contextAttribs);
@@ -260,6 +271,7 @@ static bool egl_up(void) {
         const EGLint es30[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 0, EGL_NONE};
         g.gl.context = eglCreateContext(g.gl.display, config, EGL_NO_CONTEXT, es30);
     }
+#endif
     if (g.gl.context == EGL_NO_CONTEXT) {
         LOGE("no OpenGL ES 3 context (0x%x)", eglGetError());
         return false;
@@ -504,8 +516,12 @@ static bool environment(unsigned cmd, void* data) {
             g.vulkan = true;
             return true;
         }
+#ifdef VDP_DESKTOP_GL
+        if (hw->context_type != RETRO_HW_CONTEXT_OPENGL && hw->context_type != RETRO_HW_CONTEXT_OPENGL_CORE) {
+#else
         if (hw->context_type != RETRO_HW_CONTEXT_OPENGLES3 && hw->context_type != RETRO_HW_CONTEXT_OPENGLES2 &&
             hw->context_type != RETRO_HW_CONTEXT_OPENGLES_VERSION) {
+#endif
             LOGE("the core asked for a renderer this app doesn't offer (%d)", hw->context_type);
             return false;
         }
@@ -528,7 +544,11 @@ static bool environment(unsigned cmd, void* data) {
         return true;
     }
     case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+#ifdef VDP_DESKTOP_GL
+        *(unsigned*) data = RETRO_HW_CONTEXT_OPENGL;
+#else
         *(unsigned*) data = RETRO_HW_CONTEXT_OPENGLES3;
+#endif
         return true;
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
         ((struct retro_log_callback*) data)->log = core_log;

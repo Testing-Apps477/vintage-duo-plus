@@ -14,6 +14,7 @@ import java.io.File
  * on until it's turned off, and slows a game a little (threaded rendering is off meanwhile).
  */
 object PsxTextureDump {
+    const val AVAILABLE = true
     private const val PREFS = "psx_texture_dump"
     private const val KEY_ON = "on"
     private const val PLACE = "Vintage Duo Plus/PS1 textures"
