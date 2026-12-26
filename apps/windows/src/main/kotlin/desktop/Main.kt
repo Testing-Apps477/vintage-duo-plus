@@ -49,7 +49,16 @@ private val icon by lazy {
 
 private enum class LibraryPage { GAMES, SETTINGS, PACKS }
 
-private fun library() = application {
+private fun library() {
+    // Never locked out: if opening in full screen brought the program down the last time, it opens in a window.
+    val failed = KeptWindow.opening
+    val fullscreen = KeptWindow.libraryFullscreen && !failed
+    KeptWindow.opening = fullscreen
+    library(fullscreen, if (failed) "Full screen closed the app the last time, so it opened in a window." else null)
+    KeptWindow.opening = false
+}
+
+private fun library(fullscreen: Boolean, notice: String?) = application {
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Game>?>(null) }
     var packs by remember { mutableStateOf<Map<Game, PackManifest>>(emptyMap()) }
@@ -62,7 +71,7 @@ private fun library() = application {
     var capture by remember { mutableStateOf<((Int?, Int?) -> Unit)?>(null) }
     var active by remember { mutableStateOf(true) }
     val popups = remember { AchievementPopups() }
-    val kept = remember { KeptWindow("library", DpSize(1180.dp, 760.dp), KeptWindow.libraryFullscreen) }
+    val kept = remember { KeptWindow("library", DpSize(1180.dp, 760.dp), fullscreen) }
 
     fun open(next: MenuPage?) { capture = null; menu = next }
 
@@ -76,11 +85,12 @@ private fun library() = application {
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Packs.installOwn() }; refresh() }
     LaunchedEffect(Unit) {
-        message = withContext(Dispatchers.IO) { Updates.outcome() }
+        message = withContext(Dispatchers.IO) { Updates.outcome() } ?: notice
         if (Updates.installed != null && Updates.atStart && message == null) runCatching { withContext(Dispatchers.IO) { Updates.check() } }.getOrNull()?.let {
             message = "Version ${it.version} is out. Get it in Settings, About."
         }
     }
+    LaunchedEffect(Unit) { delay(5_000); KeptWindow.opening = false }
     LaunchedEffect(Unit) { while (true) { delay(500); popups.tick() } }
 
     val settings = remember {
@@ -108,7 +118,7 @@ private fun library() = application {
             else -> false
         }
     }) {
-        kept.Keep()
+        kept.Keep(window)
         DisposableEffect(Unit) {
             window.minimumSize = java.awt.Dimension(420, 420)
             val focus = object : java.awt.event.WindowAdapter() {
@@ -204,14 +214,14 @@ private fun play(rom: File, fullscreen: Boolean) {
         val quit = { session.end(); exitApplication() }
         SideEffect { session.onQuit = quit }
         Window(quit, session.window.state, title = session.title, icon = icon) {
-            session.window.Keep()
+            session.window.Keep(window)
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(320, 240) }
             PlayerScreen(session)
         }
         if (session.companionShown && session.place == CompanionPlace.WINDOW) {
             val beside = remember { KeptWindow("companion", DpSize(640.dp, 590.dp)) }
             Window({ session.choose(CompanionPlace.AUTO) }, beside.state, title = "${session.title}: companion", icon = icon) {
-                beside.Keep()
+                beside.Keep(window)
                 Companion(session)
             }
         }
