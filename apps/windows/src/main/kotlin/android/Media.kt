@@ -3,12 +3,19 @@ package android.media
 
 import android.content.Context
 import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import javax.sound.sampled.FloatControl
 import javax.sound.sampled.LineEvent
+import javax.sound.sampled.UnsupportedAudioFileException
 import javax.swing.SwingUtilities
+import javazoom.jl.decoder.Bitstream
+import javazoom.jl.decoder.Decoder
+import javazoom.jl.decoder.SampleBuffer
+import kotlin.concurrent.thread
 import kotlin.math.log10
 
 class AudioAttributes {
@@ -75,29 +82,83 @@ class AudioTrack private constructor(private val format: AudioFormat) {
     companion object { const val MODE_STATIC = 0 }
 }
 
-/** A sound file of the player's: .wav, .aiff or .au, what Java reads by itself. */
+/** A sound file of the player's: .mp3, and what Java reads by itself (.wav, .aiff, .au). */
 class MediaPlayer {
     private val clip: Clip = AudioSystem.getClip()
+    private var file: File? = null
+    private var gain = 1f
+    private var released = false
     private var prepared: (MediaPlayer) -> Unit = {}
     private var completed: (MediaPlayer) -> Unit = {}
+    private var failed: (MediaPlayer, Int, Int) -> Boolean = { _, _, _ -> false }
 
     fun setAudioAttributes(attributes: AudioAttributes) {}
 
     fun setDataSource(context: Context, uri: Uri) {
-        try {
-            uri.file.inputStream().buffered().use { file -> AudioSystem.getAudioInputStream(file).use(clip::open) }
-        } catch (e: Exception) {
-            throw IOException(e)
-        }
-        clip.addLineListener { if (it.type == LineEvent.Type.STOP) SwingUtilities.invokeLater { completed(this) } }
+        if (!uri.file.canRead()) throw IOException("${uri.file} can't be read")
+        file = uri.file
     }
 
-    fun setVolume(left: Float, right: Float) = clip.setGain(left)
+    fun setVolume(left: Float, right: Float) { gain = left }
     fun setOnPreparedListener(action: (MediaPlayer) -> Unit) { prepared = action }
     fun setOnCompletionListener(action: (MediaPlayer) -> Unit) { completed = action }
-    fun setOnErrorListener(action: (MediaPlayer, Int, Int) -> Boolean) {}
-    fun prepareAsync() = SwingUtilities.invokeLater { prepared(this) }
+    fun setOnErrorListener(action: (MediaPlayer, Int, Int) -> Boolean) { failed = action }
+
+    /** Reading an .mp3 takes a moment, so not on the window's own thread. */
+    fun prepareAsync() {
+        thread(name = "sound file", isDaemon = true) {
+            val sound = runCatching { SoundFile.read(file!!) }
+            SwingUtilities.invokeLater {
+                if (released) return@invokeLater
+                sound.mapCatching { clip.open(it.format, it.samples, 0, it.samples.size) }.onSuccess {
+                    clip.setGain(gain)
+                    clip.addLineListener { if (it.type == LineEvent.Type.STOP) SwingUtilities.invokeLater { completed(this) } }
+                    prepared(this)
+                }.onFailure { failed(this, 0, 0) }
+            }
+        }
+    }
+
     fun start() = clip.start()
     fun stop() = clip.stop()
-    fun release() = clip.close()
+    fun release() { released = true; clip.close() }
+}
+
+/** The start of a sound file, as the samples to play. */
+class SoundFile(val format: javax.sound.sampled.AudioFormat, val samples: ByteArray) {
+    companion object {
+        /** Longer than any achievement sound plays (PickedSound.maxCustomMillis), so a whole song isn't read for one. */
+        private const val SECONDS = 15
+
+        fun plays(file: File) = runCatching { read(file) }.isSuccess
+
+        fun read(file: File): SoundFile = try {
+            file.inputStream().buffered().use { AudioSystem.getAudioInputStream(it).use { sound ->
+                val frame = sound.format.frameSize.coerceAtLeast(1)
+                SoundFile(sound.format, sound.readNBytes((sound.format.frameRate * SECONDS).toInt() * frame))
+            } }
+        } catch (_: UnsupportedAudioFileException) {
+            mp3(file)
+        }
+
+        private fun mp3(file: File): SoundFile = file.inputStream().buffered().use { input ->
+            val stream = Bitstream(input)
+            val decoder = Decoder()
+            val out = ByteArrayOutputStream()
+            var rate = 0
+            var channels = 0
+            var millis = 0f
+            while (millis < SECONDS * 1000) {
+                val header = stream.readFrame() ?: break
+                val part = decoder.decodeFrame(header, stream) as SampleBuffer
+                if (rate == 0) { rate = part.sampleFrequency; channels = part.channelCount }
+                for (i in 0 until part.bufferLength) { val it = part.buffer[i].toInt(); out.write(it); out.write(it shr 8) }
+                millis += header.ms_per_frame()
+                stream.closeFrame()
+            }
+            // Something else can have a few bytes that look like a frame.
+            if (millis < 50) throw IOException("$file isn't a sound this can read")
+            SoundFile(javax.sound.sampled.AudioFormat(rate.toFloat(), 16, channels, true, false), out.toByteArray())
+        }
+    }
 }

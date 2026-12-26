@@ -34,7 +34,7 @@ class MenuField(val label: String, value: String = "", val secret: Boolean = fal
 }
 
 /** One page of the player's menu: rows to pick, moved through with the arrow keys, a controller, the mouse or a finger. */
-class MenuPage(
+open class MenuPage(
     val title: String,
     val rows: List<Pair<String, () -> Unit>>,
     focus: Int = 0,
@@ -47,6 +47,9 @@ class MenuPage(
     /** The row the arrow keys or the controller are on. */
     var row by mutableStateOf(focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
 
+    /** Left and right, for a page with something beside it. */
+    open fun side(by: Int) {}
+
     fun move(by: Int) { if (rows.isNotEmpty()) row = (row + by).mod(rows.size) }
     /** For a window without a game, which has the keys to itself. */
     fun onKey(event: KeyEvent): Boolean {
@@ -54,6 +57,8 @@ class MenuPage(
         when (event.key) {
             Key.DirectionUp -> move(-1)
             Key.DirectionDown -> move(1)
+            Key.DirectionLeft -> side(-1)
+            Key.DirectionRight -> side(1)
             Key.Enter -> pick()
             Key.Escape -> back()
             else -> return false
@@ -62,10 +67,12 @@ class MenuPage(
     }
 
     /** Controller buttons just pressed. */
-    fun onPad(new: Int) {
+    open fun onPad(new: Int) {
         when {
             new and Pad.UP != 0 -> move(-1)
             new and Pad.DOWN != 0 -> move(1)
+            new and Pad.LEFT != 0 -> side(-1)
+            new and Pad.RIGHT != 0 -> side(1)
             new and Pad.LEFT_BUTTON != 0 -> row = (row - 8).coerceAtLeast(0)
             new and Pad.RIGHT_BUTTON != 0 -> row = (row + 8).coerceAtMost(rows.size - 1)
             new and Pad.A != 0 -> pick()
@@ -79,6 +86,7 @@ class MenuPage(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
+    if (page is AchievementPage) return AchievementList(page, onOutside)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000))
         .clickable(remember { MutableInteractionSource() }, null, onClick = onOutside), contentAlignment = Alignment.Center) {
         // A click between the rows is not a click beside the menu.

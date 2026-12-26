@@ -229,6 +229,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         shader.choose(Shaders.of(console))
         RetroAchievements.init(context)
         RetroAchievements.addGameListener(popups)
+        RetroAchievements.addStateListener(popups::onState)
         emulator.start()
         Pad.watch { SwingUtilities.invokeLater { onPad(it) } }
     }
@@ -461,14 +462,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, ::openMain) { openMain() })
         RetroAchievements.achievements { sets, summary ->
             if (menu == null) return@achievements
-            val rows = sets?.sets.orEmpty().flatMap { set ->
-                (set.almostThere + set.locked + set.earned).map { a ->
-                    val state = if (a.unlocked) "GOT IT  " else ""
-                    val progress = a.progress.takeIf { it.isNotBlank() && !a.unlocked }?.let { "  ($it)" }.orEmpty()
-                    "$state${a.title} · ${a.points}$progress\n${a.description}" to { }
-                }
-            }
-            open(MenuPage("RetroAchievements", rows.ifEmpty { listOf("Back" to ::openMain) }, back = ::openMain, text = summary))
+            open(AchievementPage.of(sets, summary, ::open, ::openMain))
         }
     }
 
@@ -522,6 +516,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
                 KeyEvent.VK_DOWN -> if (down) page.move(1)
                 KeyEvent.VK_PAGE_UP -> if (down) page.row = (page.row - 8).coerceAtLeast(0)
                 KeyEvent.VK_PAGE_DOWN -> if (down) page.row = (page.row + 8).coerceAtMost(page.rows.size - 1)
+                KeyEvent.VK_LEFT -> if (first) page.side(-1)
+                KeyEvent.VK_RIGHT -> if (first) page.side(1)
                 KeyEvent.VK_ENTER -> if (first) page.pick()
                 KeyEvent.VK_ESCAPE -> if (first) page.back()
                 else -> return page.fields.isEmpty()

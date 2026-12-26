@@ -35,6 +35,11 @@ separately for each console.
 An Xbox controller (or one that Apollo or Steam presents as one) has the phone app's layout: L2 opens the menu, R2
 fast-forwards, holding the left stick in rewinds, and pressing the right stick shows or hides the companion.
 
+## Achievement sounds
+
+Settings > RetroAchievements takes an .mp3, .wav, .aiff or .au file for each. The .mp3 files are read by
+[JLayer](http://www.javazoom.net/javalayer/javalayer.html) (LGPL-2.1).
+
 ## Playnite
 
 Add it under Library > Configure Emulators as a custom emulator, with the program as the executable, these arguments,
