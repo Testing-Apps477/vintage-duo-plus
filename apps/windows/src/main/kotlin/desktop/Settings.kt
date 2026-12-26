@@ -68,6 +68,7 @@ class Settings(
     private val openPacks: () -> Unit = {},
     private val capture: ((Int?, Int?) -> Unit) -> Unit = {},
     private val popups: AchievementPopups? = null,
+    private val exit: () -> Unit = {},
 ) {
     private val context = AppFiles.context
 
@@ -342,12 +343,56 @@ class Settings(
         SettingRow("Vintage Duo Plus", System.getProperty("jpackage.app-version")?.let { "Version $it for Windows" } ?: "For Windows") {
             open(MenuPage("Vintage Duo Plus", listOf("Close" to done), 0, done, "Fan-made, not affiliated with Nintendo or Sony. Use your own legally dumped games and BIOS files."))
         },
-        SettingRow("Newer versions", "Opens the downloads page") { browse("$SOURCE/releases") },
+        SettingRow("Check for updates", Updates.installed?.let { "You have $it" } ?: "Only for the built program", pick = ::checkForUpdates),
+        toggle("Look for updates by itself", Updates.atStart, "When the app opens, and says so at the bottom") { Updates.atStart = it },
+        SettingRow("All downloads", "Opens the releases page") { browse("$SOURCE/releases") },
         SettingRow("Source on GitHub", SOURCE.removePrefix("https://")) { browse(SOURCE) },
         SettingRow("Credits", "Who made what this is built on") { open(MenuPage("Credits", listOf("Support khumam on Ko-fi" to { browse("https://ko-fi.com/khumam") }, "Close" to done), 1, done,
             "Based on GBA Duo by khumam and the GBA Duo Plus fork by levi-soft. Games run on mGBA (GBA, GBC, GB), Snes9x (SNES), FCEUmm (NES), melonDS (DS), " +
                 "SwanStation and PCSX ReARMed (PS1), Mupen64Plus-Next (N64) and PPSSPP (PSP). Covers come from Libretro and SteamGridDB.")) },
     ))
+
+    private fun checkForUpdates() {
+        if (Updates.installed == null) return browse("$SOURCE/releases")
+        var left = false
+        val close = { left = true; done() }
+        open(MenuPage("Updates", listOf("Cancel" to close), 0, close, "Looking for a newer version…"))
+        thread(isDaemon = true) {
+            val found = runCatching(Updates::check)
+            SwingUtilities.invokeLater {
+                if (!left) found.onSuccess { if (it == null) updatePage("You have the newest version, ${Updates.installed}.") else offer(it) }
+                    .onFailure { updatePage("Couldn't look for updates. ${it.message ?: "Check your connection."}", "Try again" to ::checkForUpdates) }
+            }
+        }
+    }
+
+    private fun updatePage(text: String, vararg rows: Pair<String, () -> Unit>) = open(MenuPage("Updates", rows.toList() + ("Close" to done), 0, done, text))
+
+    private fun offer(release: Updates.Release): Unit = updatePage(
+        "Version ${release.version} is out. You have ${Updates.installed}. The app closes to update and opens again by itself. Your games, saves and settings stay.",
+        "Download and install (${release.size / 1_000_000} MB)" to { download(release) }, "What's new" to { browse("$SOURCE/commits/main/apps/windows") })
+
+    private fun download(release: Updates.Release) {
+        if (Updates.inUse()) return updatePage("Close your game and any other window of the app first.", "Try again" to { download(release) })
+        var stopped = false
+        val stop = { stopped = true; done() }
+        val page = { text: String -> open(MenuPage("Updates", listOf("Stop" to stop), 0, stop, text)) }
+        page("Downloading version ${release.version}…")
+        thread(isDaemon = true) {
+            var shown = 0
+            val result = runCatching {
+                val file = Updates.download(release) { done ->
+                    val percent = (done * 100).toInt()
+                    if (percent != shown) { shown = percent; SwingUtilities.invokeLater { if (!stopped) page("Downloading version ${release.version}: $percent%") } }
+                    !stopped
+                } ?: return@thread
+                if (Updates.inUse()) throw IllegalStateException("Close your game first, then try again.")
+                if (stopped) return@thread
+                Updates.install(release, file)
+            }
+            SwingUtilities.invokeLater { result.onSuccess { exit() }.onFailure { if (!stopped) updatePage(it.message ?: "That didn't work.", "Try again" to { download(release) }) } }
+        }
+    }
 
     private fun browse(address: String) = run { Desktop.getDesktop().browse(URI(address)) }
 

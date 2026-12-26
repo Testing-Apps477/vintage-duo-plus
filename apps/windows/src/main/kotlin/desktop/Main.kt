@@ -75,11 +75,17 @@ private fun library() = application {
         match()
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Packs.installOwn() }; refresh() }
+    LaunchedEffect(Unit) {
+        message = withContext(Dispatchers.IO) { Updates.outcome() }
+        if (Updates.installed != null && Updates.atStart && message == null) runCatching { withContext(Dispatchers.IO) { Updates.check() } }.getOrNull()?.let {
+            message = "Version ${it.version} is out. Get it in Settings, About."
+        }
+    }
     LaunchedEffect(Unit) { while (true) { delay(500); popups.tick() } }
 
     val settings = remember {
         Settings(::open, { open(null) }, { message = it }, { games.orEmpty() }, { scope.launch { refresh() } },
-            { open(null); page = LibraryPage.PACKS }, { capture = it }, popups)
+            { open(null); page = LibraryPage.PACKS }, { capture = it }, popups, ::exitApplication)
     }
     val choices = remember { GameOptions(::open, { message = it }, { scope.launch { match() } }) }
     remember {
