@@ -101,13 +101,15 @@ object Updates {
         script.writeBytes(Updates::class.java.getResourceAsStream("/update.ps1")!!.use { it.readBytes() })
         val started = File(folder, "started")
         started.delete()
-        prefs.edit().putString("to", release.version).commit()
         val shell = File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\WindowsPowerShell\\v1.0\\powershell.exe")
         val process = ProcessBuilder(shell.path, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
             "-File", script.path, "-Folder", program!!.parent, "-Download", file.path)
             .directory(folder).redirectErrorStream(true).redirectOutput(File(folder, "log.txt")).start()
         repeat(150) {
-            if (started.exists()) return
+            if (started.exists()) {
+                prefs.edit().putString("to", release.version).commit()
+                return
+            }
             if (!process.isAlive) throw IOException("Windows didn't let the update start. The download is in $folder")
             Thread.sleep(100)
         }
