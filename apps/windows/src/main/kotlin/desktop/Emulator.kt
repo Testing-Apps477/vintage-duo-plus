@@ -119,6 +119,7 @@ class Emulator(
     /** The frame to go on from where the game was left; -1 for not. */
     private var autoLoadAt = -1L
     private var pspSaves: PspSaves? = null
+    private val border = BorderTrim()
 
     init { isDaemon = true }
 
@@ -326,6 +327,7 @@ class Emulator(
             ?.let { FeMapCursorNavigator(NativeCore::rawRead8, NativeCore::rawRead16, NativeCore::rawRead32, it) }
         val buttons = CompanionButtonInput()
         while (!ending) {
+            val passStart = System.nanoTime()
             RetroAchievements.serviceCommands()
             cheats.service(hardcore)
             sixtyFps?.service(framesRun)
@@ -380,8 +382,12 @@ class Emulator(
             showNext = false
             if (pspSaves != null && framesRun % 120 == 0L) runCatching { pspSaves?.packWhenSettled() }
             next += pass
-            val wait = next - System.nanoTime()
-            if (wait > 0) sleepUntil(next) else if (wait < -frameNanos * 5) next = System.nanoTime()
+            // A frame that ran long is made up by the next ones, each of which still gets 4/5 of its time: as fast as they
+            // go, every hitch was followed by a burst that showed as the game speeding up. A long stall isn't made up.
+            val now = System.nanoTime()
+            if (now <= next) sleepUntil(next)
+            else if (now - next > pass * CATCH_UP_FRAMES) next = now
+            else sleepUntil(passStart + pass * 4 / 5)
         }
     }
 
@@ -415,7 +421,9 @@ class Emulator(
             val top = NativeCore.screenBuffer(0)?.let { Picture.of(it, width, height) } ?: return null
             return Frame(top, NativeCore.screenBuffer(1)?.let { Picture.of(it, width, height) })
         }
-        return NativeCore.videoBuffer()?.let { Picture.of(it, width, height) }?.let { Frame(it) }
+        val pixels = NativeCore.videoBuffer() ?: return null
+        if (console != Console.N64) return Picture.of(pixels, width, height)?.let { Frame(it) }
+        return Picture.of(pixels, width, height, border)?.let { Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height) }
     }
 
     private fun loadScripts() {
@@ -507,6 +515,8 @@ class Emulator(
         const val BEFORE_PACK = "before-pack"
         /** Where the game was left, with Auto save. */
         const val AUTO = "auto"
+
+        private const val CATCH_UP_FRAMES = 4
 
         /** The PSP's and N64's emulators need more than Java's own. */
         private const val STACK_BYTES = 16L shl 20

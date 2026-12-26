@@ -78,7 +78,7 @@ private fun Player(session: Session) {
             }
             CompanionPlace.BELOW -> Column(Modifier.fillMaxSize()) {
                 // The game as wide as the window, as long as that leaves the companion its half.
-                val wide = if (session.isDs && session.dsLayout == DsLayout.BOTH) gameAspect(session) * 2 else gameAspect(session)
+                val wide = if (session.isDs && session.dsLayout == DsLayout.BOTH) shownAspect(session) * 2 else shownAspect(session)
                 val picture = minOf(this@BoxWithConstraints.maxWidth / wide, this@BoxWithConstraints.maxHeight / 2)
                 GamePicture(session, Modifier.height(picture).fillMaxWidth())
                 Box(Modifier.weight(1f).fillMaxWidth()) { Companion(session) }
@@ -132,6 +132,12 @@ private fun gameAspect(session: Session): Float = session.aspect.ratio?.takeIf {
     ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
+/** [gameAspect] of what is left of the picture without its black border, so the game keeps its proportions. */
+private fun shownAspect(session: Session): Float {
+    val frame = session.frame
+    return if (frame == null || session.aspect.ratio != null) gameAspect(session) else gameAspect(session) * frame.keptWidth / frame.keptHeight
+}
+
 /** A picture and where it goes in the game's room. */
 private class Placed(val picture: Picture, val at: Rect, val touch: Boolean)
 
@@ -155,8 +161,8 @@ private fun whole(size: Size, height: Int): Size {
 }
 
 private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
-    val aspect = gameAspect(session)
-    val lines = if (Console.current.drawnByGpu) Console.current.frameHeight else frame.main.height
+    val aspect = shownAspect(session)
+    val lines = if (Console.current.drawnByGpu) Math.round(Console.current.frameHeight * frame.keptHeight) else frame.main.height
     fun fit(room: Size, aspect: Float, screens: Int = 1): Size = when {
         session.aspect == AspectRatio.STRETCH && !session.isDs -> room
         session.integer -> whole(desktop.fit(room, aspect), (if (session.isDs) Console.current.frameHeight else lines) * screens)

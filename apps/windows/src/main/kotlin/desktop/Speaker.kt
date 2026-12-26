@@ -18,7 +18,10 @@ class Speaker {
     private val bytes = ByteArray(samples.size * 2)
     var volume = 1f
 
-    init { NativeCore.setAudioRate(RATE.toDouble()) }
+    init {
+        NativeCore.setAudioRate(RATE.toDouble())
+        line?.let(::fill)
+    }
 
     /** Takes the sound of the frame just run; [play] false throws it away (fast-forward). */
     fun pump(play: Boolean) {
@@ -33,6 +36,9 @@ class Speaker {
                 bytes[i * 2 + 1] = (s shr 8).toByte()
             }
             val queued = BUFFER_FRAMES - out.available() / 4
+            // Ran dry (a long stall): put the slack back at once. The rate alone takes many seconds to, and until then every
+            // uneven frame would crackle too.
+            if (queued <= 0) fill(out)
             // Never wait here: what doesn't fit is dropped.
             out.write(bytes, 0, minOf(frames * 4, out.available() / 4 * 4))
             val error = ((TARGET_FRAMES - queued).toDouble() / TARGET_FRAMES).coerceIn(-1.0, 1.0)
@@ -40,6 +46,8 @@ class Speaker {
             if (frames * 2 < samples.size) return
         }
     }
+
+    private fun fill(out: SourceDataLine) { out.write(ByteArray(TARGET_FRAMES * 4), 0, minOf(TARGET_FRAMES * 4, out.available() / 4 * 4)) }
 
     fun pause() { line?.stop() }
     fun resume() { line?.start() }

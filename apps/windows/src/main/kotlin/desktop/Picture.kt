@@ -28,6 +28,18 @@ class Picture private constructor(val width: Int, val height: Int, private val b
             return drawn(width, height) { target -> unsafe.copyMemory(unsafe.getLong(pixels, addressOffset), target, size); true }
         }
 
+        /** The same without the black border [trim] finds. */
+        fun of(pixels: ByteBuffer, width: Int, height: Int, trim: BorderTrim): Picture? {
+            if (width <= 0 || height <= 0 || pixels.capacity() < width.toLong() * height * 4) return null
+            val from = unsafe.getLong(pixels, addressOffset)
+            val part = trim.next(width, height) { x, y -> unsafe.getInt(from + (y.toLong() * width + x) * 4) }
+            return drawn(part.width, part.height) { target ->
+                val row = part.width * 4L
+                for (y in 0 until part.height) unsafe.copyMemory(from + ((part.y + y).toLong() * width + part.x) * 4, target + y * row, row)
+                true
+            }
+        }
+
         /** [draw] fills the memory at the address it gets with RGBA8888, rows packed; false when it couldn't. */
         fun drawn(width: Int, height: Int, draw: (address: Long) -> Boolean): Picture? {
             if (width <= 0 || height <= 0) return null
@@ -41,7 +53,11 @@ class Picture private constructor(val width: Int, val height: Int, private val b
     }
 }
 
-/** What the game shows now: its picture, and for the DS the bottom screen's too. */
-class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = main.width.toFloat() / main.height) {
+/**
+ * What the game shows now: its picture, and for the DS the bottom screen's too. [keptWidth] and [keptHeight]: how much of
+ * the console's whole picture [main] is, less than 1 where a black border was cut off.
+ */
+class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = main.width.toFloat() / main.height,
+            val keptWidth: Float = 1f, val keptHeight: Float = 1f) {
     fun close() { main.close(); bottom?.close() }
 }
