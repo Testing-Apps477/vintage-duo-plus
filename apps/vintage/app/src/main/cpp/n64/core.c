@@ -1014,11 +1014,18 @@ static void copy_jstring(JNIEnv* env, jstring value, char* out, size_t size) {
     }
 }
 
+static void close_core(void) {
+    n64vk_down();
+    dlclose(g.api.handle);
+    egl_down();
+    reset_state();
+}
+
 static void fail_load(bool coreInited) {
     if (coreInited) {
         g.api.deinit();
-        n64vk_down();
-        dlclose(g.api.handle);
+        close_core();
+        return;
     }
     egl_down();
     reset_state();
@@ -1095,16 +1102,17 @@ Java_com_khumam_gbaduo_emu_NativeCore_loadFile(JNIEnv* env, jobject thiz, jstrin
     apply_av_info(&av);
     int fboW = (int) (av.geometry.max_width > av.geometry.base_width ? av.geometry.max_width : av.geometry.base_width);
     int fboH = (int) (av.geometry.max_height > av.geometry.base_height ? av.geometry.max_height : av.geometry.base_height);
+    /* From here until context_reset, the core's deinit would run its machine without a renderer, and crash. */
     if (!fbo_up(fboW, fboH)) {
         g.api.unload_game();
-        fail_load(true);
+        close_core();
         return JNI_FALSE;
     }
     /* ParaLLEl-RDP: the core makes its Vulkan device on an instance from here. */
     if (g.vulkan && !n64vk_up(g.negotiation)) {
         LOGE("Vulkan could not start for ParaLLEl-RDP");
         g.api.unload_game();
-        fail_load(true);
+        close_core();
         return JNI_FALSE;
     }
     /* The context is ready: the core sets up its renderer and starts the machine now (RetroArch does the same once

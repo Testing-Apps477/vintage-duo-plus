@@ -249,10 +249,14 @@ class Emulator(
                 val active = cheatStore.load().active()
                 N64Textures.setLastGame(context, N64Textures.internalName(rom.inputStream().use { it.readNBytes(0x40) }))
                 N64Settings.sixtyFpsGame = SixtyFps.expected(context, game.crc32, active, !hardcore)
-                if (N64Settings.beginStart(context)) android.widget.Toast.show("The last start didn't get going, so this one uses safe settings.")
+                val safe = N64Settings.beginStart(context)
+                if (safe) android.widget.Toast.show("The last start didn't get going, so this one uses safe settings.")
                 N64Settings.apply(context)
                 val system = N64Textures.systemDir(context).apply { mkdirs() }
-                NativeCore.loadFile(rom.forCore(), save, system.forCore(), game.crc32).also { ok ->
+                fun start() = NativeCore.loadFile(rom.forCore(), save, system.forCore(), game.crc32)
+                // A PC without Vulkan: the safe settings draw with OpenGL.
+                val started = start() || !safe && N64Settings.beginStart(context) && run { N64Settings.apply(context); start() }
+                started.also { ok ->
                     if (ok) sixtyFps = SixtyFpsSession(SixtyFps.saved(context, game.crc32), { SixtyFps.save(context, game.crc32, it) }).apply {
                         fastProcessor = N64Settings.fastProcessor(context)
                         ocarina = if (hardcore) 0 else SixtyFps.ocarina(context)
