@@ -73,9 +73,14 @@ class KeptWindow(private val name: String, usual: DpSize, fullscreen: Boolean = 
             state.position = position
         }
         LaunchedEffect(Unit) {
+            // The system may nudge a window as it opens. Kept, that would shrink it a little on every start.
+            delay(1000)
+            var opened: Any? = Triple(state.size, state.position, state.placement)
             snapshotFlow { Triple(state.size, state.position, state.placement) }.collectLatest { (now, at, placement) ->
                 delay(400)
                 if (fullscreen || placement == WindowPlacement.Fullscreen || state.isMinimized) return@collectLatest
+                if (Triple(now, at, placement) == opened) return@collectLatest
+                opened = null
                 maximized = placement == WindowPlacement.Maximized
                 prefs.edit().putBoolean("$name.maximized", maximized).apply()
                 if (maximized || !at.isSpecified || !now.isSpecified) return@collectLatest
