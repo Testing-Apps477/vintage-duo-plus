@@ -100,6 +100,13 @@ foreach(console gba snes nes nds psx n64 psp)
     if(console MATCHES "n64|psp")
         target_compile_definitions(vdp_${console} PRIVATE VDP_DESKTOP_GL)
     endif()
+    if(console STREQUAL "nds")
+        # melonDS would catch every bad read of the process, Java's own too (see ds_core.cpp).
+        target_compile_definitions(vdp_nds PRIVATE VDP_DESKTOP)
+        target_sources(vdp_nds PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/no_fault_handler.cpp")
+        target_link_options(vdp_nds PRIVATE -Wl,--wrap=_ZN7melonDS13ARMJIT_Memory20RegisterFaultHandlerEv
+            -Wl,--wrap=_ZN7melonDS13ARMJIT_Memory22UnregisterFaultHandlerEv)
+    endif()
     if(WIN32)
         target_compile_options(vdp_${console} PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/shim-win/files.h")
         target_link_libraries(vdp_${console} vdp_win)

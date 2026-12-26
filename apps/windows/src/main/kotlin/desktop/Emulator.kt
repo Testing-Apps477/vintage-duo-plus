@@ -249,7 +249,7 @@ class Emulator(
                 val active = cheatStore.load().active()
                 N64Textures.setLastGame(context, N64Textures.internalName(rom.inputStream().use { it.readNBytes(0x40) }))
                 N64Settings.sixtyFpsGame = SixtyFps.expected(context, game.crc32, active, !hardcore)
-                if (N64Settings.beginStart(context)) onFailed("The last start didn't get going, so this one uses safe settings.")
+                if (N64Settings.beginStart(context)) android.widget.Toast.show("The last start didn't get going, so this one uses safe settings.")
                 N64Settings.apply(context)
                 val system = N64Textures.systemDir(context).apply { mkdirs() }
                 NativeCore.loadFile(rom.forCore(), save, system.forCore(), game.crc32).also { ok ->

@@ -63,6 +63,9 @@ M
 
 # PSP: PPSSPP (see pspcore).
 psp() {
+    copy "$vintage/engine/ppsspp" ppsspp
+    # Making the .rc file's version takes a Windows script.
+    sed -i '/set(WIN_VERSION_CMD COMMAND/d' "$build/ppsspp/Core/CMakeLists.txt"
     if [ "$target" = windows ]; then
         # Its sources name Windows' headers as Windows doesn't mind them named; Linux does.
         local cased="$build/headers" name
@@ -72,9 +75,9 @@ psp() {
         done
         toolchain+=(-DCMAKE_C_FLAGS="-I$cased" -DCMAKE_CXX_FLAGS="-I$cased")
     fi
-    cmake -G Ninja -S "$vintage/engine/ppsspp" -B "$build/psp" -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}" \
+    cmake -G Ninja -S "$build/ppsspp" -B "$build/psp" -DCMAKE_BUILD_TYPE=Release "${toolchain[@]}" \
         -DLIBRETRO=ON -DUSE_DISCORD=OFF -DUSE_MINIUPNPC=OFF -DCMAKE_SHARED_LINKER_FLAGS="$static" \
-        -DCMAKE_PROJECT_PPSSPP_INCLUDE="$vintage/pspcore/gbaduo.cmake" "${PSP_OPTIONS[@]}"
+        -DCMAKE_PROJECT_PPSSPP_INCLUDE="$here/ppsspp.cmake" "${PSP_OPTIONS[@]}"
     cmake --build "$build/psp" --target ppsspp_libretro
     find "$build/psp" -name "libppsspp_libretro.*" -exec cp {} "$build/lib/libppsspp_libretro.$ext" \;
 }

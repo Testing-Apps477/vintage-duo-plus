@@ -132,7 +132,9 @@ class Session(private val game: Game, private val pack: PackManifest?) {
         onSnapshot = { SwingUtilities.invokeLater { controller.update(it) } },
         onActionResult = { SwingUtilities.invokeLater { controller.applyScriptResult(it) } },
         onConsentNeeded = { SwingUtilities.invokeLater { askConsent() } },
-        onFailed = { SwingUtilities.invokeLater { say(it) } },
+        onFailed = { why -> SwingUtilities.invokeLater {
+            open(MenuPage(title, listOf("Close" to { onQuit() }), back = { onQuit() }, text = why))
+        } },
     )
 
     init {
