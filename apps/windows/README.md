@@ -29,15 +29,17 @@ The "Windows build" workflow makes the program itself, with its own Java, and it
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads slot 1, F10 shows
-or hides the companion, F11 is full screen. Holding R rewinds. All but F11 can be changed under Keys and buttons, in the menu
-of a game or in Settings, Controls: for every console, or for one console alone.
+or hides the companion, F7 puts it beside the game and F9 below it (again for the game alone), F11 is full screen. Holding
+R rewinds. All but F11 can be changed under Keys and buttons, in the menu of a game or in Settings, Controls: for every
+console, or for one console alone.
 
 ## Controllers
 
 Xbox, PlayStation, Nintendo, 8BitDo and most other controllers work, by SDL (`native/pad`), also when they are swapped while a
 game runs: the one pressed last is played with. They have the phone app's layout: L2 opens the menu, R2 fast-forwards, holding
 the left stick in rewinds, and pressing the right stick shows or hides the companion. On the PS1 and N64, which use those
-buttons, the menu is on the left stick's click. The Home button opens it too.
+buttons, the menu is on the left stick's click. In N64 games Back puts the companion below the game. The Home button opens
+the menu too.
 
 Under Keys and buttons a controller can be given buttons of its own. They come back whenever it is connected. PlayStation and
 Nintendo controllers are told apart one by one, the others by model, because Windows doesn't say more. Through Apollo
@@ -46,6 +48,12 @@ every controller looks like the one Apollo presents.
 The library and every menu work with a controller alone, with a keyboard on the screen to type and our own file window. In
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
+
+## N64 widescreen
+
+`src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one
+starts that way; Widescreen in the menu turns it off for that game. While the companion is beside the game, the code is out
+and the game is 4:3. The codes are never in a save state. Hardcore mode leaves them out.
 
 ## Achievement sounds
 

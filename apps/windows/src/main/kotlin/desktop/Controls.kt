@@ -12,6 +12,8 @@ class Input(val id: String, val label: String, val bit: Int = 0, val stick: Int 
         val FAST_FORWARD = Input("fast_forward", "Fast-forward (hold)")
         val REWIND = Input("rewind", "Rewind")
         val COMPANION = Input("companion", "Companion on or off")
+        val COMPANION_BESIDE = Input("companion_beside", "Companion side by side")
+        val COMPANION_BELOW = Input("companion_below", "Companion top and bottom")
         val SAVE = Input("save", "Quick save")
         val LOAD = Input("load", "Quick load")
     }
@@ -193,7 +195,7 @@ class Controls(private val console: Console?, private val pad: String? = null, p
             "a" to KeyEvent.VK_X, "b" to KeyEvent.VK_Z, "l" to KeyEvent.VK_Q, "r" to KeyEvent.VK_W,
             "start" to KeyEvent.VK_ENTER, "select" to KeyEvent.VK_BACK_SPACE,
             "menu" to KeyEvent.VK_ESCAPE, "fast_forward" to KeyEvent.VK_TAB, "rewind" to KeyEvent.VK_R,
-            "companion" to KeyEvent.VK_F10, "save" to KeyEvent.VK_F5, "load" to KeyEvent.VK_F8,
+            "companion" to KeyEvent.VK_F10, "companion_beside" to KeyEvent.VK_F7, "companion_below" to KeyEvent.VK_F9, "save" to KeyEvent.VK_F5, "load" to KeyEvent.VK_F8,
         ) + (if (console == Console.N64) mapOf("l2" to KeyEvent.VK_A)
             else mapOf("x" to KeyEvent.VK_S, "y" to KeyEvent.VK_A, "l2" to KeyEvent.VK_1, "r2" to KeyEvent.VK_2, "l3" to KeyEvent.VK_3, "r3" to KeyEvent.VK_4))
     }
@@ -204,13 +206,15 @@ class Controls(private val console: Console?, private val pad: String? = null, p
         "l" to Pad.LEFT_BUTTON, "r" to Pad.RIGHT_BUTTON, "start" to Pad.START, "select" to Pad.BACK,
     ) + when (console) {
         Console.PSX -> mapOf("l2" to Pad.LEFT_TRIGGER, "r2" to Pad.RIGHT_TRIGGER, "menu" to Pad.LEFT_STICK, "fast_forward" to Pad.RIGHT_STICK)
-        Console.N64 -> mapOf("l2" to Pad.LEFT_TRIGGER, "fast_forward" to Pad.RIGHT_TRIGGER, "menu" to Pad.LEFT_STICK, "companion" to Pad.RIGHT_STICK)
+        Console.N64 -> mapOf("l2" to Pad.LEFT_TRIGGER, "fast_forward" to Pad.RIGHT_TRIGGER, "menu" to Pad.LEFT_STICK,
+            "companion" to Pad.RIGHT_STICK, "companion_below" to Pad.BACK)
         else -> mapOf("menu" to Pad.LEFT_TRIGGER, "fast_forward" to Pad.RIGHT_TRIGGER, "rewind" to Pad.LEFT_STICK, "companion" to Pad.RIGHT_STICK)
     }
 
     private companion object {
         /** What the player does, not the console. */
-        val PLAYER = listOf(Input.MENU, Input.FAST_FORWARD, Input.REWIND, Input.COMPANION, Input.SAVE, Input.LOAD)
+        val PLAYER = listOf(Input.MENU, Input.FAST_FORWARD, Input.REWIND, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW,
+            Input.SAVE, Input.LOAD)
         /** Buttons few consoles have: a setup for every console leaves them where they are. */
         val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")
         /** The inputs there were before setups said which ones they know. */

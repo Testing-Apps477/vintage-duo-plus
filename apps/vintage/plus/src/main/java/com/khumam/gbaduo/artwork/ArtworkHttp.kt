@@ -17,7 +17,10 @@ fun interface ArtworkTransport { fun request(request: ArtworkRequest): ArtworkRe
 
 /** One bounded HTTPS transport. API secrets are never passed to image/CDN requests. */
 object ArtworkHttp {
+    private const val GITHUB = "raw.githubusercontent.com"
     const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
+    /** The longest of the lists of covers on GitHub is about 5 MB. */
+    const val MAX_INDEX_BYTES = 16 * 1024 * 1024
     private const val MAX_JSON_BYTES = 2 * 1024 * 1024
     val transport = ArtworkTransport { request ->
         val connection = request.uri.toURL().openConnection() as HttpsURLConnection
@@ -52,16 +55,23 @@ object ArtworkHttp {
         } finally { connection.disconnect() }
     }
 
-    fun json(uri: URI, headers: Map<String, String> = emptyMap(), transport: ArtworkTransport = this.transport): JSONObject {
+    fun json(uri: URI, headers: Map<String, String> = emptyMap(), transport: ArtworkTransport = this.transport,
+             maxBytes: Int = MAX_JSON_BYTES): JSONObject {
         requireHttps(uri)
-        val response = perform(ArtworkRequest(uri, headers, MAX_JSON_BYTES), transport)
+        val response = perform(ArtworkRequest(uri, headers, maxBytes), transport)
         try { return JSONObject(response.body.toString(Charsets.UTF_8)) }
         catch (_: Exception) { throw ArtworkProviderException("The artwork service returned an invalid response.") }
     }
 
     fun download(candidate: ArtworkCandidate, transport: ArtworkTransport = this.transport): ByteArray {
         val uri = imageUri(candidate.provider, candidate.url)
-        return perform(ArtworkRequest(uri, emptyMap(), MAX_IMAGE_BYTES), transport).body
+        val body = perform(ArtworkRequest(uri, emptyMap(), MAX_IMAGE_BYTES), transport).body
+        if (uri.host != GITHUB || body.size > 600) return body
+        // A cover shared by several versions is on GitHub once; the others only hold its file name.
+        val other = body.toString(Charsets.UTF_8).trim()
+        if (!other.endsWith(".png", true) || '/' in other || other.any { it.isISOControl() }) return body
+        val shared = imageUri(candidate.provider, candidate.url.substringBeforeLast('/') + "/" + encode(other))
+        return perform(ArtworkRequest(shared, emptyMap(), MAX_IMAGE_BYTES), transport).body
     }
 
     /** Bounded plain-text index; the caller supplies a fixed trusted endpoint. */
@@ -78,7 +88,7 @@ object ArtworkHttp {
         val host = uri.host.lowercase()
         val allowed = when (provider) {
             "steamgriddb" -> host in setOf("cdn.steamgriddb.com", "cdn2.steamgriddb.com")
-            "libretro" -> host == "thumbnails.libretro.com"
+            "libretro" -> host == "thumbnails.libretro.com" || (host == GITHUB && uri.path.startsWith("/libretro-thumbnails/") && ".." !in uri.path)
             else -> false
         }
         if (!allowed) throw ArtworkProviderException("The artwork address is not from the selected source.")
