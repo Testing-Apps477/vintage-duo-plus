@@ -9,7 +9,8 @@ endif()
 # snes9x, the libretro core (engine/snes9x, a submodule of libretro/snes9x), built
 # as its own shared library the way RetroArch ships its cores. core.c opens it with
 # dlopen and drives it through the libretro API. Sources as libretro/Makefile.common
-# lists them (its libretro-common VFS part included: no frontend provides it here).
+# lists them (its libretro-common VFS part included: no frontend provides it here), but gfx.cpp through wide_gfx.cpp,
+# which adds Wide view to it.
 # ---------------------------------------------------------------------------
 set(SNES9X_COMMON "${SNES9X_DIR}/libretro/libretro-common")
 set(SNES9X_SOURCES
@@ -20,7 +21,8 @@ set(SNES9X_SOURCES
     "${SNES9X_DIR}/apu/apu.cpp" "${SNES9X_DIR}/apu/bapu/dsp/sdsp.cpp" "${SNES9X_DIR}/apu/bapu/smp/smp.cpp"
     "${SNES9X_DIR}/apu/bapu/smp/smp_state.cpp" "${SNES9X_DIR}/cheats2.cpp" "${SNES9X_DIR}/clip.cpp"
     "${SNES9X_DIR}/controls.cpp" "${SNES9X_DIR}/cpu.cpp" "${SNES9X_DIR}/cpuexec.cpp" "${SNES9X_DIR}/cpuops.cpp"
-    "${SNES9X_DIR}/crosshairs.cpp" "${SNES9X_DIR}/dma.cpp" "${SNES9X_DIR}/gfx.cpp" "${SNES9X_DIR}/globals.cpp"
+    "${SNES9X_DIR}/crosshairs.cpp" "${SNES9X_DIR}/dma.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/wide_gfx.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/wide_games.cpp" "${SNES9X_DIR}/globals.cpp"
     "${SNES9X_DIR}/loadzip.cpp" "${SNES9X_DIR}/memmap.cpp" "${SNES9X_DIR}/ppu.cpp" "${SNES9X_DIR}/sa1.cpp"
     "${SNES9X_DIR}/sa1cpu.cpp" "${SNES9X_DIR}/snapshot.cpp" "${SNES9X_DIR}/sha256.cpp" "${SNES9X_DIR}/bml.cpp"
     "${SNES9X_DIR}/fscompat.cpp" "${SNES9X_DIR}/libretro/libretro.cpp"

@@ -251,8 +251,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
                 WritePermission.ASK -> WriteAccess.ASK
                 else -> WriteAccess.NONE
             }
-            emulator.wideMode = WideMode.entries.firstOrNull { it.name == emulator.settings.getString("wide_mode") } ?: WideMode.OFF
         }
+        emulator.wideMode = WideMode.entries.firstOrNull { it.name == emulator.settings.getString("wide_mode") } ?: WideMode.WIDE
         PixelMenuDialog.open = ::open
         Menus.open = ::open
         Menus.current = { menu }
@@ -356,10 +356,22 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
                 "or spoil your save. A save state is made first: Load state, Before pack changes takes you back. Your answer is kept for this pack and game."))
     }
 
+    // ---- Wide view (GBA and SNES)
+
     private fun setWide(mode: WideMode) {
         emulator.wideMode = mode
         emulator.settings.put("wide_mode", mode.name)
         emulator.requestSnapshot()
+        if (mode != WideMode.OFF && companionTakesRoom) say("Wide view is on, and shows when the companion is put away.")
+    }
+
+    /** Wide view is for the game alone on the screen. */
+    fun fitWideView() { emulator.wideFits = !companionTakesRoom }
+
+    private fun openWideView() {
+        val modes = listOf(WideMode.OFF to "Off", WideMode.WIDE to "On") + if (console == Console.GBA) listOf(WideMode.EXTRA to "On, and zoomed out") else emptyList()
+        open(MenuPage("Wide view", modes.map { (mode, label) -> label to { close(); setWide(mode) } }, modes.indexOfFirst { it.first == emulator.wideMode }.coerceAtLeast(0), ::openMain,
+            "Shows more of the game's world on both sides, without stretching. It is off while the companion is beside or below the game."))
     }
 
     // ---- the menu
@@ -415,6 +427,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
             else add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
         }
+        if (emulator.canWiden) add("Wide view: ${if (emulator.wideMode == WideMode.OFF) "off" else "on"}" to ::openWideView)
         if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)
         if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })

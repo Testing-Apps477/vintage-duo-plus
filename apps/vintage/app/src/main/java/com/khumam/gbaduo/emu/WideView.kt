@@ -17,6 +17,9 @@ object WideView {
     const val EXTRA_MAX_WIDTH = 480
     const val EXTRA_MAX_HEIGHT = 320
 
+    /** The most a SNES game's 256 columns become. */
+    const val SNES_MAX_WIDTH = 384
+
     val OFF = WideSize(FRAME_WIDTH, FRAME_HEIGHT)
 
     /** What [EmuThread] asks the core for: the game's own 240x160 unless Wide view is on and the pack can paint it. */
@@ -41,6 +44,13 @@ object WideView {
             surfaceW * FRAME_HEIGHT / surfaceH
         }
         return (width and 1.inv()).coerceIn(FRAME_WIDTH, MAX_WIDTH)
+    }
+
+    /** The columns that fill a [surfaceW] x [surfaceH] screen with a SNES game, whose 256 are 4:3 on a TV. Even. */
+    fun snesWidthFor(surfaceW: Int, surfaceH: Int): Int {
+        val own = Console.SNES.frameWidth
+        if (surfaceW <= 0 || surfaceH <= 0) return own
+        return ((own * 3L * surfaceW / (4L * surfaceH)).coerceIn(own.toLong(), SNES_MAX_WIDTH.toLong()).toInt()) and 1.inv()
     }
 
     /**

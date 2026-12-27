@@ -52,6 +52,14 @@ class WideViewTest {
     }
 
     @Test
+    fun snesColumnsFillTheScreenAtTheTvsShape() {
+        assertEquals(340, WideView.snesWidthFor(1920, 1080))
+        assertEquals(WideView.SNES_MAX_WIDTH, WideView.snesWidthFor(2560, 1080))
+        assertEquals(256, WideView.snesWidthFor(1080, 1920))
+        assertEquals(256, WideView.snesWidthFor(0, 0))
+    }
+
+    @Test
     fun wantedSizeByMode() {
         assertEquals(WideView.OFF, WideView.wantedSize(WideMode.OFF, true, 1920, 1080, true))
         assertEquals(WideView.OFF, WideView.wantedSize(WideMode.EXTRA, false, 1920, 1080, true))
