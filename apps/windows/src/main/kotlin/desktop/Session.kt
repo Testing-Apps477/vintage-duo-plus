@@ -356,7 +356,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
                 "or spoil your save. A save state is made first: Load state, Before pack changes takes you back. Your answer is kept for this pack and game."))
     }
 
-    // ---- Wide view (GBA and SNES)
+    // ---- Wide view (GBA, SNES and NES)
 
     private fun setWide(mode: WideMode) {
         emulator.wideMode = mode

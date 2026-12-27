@@ -17,8 +17,8 @@ object WideView {
     const val EXTRA_MAX_WIDTH = 480
     const val EXTRA_MAX_HEIGHT = 320
 
-    /** The most a SNES game's 256 columns become. */
-    const val SNES_MAX_WIDTH = 384
+    /** The most the 256 columns of a SNES or NES game become. */
+    const val TV_MAX_WIDTH = 384
 
     val OFF = WideSize(FRAME_WIDTH, FRAME_HEIGHT)
 
@@ -46,11 +46,11 @@ object WideView {
         return (width and 1.inv()).coerceIn(FRAME_WIDTH, MAX_WIDTH)
     }
 
-    /** The columns that fill a [surfaceW] x [surfaceH] screen with a SNES game, whose 256 are 4:3 on a TV. Even. */
-    fun snesWidthFor(surfaceW: Int, surfaceH: Int): Int {
+    /** The columns that fill a [surfaceW] x [surfaceH] screen with a SNES or NES game, whose 256 are 4:3 on a TV. Even. */
+    fun tvWidthFor(surfaceW: Int, surfaceH: Int): Int {
         val own = Console.SNES.frameWidth
         if (surfaceW <= 0 || surfaceH <= 0) return own
-        return ((own * 3L * surfaceW / (4L * surfaceH)).coerceIn(own.toLong(), SNES_MAX_WIDTH.toLong()).toInt()) and 1.inv()
+        return ((own * 3L * surfaceW / (4L * surfaceH)).coerceIn(own.toLong(), TV_MAX_WIDTH.toLong()).toInt()) and 1.inv()
     }
 
     /**

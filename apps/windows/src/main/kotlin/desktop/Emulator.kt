@@ -102,7 +102,7 @@ class Emulator(
     @Volatile var wideMode = WideMode.OFF
     /** The companion leaves the game's window to the game. */
     @Volatile var wideFits = false
-    /** Wide view can show this game: a GBA pack that knows its world, or a SNES game that the core knows. */
+    /** Wide view can show this game: a GBA pack that knows its world, or a SNES or NES game that the core knows. */
     var canWiden by mutableStateOf(false)
         private set
     /** The room the game's picture has on screen, in pixels, for Wide view. */
@@ -238,7 +238,7 @@ class Emulator(
             startRewind()
             cheats.request(cheatStore.load().active())
             loadScripts()
-            canWiden = wideHook || console == Console.SNES && NativeCore.setWide(WideView.SNES_MAX_WIDTH, console.frameHeight) > console.frameWidth
+            canWiden = wideHook || (console == Console.SNES || console == Console.NES) && NativeCore.setWide(WideView.TV_MAX_WIDTH, console.frameHeight) > console.frameWidth
             play(speaker)
             if (AutoState.save(context) && !hardcore) writeState(statePath(AUTO))
         } finally {
@@ -490,8 +490,8 @@ class Emulator(
     private fun applyWide() {
         if (!canWiden) return
         val mode = if (wideFits) wideMode else WideMode.OFF
-        if (console == Console.SNES) {
-            val wanted = WideSize(if (mode == WideMode.OFF) console.frameWidth else WideView.snesWidthFor(room.width, room.height), console.frameHeight)
+        if (console == Console.SNES || console == Console.NES) {
+            val wanted = WideSize(if (mode == WideMode.OFF) console.frameWidth else WideView.tvWidthFor(room.width, room.height), console.frameHeight)
             if (wanted != wideShown) NativeCore.setWide(wanted.width, wanted.height)
             wideShown = wanted
             return

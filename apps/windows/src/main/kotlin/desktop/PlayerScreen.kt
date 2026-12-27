@@ -261,7 +261,7 @@ private fun RewindScreen(session: Session, choice: RewindChoice) {
             val screens = shot.picture.screens
             val room = Size(size.width, size.height / screens.size)
             val widened = screens[0].width.toFloat() / Console.current.frameWidth
-            val each = fit(room, if (widened > 1f && (Console.current == Console.SNES || Console.current == Console.GBA)) wideAspect(session, widened, screens[0].width.toFloat() / screens[0].height) else gameAspect(session))
+            val each = fit(room, if (widened > 1f && Console.current in listOf(Console.GBA, Console.SNES, Console.NES)) wideAspect(session, widened, screens[0].width.toFloat() / screens[0].height) else gameAspect(session))
             drawIntoCanvas { canvas -> screens.forEachIndexed { i, screen ->
                 val left = (room.width - each.width) / 2
                 val top = (size.height - each.height * screens.size) / 2 + each.height * i

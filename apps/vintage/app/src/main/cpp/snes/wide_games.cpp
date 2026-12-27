@@ -175,7 +175,6 @@ WideView WideGame::frame(int columns) {
         return { false, left, columns - left, 0, 0 };
     }
     agreed = AGREE;
-    gone = 0;
     const int x = nearest(PPU.BG[bg].HOffset, camera, 256);
     int wanted = columns / 2;
     if (world.has) {
@@ -187,7 +186,9 @@ WideView WideGame::frame(int columns) {
         else if (start > world.to - across) start = world.to - across;
         wanted = x - start < 0 ? 0 : x - start > columns ? columns : x - start;
     }
-    slide(wanted);
+    if (gone >= GONE) left = wanted;
+    else slide(wanted);
+    gone = 0;
     WideView view = { true, left, columns - left, 0, 0 };
     if (!world.has) return view;
     const int before = world.from - (x - view.left), after = x + SNES_WIDTH + view.right - world.to;

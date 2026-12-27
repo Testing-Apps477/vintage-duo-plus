@@ -157,11 +157,11 @@ object NativeCore {
     /** out[0..1] = how far the game's floor has scrolled since the layer probe came on, in game pixels. */
     external fun layerWorld(out: IntArray)
 
-    /** Video output: 240x160 GBA (up to 400 wide with Wide view), 160x144 GB/GBC, 256x224 SNES (up to 384 wide); 0 without a core. */
+    /** Video output: 240x160 GBA (up to 400 wide with Wide view), 160x144 GB/GBC, 256x224 SNES and NES (up to 384 wide); 0 without a core. */
     external fun videoWidth(): Int
 
     /**
-     * Wide view (GBA and SNES games), between frames. SNES: [width] of the console's 256 columns, up to 384, for a game the
+     * Wide view (GBA, SNES and NES games), between frames. SNES and NES: [width] of the console's 256 columns, up to 384, for a game the
      * core knows; the others stay at 256. GBA: draws the game's 240x160 frame in the middle of a
      * picture [width] x [height] (even, clamped to 240..480 and 160..320; 240x160 = off) and returns the width
      * now in effect. Call [videoWidth], [videoHeight] and `GameView.setVideoSize` afterwards. The margins are painted from game.lua's
