@@ -47,6 +47,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
+import javax.swing.Timer
 import kotlinx.coroutines.delay
 
 /** Where the companion goes. */
@@ -174,6 +175,12 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** The controller moves the mouse, for the companion and the DS's lower screen. */
     private var pointer: Pointer? = null
         set(value) { field?.end(); field = value }
+    private val presses = PadPresses(::tap)
+    /** The hotkey button's own job in the game, for a moment after it was let go of. */
+    private var tapped = 0
+    private val untap = Timer(60) { tapped = 0; publish() }.apply { isRepeats = false }
+    /** Fast-forward was turned on by a press; the menu ends it. */
+    private var fastForwarding = false
     /** Buttons that did something in the menu: not the game's until they are let go. */
     private var padSpent = 0
     /** Waiting for the key or button to put an input on. */
@@ -360,6 +367,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (menu == null) padSpent = pad.pressed or (if (console.hasStick) 0 else pad.leftAsPad)
         menu = page
         pointer = null
+        presses.forget()
         repeat.stop()
         capture = null
         emulator.paused = true
@@ -368,7 +376,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     }
 
     fun close() {
-        padSpent = padSpent or pad.pressed
+        // A hotkey that did its job without a menu leaves what is held to the game, and the hotkey button to the next one.
+        if (menu != null) padSpent = padSpent or pad.pressed
         menu = null
         repeat.stop()
         capture = null
@@ -407,13 +416,18 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)
         if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
-        if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, ::openMain).show() })
+        if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { openCheats(::openMain) })
         if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
-        add("Keys and buttons" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
+        add("Controller, keys and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
         add("Window and full screen" to { openWindow() })
         if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
         add("Exit game" to { onQuit() })
     }, back = ::close))
+
+    private fun openCheats(back: () -> Unit) = CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, back).show()
+
+    private fun askExit(): Unit = open(MenuPage("Quit the game?", listOf("Quit" to { onQuit() }, "Keep playing" to ::close), 1, ::close,
+        "Progress since your last in-game save is lost unless you have a save state."))
 
     private fun openWindow(): Unit = open(MenuPage("Window and full screen", listOf(
         (if (fullscreen) "Leave full screen" else "Full screen") to { fullscreen = !fullscreen; close() },
@@ -444,7 +458,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         emulator.paused = true
         emulator.rewindShots { shots -> SwingUtilities.invokeLater {
             if (shots == null) { say("Nothing to rewind to yet."); if (menu == null) emulator.paused = false }
-            else { held.clear(); padSpent = pad.pressed; publish(); rewinding = RewindChoice(shots) }
+            else { held.clear(); presses.forget(); padSpent = pad.pressed; publish(); rewinding = RewindChoice(shots) }
         } }
     }
 
@@ -503,12 +517,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         when {
             emulator.isOcarina -> {
                 val now = SixtyFps.ocarina(context)
-                open(MenuPage("60 fps", listOf(0 to "Off (20, as on the N64)", 30 to "30 fps", 60 to "60 fps").map { (fps, label) -> label to {
-                    SixtyFps.saveOcarina(context, game.crc32, fps)
-                    emulator.setOcarina(fps)
-                    say(if (fps == 60 && !emulator.fastProcessor) "60 fps starts when the game starts again; 30 until then." else label)
-                    close()
-                } }, listOf(0, 30, 60).indexOf(now), ::openMain))
+                open(MenuPage("60 fps", OCARINA.map { (fps, label) -> label to { setOcarina(fps); close() } }, OCARINA.keys.indexOf(now), ::openMain))
             }
             cheat != null -> {
                 val next = emulator.cheatStore.load().toggle(cheat.id)
@@ -528,6 +537,17 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
                 close()
             }
         }
+    }
+
+    private fun setOcarina(fps: Int) {
+        SixtyFps.saveOcarina(context, game.crc32, fps)
+        emulator.setOcarina(fps)
+        say(if (fps == 60 && !emulator.fastProcessor) "60 fps starts when the game starts again; 30 until then." else OCARINA.getValue(fps))
+    }
+
+    /** The hotkey: no questions, Ocarina of Time goes to the last one chosen. */
+    private fun toggleSixty() {
+        if (emulator.isOcarina) setOcarina(if (SixtyFps.ocarina(context) != 0) 0 else SixtyFps.ocarinaChoice(context)) else openSixty()
     }
 
     private fun openAchievements() {
@@ -556,6 +576,17 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     private fun load(slot: String, name: String) {
         emulator.loadState(slot) { ok -> SwingUtilities.invokeLater { say(if (ok) "Loaded $name" else "There is nothing in $name") } }
         close()
+    }
+
+    /** The one quick save and quick load use, kept for each game. */
+    private var slot: Int
+        get() = emulator.settings.getInt("slot")?.takeIf { it in 1..SLOTS } ?: 1
+        set(value) = emulator.settings.put("slot", value)
+
+    private fun moveSlot(by: Int) {
+        if (emulator.hardcore) return say("No save states in hardcore mode.")
+        slot = (slot - 1 + by).mod(SLOTS) + 1
+        say(slotLabel("Slot $slot", "$slot"))
     }
 
     private fun slotLabel(name: String, slot: String): String = emulator.stateTime(slot).takeIf { it > 0 }
@@ -624,8 +655,14 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             Input.COMPANION_BESIDE -> toggleCompanion(CompanionPlace.BESIDE)
             Input.COMPANION_BELOW -> toggleCompanion(CompanionPlace.BELOW)
             Input.REWIND -> if (!rewindSettings.enabled) say("Rewind is off: turn it on in Settings.") else if (rewindSettings.screen) openRewind() else return false
-            Input.SAVE -> if (emulator.hardcore) say("No save states in hardcore mode.") else save(1)
-            Input.LOAD -> if (emulator.hardcore) say("No save states in hardcore mode.") else load("1", "slot 1")
+            Input.FAST_FORWARD -> if (controls.fastForwardToggles) fastForwarding = !fastForwarding else return false
+            Input.CHEATS -> if (emulator.hardcore) say("No cheats in hardcore mode.") else openCheats(::close)
+            Input.SAVE -> if (emulator.hardcore) say("No save states in hardcore mode.") else save(slot)
+            Input.LOAD -> if (emulator.hardcore) say("No save states in hardcore mode.") else load("$slot", "slot $slot")
+            Input.NEXT_SLOT -> moveSlot(1)
+            Input.PREVIOUS_SLOT -> moveSlot(-1)
+            Input.SIXTY_FPS -> if (emulator.hardcore) say("No cheats in hardcore mode.") else toggleSixty()
+            Input.EXIT -> askExit()
             else -> return false
         }
         return true
@@ -641,6 +678,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         val before = device
         device = next
         readControls()
+        presses.forget()
         pointer = null
         if (next != null) say("${Pads.name(next.id)} connected" + if (ControlSetups.hasPad(next.id)) ", with its own buttons" else "")
         else if (before != null) say("${Pads.name(before.id)} disconnected")
@@ -677,8 +715,11 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         val new = now and before.inv()
         padSpent = padSpent and now
         if (!away && (menu != null || rewinding != null)) repeat.follow(new, now) else repeat.stop()
+        if (!playing || pointer != null) presses.forget()
         pointer?.let { if (menu == null && rewinding == null && !away) { if (!it.onPad(state, new) || controls.forPad(new).any { input -> input == Input.MENU }) { pointer = null; padSpent = padSpent or now }; publish(); return } }
-        if (!away && new != 0) {
+        // What is let go of counts too, for the hotkey button.
+        if (playing && (new == 0 || popups.complete == null)) presses.follow(controls, now and padSpent.inv()).forEach { if (playing) act(it) }
+        else if (!away && new != 0) {
             val waiting = capture
             if (popups.close()) padSpent = padSpent or now
             else if (waiting != null) {
@@ -687,18 +728,25 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             } else if (rewinding != null || menu != null) {
                 padSpent = padSpent or now
                 onPress(new)
-            } else controls.forPad(new).forEach { act(it) }
+            }
         }
         publish()
     }
 
+    private val playing get() = !away && menu == null && rewinding == null
+
+    private fun tap(button: Int) {
+        tapped = button
+        untap.restart()
+    }
+
     /** Hands the emulator everything held now. */
     private fun publish() {
-        val playing = !away && menu == null && rewinding == null
         val sticks = if (playing && pointer == null) pad.sticks else Pad.NOTHING.sticks
-        val inputs = if (playing) held + controls.forPad(if (pointer != null) 0 else pressed(pad) and padSpent.inv()) else emptySet()
+        val inputs = if (!playing) emptySet() else if (pointer != null) held else held + presses.held(controls) + controls.forPad(tapped).filter { it.bit != 0 }
+        if (!playing) { fastForwarding = false; tapped = 0 }
         emulator.keys = inputs.fold(0) { bits, input -> bits or input.bit }
-        emulator.fastForward = Input.FAST_FORWARD in inputs
+        emulator.fastForward = fastForwarding || Input.FAST_FORWARD in inputs && !controls.fastForwardToggles
         emulator.rewind = Input.REWIND in inputs
         if (!console.hasStick || NativeLibs.loaded == null) return
         var x = inputs.filter { it.stick == 0 }.sumOf { it.x.toDouble() }.toFloat()
@@ -715,6 +763,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     companion object {
         private const val SLOTS = 9
+        /** Ocarina of Time's frame rates. */
+        private val OCARINA = linkedMapOf(0 to "Off (20, as on the N64)", 30 to "30 fps", 60 to "60 fps")
 
         fun savedPlace(): CompanionPlace {
             val saved = AppFiles.context.getSharedPreferences("player", Context.MODE_PRIVATE).getString("companion_place", null)
