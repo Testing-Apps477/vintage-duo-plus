@@ -8,14 +8,19 @@ import org.json.JSONObject
 /** Something a key or a controller button does: a button of the console, a push of its stick, or one of the player's own. */
 class Input(val id: String, val label: String, val bit: Int = 0, val stick: Int = -1, val x: Float = 0f, val y: Float = 0f) {
     companion object {
-        val MENU = Input("menu", "Menu")
-        val FAST_FORWARD = Input("fast_forward", "Fast-forward (hold)")
+        val MENU = Input("menu", "Open quick menu")
+        val CHEATS = Input("cheats", "Open cheats")
+        val FAST_FORWARD = Input("fast_forward", "Fast-forward")
         val REWIND = Input("rewind", "Rewind")
         val COMPANION = Input("companion", "Companion on or off")
         val COMPANION_BESIDE = Input("companion_beside", "Companion side by side")
         val COMPANION_BELOW = Input("companion_below", "Companion top and bottom")
-        val SAVE = Input("save", "Quick save")
-        val LOAD = Input("load", "Quick load")
+        val SAVE = Input("save", "Quick save state")
+        val LOAD = Input("load", "Quick load state")
+        val NEXT_SLOT = Input("next_slot", "Next save slot")
+        val PREVIOUS_SLOT = Input("previous_slot", "Previous save slot")
+        val SIXTY_FPS = Input("sixty_fps", "Toggle 60 fps (N64)")
+        val EXIT = Input("exit", "Exit game")
     }
 }
 
@@ -54,9 +59,25 @@ object ControlSetups {
 /**
  * What each input is on, for the keyboard (AWT key codes) and a controller ([Pad]'s bits): in [console]'s games, or null for
  * the setup every console follows. [pad] is the controller's id, null for any.
+ *
+ * As in the phone app (its ControlScheme), a controller's button has one job alone, and may have another while the [hotkey]
+ * button is held.
  */
 class Controls(private val console: Console?, private val pad: String? = null, private val kind: Pad.Kind = pad?.let(Pads::kind) ?: Pad.Kind.XBOX) {
-    val inputs: List<Input> = buttons() + sticks() + PLAYER
+    /** The console's own. */
+    val gameInputs: List<Input> = buttons() + sticks()
+    /** What the player does, not the console. */
+    val hotkeyInputs: List<Input> = PLAYER.filter { it != Input.SIXTY_FPS || console == null || console == Console.N64 }
+    val inputs: List<Input> = gameInputs + hotkeyInputs
+
+    /** The controller's hotkey button. */
+    var hotkey: Int? = null
+        private set
+    /** Fast-forward goes on and off with a press, instead of for as long as it is held. */
+    var fastForwardToggles = false
+        private set
+    /** The hotkey inputs whose button only counts with the hotkey button. */
+    private val combined = HashSet<String>()
 
     private val keys = HashMap<String, Int>()
     private val buttons = HashMap<String, Int>()
@@ -66,34 +87,94 @@ class Controls(private val console: Console?, private val pad: String? = null, p
     fun forKey(code: Int): Input? = inputs.firstOrNull { keys[it.id] == code }
 
     /** Everything the controller's [pressed] buttons mean at once. Its Home button is the menu, unless it is something else. */
-    fun forPad(pressed: Int): List<Input> = inputs.filter { input -> buttons[input.id]?.let { pressed and it != 0 } == true }
-        .ifEmpty { if (pressed and Pad.HOME != 0) listOf(Input.MENU) else emptyList() }
+    fun forPad(pressed: Int): List<Input> = inputs.filter { it.id !in combined && on(it, pressed) }
+        .ifEmpty { if (pressed and Pad.HOME != 0 && hotkey != Pad.HOME) listOf(Input.MENU) else emptyList() }
+    /** The same with the hotkey button held. */
+    fun withHotkey(pressed: Int): List<Input> = inputs.filter { it.id in combined && on(it, pressed) }
+    private fun on(input: Input, pressed: Int) = pressed and (buttons[input.id] ?: 0) != 0
 
-    /** "X · A button". The keyboard is the same for every controller, so one with its own setup shows only its buttons. */
+    /** "X · A button", "F5 · Back + RB". The keyboard is the same for every controller, so one with its own setup shows only its buttons. */
     fun describe(input: Input): String =
-        listOfNotNull(keys[input.id]?.takeIf { pad == null }?.let(KeyEvent::getKeyText), buttons[input.id]?.let { Pad.name(it, kind) }).joinToString(" · ").ifEmpty { "nothing" }
+        listOfNotNull(keys[input.id]?.takeIf { pad == null }?.let(KeyEvent::getKeyText), buttons[input.id]?.let { (if (input.id in combined) "${name(hotkey!!)} + ${name(it)}" else Pad.name(it, kind)) }).joinToString(" · ").ifEmpty { "Not set" }
+    fun name(button: Int) = Pad.name(button, kind).removeSuffix(" button")
 
-    fun setKey(input: Input, code: Int) = set(keys, input, code)
-    fun setPad(input: Input, button: Int) = set(buttons, input, button)
+    /** A key has one job: the input that had it gets the old one of this. This and the next two return what else changed, to tell the player. */
+    fun setKey(input: Input, code: Int): String? {
+        val before = keys[input.id]
+        val owner = inputs.firstOrNull { it != input && keys[it.id] == code }
+        if (owner != null) { if (before != null) keys[owner.id] = before else keys -= owner.id }
+        keys[input.id] = code
+        save()
+        return owner?.let { moved(before?.let(KeyEvent::getKeyText), it) }
+    }
 
-    fun clear(input: Input) { if (pad == null) keys -= input.id; buttons -= input.id; save() }
-    fun reset() {
-        keys.clear(); keys.putAll(defaultKeys(console))
-        buttons.clear(); buttons.putAll(printed(defaultPad(console)))
-        inputs.map { it.id }.toSet().let { keys.keys.retainAll(it); buttons.keys.retainAll(it) }
+    /** [held]: with the hotkey button. The inputs in [HOTKEY_ONLY] always are, so they never take a button from the game. */
+    fun setPad(input: Input, button: Int, held: Boolean = false): String? {
+        val isHotkey = input in hotkeyInputs
+        val combine = held || input in HOTKEY_ONLY
+        if (isHotkey && button == hotkey) return "That's the hotkey button."
+        if (combine && hotkey == null) return "Set a hotkey button first: on a controller this only works while it is held."
+        val before = buttons[input.id].takeIf { (input.id in combined) == combine }
+        val owner = inputs.firstOrNull { it != input && buttons[it.id] == button && (it.id in combined) == combine }
+        if (owner != null) {
+            if (before == null && isHotkey && owner in gameInputs) return "${name(button)} is used by ${owner.label}, which needs a button. Pick another."
+            if (before != null) buttons[owner.id] = before else unset(owner)
+        }
+        buttons[input.id] = button
+        if (combine) combined += input.id else combined -= input.id
+        save()
+        return owner?.let { moved(before?.let(::name), it) }
+    }
+
+    private fun moved(to: String?, owner: Input) = if (to == null) "${owner.label} was cleared." else "$to moved to ${owner.label}."
+
+    /** The hotkey inputs that are on [button], which lose it when it becomes the hotkey button. */
+    fun on(button: Int): List<Input> = hotkeyInputs.filter { buttons[it.id] == button }
+    /** Without one nothing can be held, so what needed it is cleared. */
+    fun setHotkey(button: Int?) {
+        (if (button == null) hotkeyInputs.filter { it.id in combined } else on(button)).forEach(::unset)
+        hotkey = button
+        save()
+    }
+    fun toggleFastForward() { fastForwardToggles = !fastForwardToggles; save() }
+
+    private fun unset(input: Input) { buttons -= input.id; combined -= input.id }
+    fun clear(input: Input) { if (pad == null) keys -= input.id; unset(input); save() }
+
+    /** The buttons as they were: a hotkey on one of them is cleared. */
+    fun resetButtons() {
+        fun reset(map: HashMap<String, Int>, defaults: Map<String, Int>, alone: (String) -> Boolean) {
+            val usual = defaults.filterKeys { id -> gameInputs.any { it.id == id } }
+            gameInputs.forEach { map -= it.id }
+            map.entries.removeIf { alone(it.key) && it.value in usual.values }
+            map += usual
+        }
+        reset(keys, defaultKeys(console)) { true }
+        reset(buttons, printed(defaultPad(console))) { it !in combined }
         save()
     }
 
-    /** A key has one job: the input that had it gets the old one of this. */
-    private fun set(map: HashMap<String, Int>, input: Input, code: Int) {
-        val before = map[input.id]
-        map.entries.firstOrNull { it.value == code && it.key != input.id }?.key?.let { if (before != null) map[it] = before else map.remove(it) }
-        map[input.id] = code
+    /** The hotkeys as they were, but for what the game's buttons are on now. */
+    fun resetHotkeys() {
+        fun reset(map: HashMap<String, Int>, defaults: Map<String, Int>) {
+            hotkeyInputs.forEach { map -= it.id }
+            for (input in hotkeyInputs) defaults[input.id]?.let { if (it !in map.values) map[input.id] = it }
+        }
+        reset(keys, defaultKeys(console))
+        reset(buttons, defaultPad(console))
+        hotkey = null
+        combined.clear()
+        fastForwardToggles = false
         save()
     }
 
     private fun load() {
         val owner = pad?.takeIf(ControlSetups::hasPad)
+        (console?.let { ControlSetups.read(it, owner) } ?: ControlSetups.read(null, owner))?.let { setup ->
+            hotkey = setup.optInt("hotkey").takeIf { it != 0 }
+            fastForwardToggles = setup.optBoolean("ff_toggles")
+            if (hotkey != null) setup.optJSONArray("combined")?.map { it.toString() }?.let { saved -> combined += hotkeyInputs.map { it.id }.filter { it in saved } }
+        }
         keys.putAll(find("keys", null, ::defaultKeys))
         val found = find("pad", owner, ::defaultPad)
         buttons.putAll(if (console != null && pad != null && owner != null && ControlSetups.hasOwn(console, owner)) found else printed(found))
@@ -107,7 +188,21 @@ class Controls(private val console: Console?, private val pad: String? = null, p
         console?.let { ControlSetups.read(it, owner) }?.let { return read(it, map, inputs, own) }
         val usual = defaults(null)
         val all = ControlSetups.read(null, owner)?.let { read(it, map, buttons(null) + PLAYER, usual) } ?: usual
-        return if (console == null) all else spread(all, usual, own)
+        if (console == null) return all
+        if (map == "keys") return spread(all, usual, own)
+        // The ones with the hotkey button are in nobody's way.
+        val out = HashMap(spread(all - combined, usual, own) - combined + all.filterKeys { it in combined })
+        // On some consoles something starts on the button that is the hotkey button: it goes to a stick's click, if one is free.
+        for (input in hotkeyInputs) if (hotkey != null && input.id !in combined && out[input.id] == hotkey) {
+            out -= input.id
+            val taken = out.filterKeys { it !in combined }.values + hotkey
+            val free = listOf(Pad.LEFT_STICK, Pad.RIGHT_STICK).firstOrNull { it !in taken }
+            if (free != null) out[input.id] = free
+            // There is always a way to the menu.
+            else if (input == Input.MENU) (listOf(Pad.START, Pad.BACK, Pad.A, Pad.B, Pad.X, Pad.Y) - out.filterKeys { it in combined }.values - hotkey!!).firstOrNull()
+                ?.let { out[input.id] = it; combined += input.id }
+        }
+        return out
     }
 
     private fun read(setup: JSONObject, name: String, inputs: List<Input>, defaults: Map<String, Int>): Map<String, Int> {
@@ -143,7 +238,7 @@ class Controls(private val console: Console?, private val pad: String? = null, p
         val (needed, extra) = changed.filter { it in hotkeys }.partition { it in defaults }
         needed.forEach(::place)
         for (id in inputs.map { it.id }.filter { it in homeless }) {
-            val free = listOfNotNull(defaults[id]) + inputs.mapNotNull { defaults[it.id] }.asReversed()
+            val free = listOfNotNull(defaults[id]) + inputs.mapNotNull { defaults[it.id] }.asReversed() - setOfNotNull(hotkey)
             free.firstOrNull { it !in out.values }?.let { out[id] = it }
         }
         for (id in extra) all[id]?.let { if (it !in out.values) out[id] = it }
@@ -159,6 +254,7 @@ class Controls(private val console: Console?, private val pad: String? = null, p
 
     internal fun save(to: String? = pad) {
         val setup = JSONObject().put("pad", JSONObject(buttons)).put("known", org.json.JSONArray(inputs.map { it.id }))
+            .put("hotkey", hotkey ?: 0).put("combined", org.json.JSONArray(combined)).put("ff_toggles", fastForwardToggles)
         ControlSetups.write(console, to, if (to == null) setup.put("keys", JSONObject(keys)) else setup)
     }
 
@@ -196,6 +292,7 @@ class Controls(private val console: Console?, private val pad: String? = null, p
             "start" to KeyEvent.VK_ENTER, "select" to KeyEvent.VK_BACK_SPACE,
             "menu" to KeyEvent.VK_ESCAPE, "fast_forward" to KeyEvent.VK_TAB, "rewind" to KeyEvent.VK_R,
             "companion" to KeyEvent.VK_F10, "companion_beside" to KeyEvent.VK_F7, "companion_below" to KeyEvent.VK_F9, "save" to KeyEvent.VK_F5, "load" to KeyEvent.VK_F8,
+            "previous_slot" to KeyEvent.VK_F3, "next_slot" to KeyEvent.VK_F4,
         ) + (if (console == Console.N64) mapOf("l2" to KeyEvent.VK_A)
             else mapOf("x" to KeyEvent.VK_S, "y" to KeyEvent.VK_A, "l2" to KeyEvent.VK_1, "r2" to KeyEvent.VK_2, "l3" to KeyEvent.VK_3, "r3" to KeyEvent.VK_4))
     }
@@ -212,9 +309,11 @@ class Controls(private val console: Console?, private val pad: String? = null, p
     }
 
     private companion object {
-        /** What the player does, not the console. */
-        val PLAYER = listOf(Input.MENU, Input.FAST_FORWARD, Input.REWIND, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW,
-            Input.SAVE, Input.LOAD)
+        /** In the order the Hotkeys page has them. */
+        val PLAYER = listOf(Input.MENU, Input.CHEATS, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.FAST_FORWARD, Input.REWIND,
+            Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.SIXTY_FPS, Input.EXIT)
+        /** On a controller only with the hotkey button, so none happens by accident. */
+        val HOTKEY_ONLY = setOf(Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.EXIT)
         /** Buttons few consoles have: a setup for every console leaves them where they are. */
         val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")
         /** The inputs there were before setups said which ones they know. */
