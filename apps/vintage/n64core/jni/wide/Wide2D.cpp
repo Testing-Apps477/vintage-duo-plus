@@ -292,16 +292,17 @@ void textureRectangle(const Machine &m, const uint32_t *w, Output &out)
 	if (copy) { right = (right & ~3) + 4; bottom = (bottom & ~3) + 4; }
 
 	const bool across = acrossAll(left, right);
-	const bool behind = had3D && !seen3D && !copy;
+	// A sky is made of tiles that go past the sides; a room's painted background fits, and the 3D in it has to match.
+	const bool behind = had3D && !seen3D && !copy && !across;
 	const bool effect = right - left > int32_t(colorWidth) * 2 && textureIsPicture();
 	if (effect) seen3D = true; // a view kept from before, with a menu over it
-	if (mode == CYCLE_FILL || (copy && flip) || behind || effect || (across && seen3D))
+	if (mode == CYCLE_FILL || (copy && flip) || behind || effect || (across && seen3D && !copy))
 	{
 		restore(out);
 		out.enqueue(4, w);
 		return;
 	}
-	if (across && !seen3D) clearSides(out, uint32_t(top) >> 2, uint32_t(std::min<int32_t>(bottom, game.scissor.w1 & 0xFFF) + 3) >> 2);
+	if (across) clearSides(out, uint32_t(top) >> 2, uint32_t(std::min<int32_t>(bottom, game.scissor.w1 & 0xFFF) + 3) >> 2);
 
 	restore(out);
 	if (copy)

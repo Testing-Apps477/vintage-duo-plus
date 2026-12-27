@@ -70,7 +70,8 @@ namespace
 
 	bool wideFromPicture()
 	{
-		return gSP.textureTile[0] != nullptr && gSP.textureTile[0]->textureMode == TEXTUREMODE_FRAMEBUFFER;
+		const gDPTile * pTile = gSP.textureTile[0];
+		return pTile != nullptr && (pTile->textureMode == TEXTUREMODE_FRAMEBUFFER || pTile->textureMode == TEXTUREMODE_FRAMEBUFFER_BG);
 	}
 
 	// The game's own scissor, squeezed with what it cuts, for as long as this lives.
@@ -121,6 +122,24 @@ namespace
 		gDP.rectColor = rectColor;
 		gDP.scissor = scissor;
 		gDP.changed |= CHANGED_SCISSOR | CHANGED_RENDERMODE | CHANGED_CYCLETYPE;
+	}
+
+	// Whether to squeeze a rectangle with a texture. [_painted]: it can be the background of a room, and not only a sky.
+	bool wideSqueezesRect(f32 _left, f32 _right, f32 _top, f32 _bottom, bool _painted)
+	{
+		if (!wideOnScreen())
+			return false;
+		const bool across = wideAcross(_left, _right);
+		if ((_right - _left) * 2.0f > gDP.colorImage.width && wideFromPicture()) {
+			wideSeen3D = true; // a view kept from before, with a menu over it
+			return false;
+		}
+		// A sky is made of tiles that go past the sides; a room's painted background fits, and the 3D in it has to match.
+		if (across ? wideSeen3D && !_painted : wideHad3D && !wideSeen3D && !_painted)
+			return false;
+		if (across)
+			wideClearSides(_top, std::min(_bottom, gDP.scissor.lry));
+		return true;
 	}
 
 	// Squeezes the flat triangles about to be drawn, and puts them back after: the game may draw the same corners again.
@@ -1047,6 +1066,21 @@ void GraphicsDrawer::drawScreenSpaceTriangle(u32 _numVtx, graphics::DrawModePara
 	if (_numVtx == 0 || !_canDraw())
 		return;
 
+	// The backgrounds and sprites of the 2D microcodes come here.
+	const auto widest = std::minmax_element(m_dmaVertices.begin(), m_dmaVertices.begin() + _numVtx,
+		[](const SPVertex & a, const SPVertex & b) { return a.x < b.x; });
+	const auto tallest = std::minmax_element(m_dmaVertices.begin(), m_dmaVertices.begin() + _numVtx,
+		[](const SPVertex & a, const SPVertex & b) { return a.y < b.y; });
+	const bool wide = _mode == graphics::drawmode::TRIANGLE_STRIP && _numVtx == 4 && gSP.textureTile[0] != nullptr &&
+		std::all_of(m_dmaVertices.begin(), m_dmaVertices.begin() + _numVtx, [](const SPVertex & v) { return v.w == 1.0f; }) &&
+		wideSqueezesRect(widest.first->x, widest.second->x, tallest.first->y, tallest.second->y,
+			gDP.otherMode.cycleType == G_CYC_COPY || wideAcross(widest.first->x, widest.second->x));
+	const SqueezedScissor wideScissor(wide);
+	if (wide) {
+		for (u32 i = 0; i < _numVtx; ++i)
+			m_dmaVertices[i].x = squeezed(m_dmaVertices[i].x);
+	}
+
 	f32 maxY = 0;
 	for (u32 i = 0; i < _numVtx; ++i) {
 		SPVertex & vtx = m_dmaVertices[i];
@@ -1483,18 +1517,8 @@ static bool(*texturedRectSpecial)(const GraphicsDrawer::TexturedRectParams & _pa
 
 void GraphicsDrawer::drawTexturedRect(const TexturedRectParams & _params)
 {
-	bool wide = false;
-	if (wideOnScreen()) {
-		const bool copy = gDP.otherMode.cycleType == G_CYC_COPY;
-		const bool across = wideAcross(_params.ulx, _params.lrx);
-		const bool effect = (_params.lrx - _params.ulx) * 2.0f > gDP.colorImage.width && wideFromPicture();
-		const bool behind = wideHad3D && !wideSeen3D && !copy;
-		if (effect)
-			wideSeen3D = true; // a view kept from before, with a menu over it
-		wide = gDP.otherMode.cycleType != G_CYC_FILL && !behind && !effect && !(across && wideSeen3D);
-		if (wide && across)
-			wideClearSides(_params.uly, std::min(_params.lry, gDP.scissor.lry));
-	}
+	const bool wide = gDP.otherMode.cycleType != G_CYC_FILL && wideSqueezesRect(_params.ulx, _params.lrx, _params.uly, _params.lry,
+		gDP.otherMode.cycleType == G_CYC_COPY);
 	const SqueezedScissor wideScissor(wide);
 
 	gSP.changed &= ~CHANGED_GEOMETRYMODE; // Don't update cull mode
