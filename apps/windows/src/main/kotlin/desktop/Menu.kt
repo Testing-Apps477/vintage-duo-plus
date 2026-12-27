@@ -69,6 +69,8 @@ open class MenuPage(
             Key.DirectionDown -> move(1)
             Key.DirectionLeft -> { if (fields.isNotEmpty()) return false; side(-1) }
             Key.DirectionRight -> { if (fields.isNotEmpty()) return false; side(1) }
+            Key.PageUp -> page(-1)
+            Key.PageDown -> page(1)
             Key.Enter -> pick()
             Key.Delete -> { if (fields.isNotEmpty()) return false; clear?.invoke(row) }
             Key.Escape -> if (typing != null) typing = null else back()
@@ -94,7 +96,7 @@ open class MenuPage(
     }
 
     /** Eight rows at once. */
-    fun page(by: Int) { row = (row + 8 * by).coerceIn(0, (rows.size - 1).coerceAtLeast(0)) }
+    open fun page(by: Int) { row = (row + 8 * by).coerceIn(0, (rows.size - 1).coerceAtLeast(0)) }
 
     /** From a field, Enter does the first row: Sign in, Save. */
     fun pick() { rows.getOrNull(row.coerceAtLeast(0))?.second?.invoke() }
@@ -104,6 +106,7 @@ open class MenuPage(
 @Composable
 fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
     if (page is AchievementPage) return AchievementList(page, onOutside)
+    if (page is ControlsPage) return ControlsSheet(page, onOutside)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000))
         .clickable(remember { MutableInteractionSource() }, null, onClick = onOutside), contentAlignment = Alignment.Center) {
         // A click between the rows is not a click beside the menu.

@@ -30,7 +30,7 @@ The "Windows build" workflow makes the program itself, with its own Java, and it
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads, F3 and F4 pick the slot for that, F10 shows
 or hides the companion, F7 puts it beside the game and F9 below it (again for the game alone), F11 is full screen. Holding
-R rewinds. All but F11 can be changed under Controller, keys and hotkeys, in the menu of a game or in Settings, Controls: for every
+R rewinds. All but F11 can be changed under Controller and hotkeys, in the menu of a game or in Settings, Controls: for every
 console, or for one console alone.
 
 ## Controllers
@@ -41,8 +41,10 @@ the left stick in rewinds, and pressing the right stick shows or hides the compa
 buttons, the menu is on the left stick's click. In N64 games Back puts the companion below the game. The Home button opens
 the menu too.
 
-Controller, keys and hotkeys has the phone app's Hotkeys page: with a hotkey button set (none is at first), a button pressed while it is held can
-save, load, change the slot, open the cheats, exit and so on, and still does its own job in the game when pressed alone.
+Controller and hotkeys has a profile for all consoles and one for each console, picked at the top. A console plays with the
+All profile until something is changed under its own name. Each has the game's buttons and the hotkeys: with a hotkey button set
+(none is at first), a button pressed while it is held can save, load, change the slot, open the cheats, exit and so on, and
+still does its own job in the game when pressed alone.
 
 There too a controller can be given buttons and hotkeys of its own. They come back whenever it is connected. PlayStation and
 Nintendo controllers are told apart one by one, the others by model, because Windows doesn't say more. Through Apollo

@@ -1,15 +1,16 @@
 package desktop
 
+import androidx.compose.foundation.lazy.LazyListState
 import com.khumam.gbaduo.emu.Console
 import javax.swing.Timer
 
 /**
- * The pages for keys and controller buttons, in a game and in the library's settings, as the phone app's Controller page has
- * them: which controller is set up (any, or one with a setup of its own), and which consoles (every one, or one with its own).
+ * The page for keys and controller buttons, in a game and in the library's settings, with the phone app's profiles: one for
+ * all consoles, and one of its own for each console something was changed for. A controller can have the same of its own.
  */
 class ControlsMenu(
     /** The running game's, or null in the settings. */
-    private val playing: Console?,
+    playing: Console?,
     private val open: (MenuPage) -> Unit,
     private val back: () -> Unit,
     /** Hands the next key or button pressed to the action, or stops waiting for one; [open] forgets it too. */
@@ -18,44 +19,71 @@ class ControlsMenu(
     private val changed: () -> Unit = {},
 ) {
     private var pad: String? = Pad.device?.id?.takeIf(ControlSetups::hasPad)
-    private var console: Console? = playing?.takeIf { ControlSetups.hasOwn(it, pad) }
+    /** The profile shown: a console's, or the one for all. */
+    private var console: Console? = playing
+    private var hotkeys = true
+    private var scroll = LazyListState()
 
-    private fun padName() = pad?.let(Pads::name) ?: "any controller"
-    private fun consoleName() = console?.label ?: "every console"
+    /** [note] is what the last change did. */
+    fun show(row: Int = 0, note: String? = null) {
+        val controls = Controls(console, pad)
+        val lines = listOf(ControlLine("Controller", pad?.let(Pads::name) ?: "Any controller",
+            help = Pad.device?.let { "${Pads.name(it.id)} is connected, and plays with ${if (ControlSetups.hasPad(it.id)) "its own setup" else "the setup for any controller"}." } ?: "No controller is connected.",
+            pick = ::pickPad)) + (if (hotkeys) hotkeyLines(controls) else buttonLines(controls)) + profileLines(controls)
+        open(ControlsPage(lines, row, back, console, hotkeys, note ?: about(),
+            own = Console.entries.filter { ControlSetups.hasOwn(it, pad) }.toSet(), keyboard = pad == null, scroll,
+            turn = { nextConsole, nextHotkeys -> console = nextConsole; hotkeys = nextHotkeys; scroll = LazyListState(); show() }))
+    }
 
-    fun show(row: Int = 0) {
+    private fun about(): String {
+        val console = console ?: return "For every console without a profile of its own."
+        return if (ControlSetups.hasOwn(console, pad)) "${console.label} has its own profile."
+            else "${console.label} plays with the All profile. Change something here to give it its own."
+    }
+
+    /** A line for an input. Clearing one that is on nothing changes nothing, so it doesn't make a profile either. */
+    private fun line(controls: Controls, input: Input, at: Int, group: String?, help: String? = null): ControlLine {
+        val button = controls.onPad(input)
+        val key = if (pad == null) controls.onKeyboard(input) else null
+        return ControlLine(input.label, button, key, group, help, isInput = true,
+            clear = if (button == null && key == null) null else { -> controls.clear(input); changed(); show(at) }) { ask(controls, input) { show(at, it) } }
+    }
+
+    private fun buttonLines(controls: Controls): List<ControlLine> = controls.gameInputs.mapIndexed { i, input ->
+        val group = if (input.stick >= 0) "Stick" else if (input.id in DIRECTIONS) "D-pad" else "Buttons"
+        line(controls, input, 1 + i, group, if (console == null) "Buttons only some consoles have, like the PS1's L2 or the N64's C buttons, are under that console." else null)
+    }
+
+    private fun hotkeyLines(controls: Controls): List<ControlLine> {
+        val hotkey = controls.hotkey
+        val out = ArrayList<ControlLine>()
+        out += ControlLine("Hotkey button", hotkey?.let(controls::name), "", "Hold this with another button",
+            if (hotkey == null) "Pick a button to hold. Together with another one it can save, load, exit and more."
+            else if (controls.forPad(hotkey).any { it in controls.gameInputs }) "Alone, ${controls.name(hotkey)} reaches the game when it is let go of." else null, isInput = true,
+            clear = if (hotkey == null) null else { -> controls.setHotkey(null); changed(); show(1) }) { askHotkey(controls) }
+        for ((group, inputs) in GROUPS) for (input in inputs) if (input in controls.hotkeyInputs) {
+            out += line(controls, input, 1 + out.size, group,
+                if (input in Controls.HOTKEY_ONLY) (if (hotkey == null) "On a controller this needs a hotkey button first." else "On a controller: ${controls.name(hotkey)} and another button, which may be one the game uses.") else null)
+            if (input == Input.FAST_FORWARD) {
+                val at = 1 + out.size
+                out += ControlLine("Fast-forward works by", if (controls.fastForwardToggles) "Toggle" else "Hold", group = group) { controls.toggleFastForward(); changed(); show(at) }
+            }
+        }
+        return out
+    }
+
+    private fun profileLines(controls: Controls): List<ControlLine> {
         val console = console
-        val own = console != null && ControlSetups.hasOwn(console, pad)
-        val rows = ArrayList<Pair<String, () -> Unit>>()
-        rows += "Controller: ${padName()}" to ::pickPad
-        rows += "Consoles: ${consoleName()}" to ::pickConsole
-        if (console != null) rows += "${console.label} has its own buttons and hotkeys: ${if (own) "yes" else "no"}" to {
-            if (own) askDrop(console) else { ControlSetups.startOwn(console, pad); changed(); show(2) }
-        }
-        if (console == null || own) {
-            rows += "Button mapping" to { buttons() }
-            rows += "Hotkeys" to { hotkeys() }
-        }
-        rows += "Back" to back
-        val device = Pad.device
-        open(MenuPage("Controller, keys and hotkeys", rows, row, back, listOfNotNull(
-            if (device == null) "No controller is connected." else "Connected: ${Pads.name(device.id)}. It plays with " +
-                (if (ControlSetups.hasPad(device.id)) "its own buttons." else "the buttons for any controller."),
-            if (console != null && !own) "${console.label} games play with the buttons for every console."
-            else if (console == null) "Consoles with their own buttons don't follow these." else null).joinToString("\n")))
+        if (console != null && !ControlSetups.hasOwn(console, pad)) return emptyList()
+        val what = if (hotkeys) "hotkeys" else "buttons"
+        return listOfNotNull(
+            ControlLine("Reset these $what", group = "Profile") { if (hotkeys) controls.resetHotkeys() else controls.resetButtons(); changed(); show(0, "The $what are back to the defaults.") },
+            console?.let { ControlLine("Use the All profile for ${it.label} again", group = "Profile") { askDrop(it) } })
     }
 
-    private fun askDrop(console: Console): Unit = open(MenuPage("${console.label} buttons", listOf(
-        "Go back to the ones for every console" to { ControlSetups.dropOwn(console, pad); changed(); show(2) }, "Keep them" to { show(2) }), 1, { show(2) },
+    private fun askDrop(console: Console): Unit = open(MenuPage("${console.label} profile", listOf(
+        "Use the All profile" to { ControlSetups.dropOwn(console, pad); changed(); show() }, "Keep it" to { show() }), 1, { show() },
         "The buttons and hotkeys set for ${console.label} alone are forgotten."))
-
-    private fun pickConsole() {
-        val choices = listOf<Console?>(null) + listOfNotNull(playing) + (Console.entries - setOfNotNull(playing))
-        open(MenuPage("Which consoles?", choices.map { choice ->
-            (if (choice == console) "▶ " else "") + (if (choice == null) "Every console" else
-                "${choice.label}: ${if (ControlSetups.hasOwn(choice, pad)) "its own" else "as every console"}") to { console = choice; show(1) }
-        }, choices.indexOf(console), { show(1) }))
-    }
 
     private fun pickPad() {
         val here = Pad.connected.map { it.id }
@@ -67,71 +95,28 @@ class ControlsMenu(
         }
         val rows = ids.map { id ->
             (if (id == pad) "▶ " else "") + (if (id == null) "Any controller" else
-                (if (id in here) "● " else "○ ") + Pads.name(id) + if (ControlSetups.hasPad(id)) ": its own" else "") to { choose(id) }
+                (if (id in here) "● " else "○ ") + Pads.name(id) + if (ControlSetups.hasPad(id)) ": its own setup" else "") to { choose(id) }
         }
-        val remove = pad?.let { id -> "Forget the buttons of ${Pads.name(id)}" to { askForget(id) } }
+        val remove = pad?.let { id -> "Forget the setup of ${Pads.name(id)}" to { askForget(id) } }
         open(MenuPage("Which controller?", rows + listOfNotNull(remove), ids.indexOf(pad), { show() },
-            "● is connected. Pick a controller to give it buttons of its own. They come back by themselves whenever it is connected. Any other one plays with the buttons for any controller."))
+            "● is connected. Pick a controller to give it a setup of its own, which comes back whenever it is connected."))
     }
 
     private fun askForget(id: String): Unit = open(MenuPage(Pads.name(id), listOf(
-        "Forget its buttons" to {
+        "Forget its setup" to {
             ControlSetups.dropPad(id)
             if (Pad.connected.none { it.id == id }) Pads.forget(id)
             pad = null
             changed()
             show()
-        }, "Keep them" to ::pickPad), 1, ::pickPad, "It then plays with the buttons for any controller."))
+        }, "Keep it" to ::pickPad), 1, ::pickPad, "It then plays with the setup for any controller."))
 
-    private fun heading(what: String) = "$what for ${consoleName()}, ${padName()}"
-    private fun lines(vararg text: String?) = listOfNotNull(*text).joinToString("\n")
-    private fun keysNote() = "${if (pad == null) "Enter or " else ""}${Pad.short(Pad.A)} changes one, ${if (pad == null) "Delete or " else ""}${Pad.short(Pad.X)} clears it."
-
-    /** The row of the page for the buttons (0) or the hotkeys (1). */
-    private fun at(page: Int) = (if (console == null) 2 else 3) + page
-
-    /** Which button does what in the game. [note] is what the last change did. */
-    private fun buttons(row: Int = 0, note: String? = null) {
-        val controls = Controls(console, pad)
-        val inputs = controls.gameInputs
-        open(MenuPage(heading("Buttons"),
-            inputs.mapIndexed { i, input -> "${input.label}: ${controls.describe(input)}" to { ask(controls, input) { buttons(i, it) } } } +
-                listOf("Reset to default" to { controls.resetButtons(); changed(); buttons(inputs.size, "Back to the defaults.") }, "Done" to { show(at(0)) }), row, { show(at(0)) },
-            lines(note, keysNote(), if (console == null) "Buttons only some consoles have, like the PS1's L2 or the N64's C buttons, are under that console." else null),
-            clear = { at -> inputs.getOrNull(at)?.let { controls.clear(it); changed(); buttons(at) } }))
-    }
-
-    /** The hotkey button, and what is done with it or with a button alone, as the phone app's Hotkeys page has them. */
-    private fun hotkeys(row: Int = 0, note: String? = null) {
-        val controls = Controls(console, pad)
-        val hotkey = controls.hotkey
-        val rows = ArrayList<Pair<String, () -> Unit>>()
-        val clears = HashMap<Int, () -> Unit>()
-        rows += "Hotkey button: ${hotkey?.let(controls::name) ?: "None"}" to { askHotkey(controls) }
-        clears[0] = { controls.setHotkey(null) }
-        if (hotkey != null) rows += "Clear hotkey button" to { controls.setHotkey(null); changed(); hotkeys() }
-        for (input in controls.hotkeyInputs) {
-            val at = rows.size
-            clears[at] = { controls.clear(input) }
-            rows += "${input.label}: ${controls.describe(input)}" to { ask(controls, input) { hotkeys(at, it) } }
-            if (input == Input.FAST_FORWARD) rows += "Fast-forward: ${if (controls.fastForwardToggles) "Toggle" else "Hold"}" to { controls.toggleFastForward(); changed(); hotkeys(at + 1) }
-        }
-        val reset = rows.size
-        rows += "Reset to default" to { controls.resetHotkeys(); changed(); hotkeys(reset.coerceAtMost(controls.hotkeyInputs.size + 2), "Back to the defaults.") }
-        rows += "Done" to { show(at(1)) }
-        open(MenuPage(heading("Hotkeys"), rows, row, { show(at(1)) }, lines(note,
-            hotkey?.takeIf { button -> controls.forPad(button).any { it in controls.gameInputs } }?.let { "${controls.name(it)} reaches the game only when released." },
-            "On a controller, quick save, quick load, next and previous slot and exit only work while the hotkey button is held, so they can use a button the game already uses.",
-            keysNote()),
-            clear = { at -> clears[at]?.let { it(); changed(); hotkeys(at) } }))
-    }
-
-    private fun askHotkey(controls: Controls) = press("Hotkey button", "Press a button on the controller. Wait a moment to leave it as it is.", { hotkeys(0, it) }) { _, button ->
+    private fun askHotkey(controls: Controls) = press("Hotkey button", "Press a button on the controller. Wait a moment to leave it as it is.", { show(1, it) }) { _, button ->
         if (button == null) return@press false
         val dropped = controls.on(button)
-        fun use() { controls.setHotkey(button); changed(); hotkeys() }
+        fun use() { controls.setHotkey(button); changed(); show(1) }
         if (dropped.isEmpty() || button == controls.hotkey) use()
-        else open(MenuPage("Hotkey button", listOf("Use it" to ::use, "Cancel" to { hotkeys() }), 0, { hotkeys() },
+        else open(MenuPage("Hotkey button", listOf("Use it" to ::use, "Cancel" to { show(1) }), 0, { show(1) },
             "${controls.name(button)} is set for ${dropped.joinToString(", ") { it.label }}. Make it the hotkey button and clear that?"))
         true
     }
@@ -163,5 +148,14 @@ class ControlsMenu(
         fun wait(): Unit = capture { key, button -> if (take(key, button)) timer.stop() else wait() }
         wait()
         timer.start()
+    }
+
+    private companion object {
+        val DIRECTIONS = setOf("up", "down", "left", "right")
+        val GROUPS = listOf(
+            "Save states" to listOf(Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT),
+            "Speed" to listOf(Input.FAST_FORWARD, Input.REWIND, Input.SIXTY_FPS),
+            "Companion" to listOf(Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW),
+            "Game" to listOf(Input.MENU, Input.CHEATS, Input.EXIT))
     }
 }
