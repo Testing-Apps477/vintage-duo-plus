@@ -267,7 +267,7 @@ class Settings(
     // ---- controls
 
     private fun controls() = SettingSection("Controls", listOf(
-        SettingRow("Keys and buttons", Pad.device?.let { "Connected: ${Pads.name(it.id)}" } ?: "For every console, one console or one controller") {
+        SettingRow("Controller, keys and hotkeys", Pad.device?.let { "Connected: ${Pads.name(it.id)}" } ?: "For every console, one console or one controller") {
             ControlsMenu(null, open, ::changed, capture).show()
         },
         SettingRow("Quick menu", "${QuickMenuItems.hidden(context).size.let { if (it == 0) "Shows everything" else "$it rows hidden" }}") { quickMenu() },
