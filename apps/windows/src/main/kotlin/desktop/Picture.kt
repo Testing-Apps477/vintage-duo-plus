@@ -56,9 +56,9 @@ class Picture private constructor(val width: Int, val height: Int, private val b
 /**
  * What the game shows now: its picture, and for the DS the bottom screen's too. [keptWidth] and [keptHeight]: how much of
  * the console's whole picture [main] is, less than 1 where a black border was cut off. [widened]: how many times as wide
- * as the console's own picture it is, with Wide view.
+ * as the console's own picture it is, with Wide view. [wide]: a PS1 scene drawn for 16:9.
  */
 class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = main.width.toFloat() / main.height,
-            val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f) {
+            val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f, val wide: Boolean = false) {
     fun close() { main.close(); bottom?.close() }
 }

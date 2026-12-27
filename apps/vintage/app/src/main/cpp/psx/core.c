@@ -101,6 +101,8 @@ struct LibretroApi {
     unsigned (*scene_motion_serial)(void);
     const void* (*scene_motion)(int);
     void (*hd_textures_folder)(const char*);
+    void (*widescreen_enable)(bool);
+    bool (*widescreen_shown)(void);
 };
 
 /* How the scene moved up to one picture, for the frame smoothing (SceneMotion in swancore/overlay). */
@@ -150,6 +152,11 @@ static struct CoreState g;
 /* [0]: the picture in g.video's, [1]: the one's still on its way from the GPU. */
 static struct SceneMotion g_motion[2];
 static bool g_wantsMotion;
+
+/* Whether 3D games may show more at the sides, for a 16:9 picture (WideScene in swancore/overlay), and whether each of the two
+ * pictures is one: a 2D game, a movie or a painted room isn't. */
+static bool g_wantsWide;
+static bool g_wide[2];
 
 static int16_t g_audioIn[AUDIO_IN_CAP * 2];
 static int g_audioInFrames;
@@ -390,6 +397,7 @@ static void take_picture(void) {
         g.videoW = w;
         g.videoH = h;
         g.presented = true;
+        g_wide[0] = g_wide[1];
         if (g_motion[0].serial != g_motion[1].serial) g_motion[0] = g_motion[1];
     }
 }
@@ -413,6 +421,7 @@ static void video_refresh(const void* data, unsigned width, unsigned height, siz
         take_picture();
         n64vk_advance(n64vk_frame(width, height));
         keep_motion();
+        g_wide[1] = g.api.widescreen_shown();
         g.pictureThisRun = true;
         return;
     }
@@ -522,6 +531,8 @@ static bool open_core(struct LibretroApi* api, bool swan) {
         SYM(scene_motion_enable, "retro_scene_motion_enable");
         SYM(scene_motion_serial, "retro_scene_motion_serial");
         SYM(scene_motion, "retro_scene_motion");
+        SYM(widescreen_enable, "retro_widescreen_enable");
+        SYM(widescreen_shown, "retro_widescreen_shown");
     } else {
         /* The PC's build has no dumper. */
         *(void**) (&api->texdump_start) = dlsym(api->handle, "retro_texdump_start");
@@ -707,6 +718,8 @@ static void reset_state(void) {
     free(g.sramShadow);
     memset(&g, 0, sizeof(g));
     memset(g_motion, 0, sizeof(g_motion));
+    g_wantsWide = false;
+    memset(g_wide, 0, sizeof(g_wide));
     g_wantsMotion = false;
     g_audioInFrames = 0;
     g_audioPos = 0.0;
@@ -812,6 +825,18 @@ Java_com_khumam_gbaduo_emu_NativeCore_psxOnGpu(JNIEnv* env, jobject thiz) {
     return g.loaded && g.vulkan ? JNI_TRUE : JNI_FALSE;
 }
 
+/* Whether 3D games may show more at the sides, for a 16:9 picture; needs [psxOnGpu]. From the next frame. Emu thread. */
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_setPsxWidescreen(JNIEnv* env, jobject thiz, jboolean on) {
+    g_wantsWide = on == JNI_TRUE;
+}
+
+/* Whether the picture in videoBuffer is a 16:9 one. */
+JNIEXPORT jboolean JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_psxPictureWide(JNIEnv* env, jobject thiz) {
+    return g.loaded && g_wide[0] ? JNI_TRUE : JNI_FALSE;
+}
+
 /*
  * Starts the game at [gamePath] (a disc image the core opens itself), with its memory card at [savePath]
  * and the BIOS files in [systemDir]. [serial] ("SLUS-00892", or "") and [crc32] are the game's identity
@@ -908,7 +933,10 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     apply_texture_dump();
     g.presented = false;
     g.pictureThisRun = false;
-    if (g.vulkan) g.api.scene_motion_enable(g_wantsMotion);
+    if (g.vulkan) {
+        g.api.scene_motion_enable(g_wantsMotion);
+        g.api.widescreen_enable(g_wantsWide);
+    }
     double started = now_seconds();
     g.api.run();
     /* A frame with no new picture: the one on its way is ready by now. */

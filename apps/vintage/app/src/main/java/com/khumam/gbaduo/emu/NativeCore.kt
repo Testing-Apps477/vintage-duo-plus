@@ -84,6 +84,15 @@ object NativeCore {
     external fun psxOnGpu(): Boolean
 
     /**
+     * PS1 with [psxOnGpu], emu thread: whether 3D games may show more at the sides, for a 16:9 picture. A 2D game, a movie or
+     * a room painted on the disc stays 4:3.
+     */
+    external fun setPsxWidescreen(on: Boolean)
+
+    /** PS1: whether the picture in [videoBuffer] is a 16:9 one. */
+    external fun psxPictureWide(): Boolean
+
+    /**
      * PS1 on SwanStation, emu thread: how the scene in [videoBuffer]'s picture moved since the one before, from the shapes
      * the game drew, into [out] (direct, [SCENE_MOTION_BYTES] long). Returns the scene's number, one more for each scene
      * that moved, or 0 when it isn't known.

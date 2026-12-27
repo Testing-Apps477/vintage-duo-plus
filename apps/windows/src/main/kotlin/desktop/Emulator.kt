@@ -90,10 +90,10 @@ class Emulator(
     val cheats = CheatSession(undone = { console == Console.N64 && SixtyFps.isCheat(it) })
     val cheatStore = CheatStore.forGameDir(folder)
     private var sixtyFps: SixtyFpsSession? = null
-    /** There is a widescreen code for this N64 game, and cheats are allowed. Known once the game has started. */
+    /** This N64 game has a widescreen code and cheats are allowed, or this PS1 game is on SwanStation with a graphics card. Known once the game has started. */
     var hasWidescreen by mutableStateOf(false)
         private set
-    /** Whether that code is in the game. */
+    /** Whether that code is in the game; on the PS1, whether 3D scenes are drawn for 16:9. */
     @Volatile var widescreen = false
     /** Whether what the game draws flat comes out in shape for 16:9. */
     @Volatile var wideFlat = false
@@ -285,6 +285,7 @@ class Emulator(
                 val disc = if (game.discs.size < 2) game.file
                     else File(folder, "discs.m3u").apply { writeText(DiscFiles.playlist(game.discs.map { it.forCore() })) }
                 NativeCore.loadDisc(disc.forCore(), save, freshSystem(Bios::linkInto).forCore(), game.gameCode, game.crc32)
+                    .also { hasWidescreen = it && NativeCore.psxOnSwanStation() && NativeCore.psxOnGpu() }
             }
             Console.N64 -> {
                 val rom = romFile()
@@ -420,6 +421,7 @@ class Emulator(
 
     private fun serviceWide() {
         if (!hasWidescreen) return
+        if (console == Console.PSX) return NativeCore.setPsxWidescreen(widescreen)
         WidescreenNative.service(widescreen)
         WidescreenNative.flat(wideFlat)
     }
@@ -447,6 +449,7 @@ class Emulator(
             return Frame(top, NativeCore.screenBuffer(1)?.let { Picture.of(it, width, height) })
         }
         val pixels = NativeCore.videoBuffer() ?: return null
+        if (console == Console.PSX) return Picture.of(pixels, width, height)?.let { Frame(it, wide = NativeCore.psxPictureWide()) }
         if (console != Console.N64) return Picture.of(pixels, width, height)?.let { Frame(it, widened = if (canWiden) NativeCore.videoWidth().toFloat() / console.frameWidth else 1f) }
         return Picture.of(pixels, width, height, border)?.let { Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height) }
     }

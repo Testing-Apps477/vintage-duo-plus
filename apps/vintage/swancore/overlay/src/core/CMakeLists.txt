@@ -67,6 +67,8 @@ add_library(core
     save_state_version.h
     scene_motion.cpp
     scene_motion.h
+    wide_scene.cpp
+    wide_scene.h
     settings.c
     settings.h
     shader_cache_version.h

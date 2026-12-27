@@ -673,6 +673,16 @@ void GPU_HW::DrawLine(float x0, float y0, uint32_t col0, float x1, float y1, uin
   AddVertex(output[1]);
 }
 
+WideScene::Squeeze GPU_HW::SqueezeLine(int32_t x0, int32_t y0, uint32_t sent0, int32_t x1, int32_t y1, uint32_t sent1) const
+{
+  if (!g_wide_scene.IsWanted())
+    return {};
+
+  const int32_t x[2] = {x0, x1}, y[2] = {y0, y1};
+  const uint32_t sent[2] = {sent0, sent1};
+  return g_wide_scene.Draw({x, y, sent, 2, false, false, false});
+}
+
 void GPU_HW::LoadVertices()
 {
   if (m_GPUSTAT.check_mask_before_draw)
@@ -695,6 +705,7 @@ void GPU_HW::LoadVertices()
       const uint32_t num_vertices = rc.quad_polygon ? 4 : 3;
       std::array<BatchVertex, 4> vertices;
       std::array<std::array<int32_t, 2>, 4> native_vertex_positions;
+      uint32_t sent_positions[4];
       bool valid_w = g_settings.gpu_pgxp_texture_correction;
       for (uint32_t i = 0; i < num_vertices; i++)
       {
@@ -704,6 +715,7 @@ void GPU_HW::LoadVertices()
         const uint16_t texcoord = textured ? static_cast<uint16_t>(FifoPop()) : 0;
         const int32_t native_x = m_drawing_offset.x + vp.x;
         const int32_t native_y = m_drawing_offset.y + vp.y;
+        sent_positions[i] = vp.bits;
         native_vertex_positions[i][0] = native_x;
         native_vertex_positions[i][1] = native_y;
         native_texcoords[i] = texcoord;
@@ -734,6 +746,20 @@ void GPU_HW::LoadVertices()
           if (use_depth)
             CheckForDepthClear(vertices.data(), num_vertices);
         }
+      }
+
+      if (g_wide_scene.IsWanted())
+      {
+        int32_t shape_x[4], shape_y[4];
+        for (uint32_t i = 0; i < num_vertices; i++)
+        {
+          shape_x[i] = native_vertex_positions[i][0];
+          shape_y[i] = native_vertex_positions[i][1];
+        }
+        const WideScene::Squeeze squeeze =
+          g_wide_scene.Draw({shape_x, shape_y, sent_positions, num_vertices, false, textured, !rc.transparency_enable});
+        for (uint32_t i = 0; i < num_vertices; i++)
+          vertices[i].x = squeeze(vertices[i].x);
       }
 
       if (rc.quad_polygon && m_resolution_scale > 1)
@@ -881,6 +907,14 @@ void GPU_HW::LoadVertices()
       if (!IsDrawingAreaIsValid())
         return;
 
+      WideScene::Squeeze squeeze;
+      if (g_wide_scene.IsWanted())
+      {
+        const int32_t shape_x[4] = {pos_x, pos_x + rectangle_width, pos_x, pos_x + rectangle_width};
+        const int32_t shape_y[4] = {pos_y, pos_y, pos_y + rectangle_height, pos_y + rectangle_height};
+        squeeze = g_wide_scene.Draw({shape_x, shape_y, &vp.bits, 4, true, rc.texture_enable, !rc.transparency_enable});
+      }
+
       // we can split the rectangle up into potentially 8 quads
       if (m_batch.use_depth_buffer)
         SetBatchDepthBuffer(false);
@@ -898,8 +932,8 @@ void GPU_HW::LoadVertices()
         for (int32_t x_offset = 0; x_offset < rectangle_width;)
         {
           const int32_t quad_width = std::min<int32_t>(rectangle_width - x_offset, TEXTURE_PAGE_HEIGHT - tex_left);
-          const float quad_start_x = static_cast<float>(pos_x + x_offset);
-          const float quad_end_x = quad_start_x + static_cast<float>(quad_width);
+          const float quad_start_x = squeeze(static_cast<float>(pos_x + x_offset));
+          const float quad_end_x = squeeze(static_cast<float>(pos_x + x_offset + quad_width));
           const uint16_t tex_right = tex_left + static_cast<uint16_t>(quad_width);
           const uint32_t uv_limits = BatchVertex::PackUVLimits(tex_left, tex_right - 1, tex_top, tex_bottom - 1);
 
@@ -999,7 +1033,8 @@ void GPU_HW::LoadVertices()
         AddDrawLineTicks(clip_right - clip_left, clip_bottom - clip_top, rc.shading_enable);
 
         // TODO: Should we do a PGXP lookup here? Most lines are 2D.
-        DrawLine(static_cast<float>(start_x), static_cast<float>(start_y), start_color, static_cast<float>(end_x),
+        const WideScene::Squeeze squeeze = SqueezeLine(start_x, start_y, start_pos.bits, end_x, end_y, end_pos.bits);
+        DrawLine(squeeze(static_cast<float>(start_x)), static_cast<float>(start_y), start_color, squeeze(static_cast<float>(end_x)),
                  static_cast<float>(end_y), end_color, depth);
 
         if (m_sw_renderer)
@@ -1026,6 +1061,7 @@ void GPU_HW::LoadVertices()
         int32_t start_x = start_vp.x + m_drawing_offset.x;
         int32_t start_y = start_vp.y + m_drawing_offset.y;
         uint32_t start_color = rc.color_for_first_vertex;
+        uint32_t start_sent = start_vp.bits;
 
         GPUBackendDrawLineCommand* cmd;
         if (m_sw_renderer)
@@ -1064,13 +1100,15 @@ void GPU_HW::LoadVertices()
             AddDrawLineTicks(clip_right - clip_left, clip_bottom - clip_top, rc.shading_enable);
 
             // TODO: Should we do a PGXP lookup here? Most lines are 2D.
-            DrawLine(static_cast<float>(start_x), static_cast<float>(start_y), start_color, static_cast<float>(end_x),
+            const WideScene::Squeeze squeeze = SqueezeLine(start_x, start_y, start_sent, end_x, end_y, vp.bits);
+            DrawLine(squeeze(static_cast<float>(start_x)), static_cast<float>(start_y), start_color, squeeze(static_cast<float>(end_x)),
                      static_cast<float>(end_y), end_color, depth);
           }
 
           start_x = end_x;
           start_y = end_y;
           start_color = end_color;
+          start_sent = vp.bits;
 
           if (cmd)
             cmd->vertices[i].Set(end_x, end_y, end_color);
@@ -1087,10 +1125,17 @@ void GPU_HW::LoadVertices()
   }
 }
 
+WideScene::Rect GPU_HW::GetWideSceneArea() const
+{
+  return {static_cast<int32_t>(m_drawing_area.left), static_cast<int32_t>(m_drawing_area.top),
+          static_cast<int32_t>(m_drawing_area.right) + 1, static_cast<int32_t>(m_drawing_area.bottom) + 1};
+}
+
 void GPU_HW::CalcScissorRect(int* left, int* top, int* right, int* bottom)
 {
-  *left = m_drawing_area.left * m_resolution_scale;
-  *right = std::max<uint32_t>((m_drawing_area.right + 1) * m_resolution_scale, *left + 1);
+  const WideScene::Rect area = g_wide_scene.GetScissor(GetWideSceneArea());
+  *left = area.left * static_cast<int32_t>(m_resolution_scale);
+  *right = std::max<int32_t>(area.right * static_cast<int32_t>(m_resolution_scale), *left + 1);
   *top = m_drawing_area.top * m_resolution_scale;
   *bottom = std::max<uint32_t>((m_drawing_area.bottom + 1) * m_resolution_scale, *top + 1);
 }
@@ -1339,12 +1384,14 @@ void GPU_HW::CopySoftwareRendererVRAM(uint32_t src_x, uint32_t src_y, uint32_t d
 
 void GPU_HW::FillVRAM(uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t color)
 {
+  g_wide_scene.Fill(x, y, width, height);
   IncludeVRAMDirtyRectangle(
     Common::Rectangle<uint32_t>::FromExtents(x, y, width, height).Clamped(0, 0, VRAM_WIDTH, VRAM_HEIGHT));
 }
 
 void GPU_HW::UpdateVRAM(uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void* data, bool set_mask, bool check_mask)
 {
+  g_wide_scene.Upload(x, y, width, height);
   IncludeVRAMDirtyRectangle(Common::Rectangle<uint32_t>::FromExtents(x, y, width, height));
 
   if (check_mask)
@@ -1356,6 +1403,7 @@ void GPU_HW::UpdateVRAM(uint32_t x, uint32_t y, uint32_t width, uint32_t height,
 
 void GPU_HW::CopyVRAM(uint32_t src_x, uint32_t src_y, uint32_t dst_x, uint32_t dst_y, uint32_t width, uint32_t height)
 {
+  g_wide_scene.Copy(src_x, src_y, dst_x, dst_y, width, height);
   IncludeVRAMDirtyRectangle(
     Common::Rectangle<uint32_t>::FromExtents(dst_x, dst_y, width, height).Clamped(0, 0, VRAM_WIDTH, VRAM_HEIGHT));
 
@@ -1432,6 +1480,18 @@ const HDTextures::Draw* GPU_HW::FindHDTextures()
 void GPU_HW::DispatchRenderCommand()
 {
   const GPURenderCommand rc{m_render_command.bits};
+
+  if (g_wide_scene.IsWanted())
+  {
+    g_wide_scene.SetArea(GetWideSceneArea(), m_drawing_offset.x);
+    WideScene::Rect sides[2];
+    if (g_wide_scene.TakeStaleSides(&sides[0], &sides[1]))
+    {
+      FlushRender();
+      for (const WideScene::Rect& side : sides)
+        FillVRAM(side.left, side.top, side.Width(), side.Height(), 0);
+    }
+  }
 
   GPUTextureMode texture_mode;
   if (rc.IsTexturingEnabled())

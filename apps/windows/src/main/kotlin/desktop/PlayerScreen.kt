@@ -124,7 +124,7 @@ fun Companion(session: Session) {
 }
 
 /** Width over height, as the console's screen showed the game or as the player wants it. */
-private fun gameAspect(session: Session): Float = if (session.wideShown) 16f / 9f else session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
+private fun gameAspect(session: Session): Float = if (session.wideShown || session.frame?.wide == true) 16f / 9f else session.aspect.ratio?.takeIf { !session.isDs } ?: Console.current.displayAspect
     ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
