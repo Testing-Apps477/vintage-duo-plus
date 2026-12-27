@@ -5,11 +5,15 @@
  * they come on and leaves the last ones where they were. They are read as each line begins, with the scrolling, tiles and
  * colours of that line. The console can't have sprites off the screen, so there are none beside it.
  *
+ * Zelda II only keeps a few columns ready, but it has the map of the whole area in the cartridge's memory: what is beside
+ * the screen is read from there.
+ *
  * Nothing here changes the emulated console.
  */
 
 #include "fceu-types.h"
 #include "x6502.h"
+#include "cart.h"
 
 static void line_begins(void);
 
@@ -26,7 +30,9 @@ static void line_begins(void);
 #define SLIDE 6   /* columns a frame the screen moves to its place in the picture */
 
 static const uint32_t SUPER_MARIO_BROS = 0xD445F698u; /* CRC32 without the header */
+static const uint32_t ZELDA_2 = 0xBA322865u;
 
+static bool zelda;
 static int extra;               /* columns to add; 0: off */
 static int left;                /* of those, the ones before the screen */
 static int blankLeft, blankRight; /* the outermost ones: past the world's edge */
@@ -43,7 +49,7 @@ static void slide(int to) {
 static int within(int value, int most) { return value < 0 ? 0 : value > most ? most : value; }
 
 /* Super Mario Bros. */
-static void frame_begins(void) {
+static void mario_begins(void) {
     const int x = RAM[0x071A] * 256 + RAM[0x071C], mode = RAM[0x0770];
     const bool good = mode == 2 || (mode == 1 && RAM[0x0772] == 3);
     if (!good || x - last > 8 || last - x > 8) { playing = 0; from = x; }
@@ -69,14 +75,58 @@ static void frame_begins(void) {
     blankRight = stops ? extra - left : 0;
 }
 
+/* Zelda II: caves, towns and palaces. The overworld is drawn with a border around one screen, and has nothing beside it. */
+static int camera, width;       /* where the screen is in the area, and how wide that is */
+static const uint8_t* map;      /* 16 x 13 blocks for each screen of the area */
+static const uint8_t* blocks;   /* the bank with their tiles, at 0x8000 */
+
+static void zelda_begins(void) {
+    const int bank = RAM[0x0769];
+    const uint8_t* memory = Page[0x6000 >> 11];
+    camera = RAM[0x072A] * 256 + RAM[0x072C];
+    width = (RAM[0x00D1] + 1) * SCREEN;
+    const bool good = RAM[0x0736] == 0x0B && bank >= 1 && bank <= 5 && memory && camera + SCREEN <= width && width <= 4 * SCREEN;
+    playing = good ? playing + 1 : 0;
+    if (playing < AGREE) {
+        /* The screen has been black before the overworld, so it can go straight to the middle. */
+        if (RAM[0x0736] == 5) { gone = GONE; left = extra / 2; }
+        else if (gone < GONE) gone++;
+        else slide(extra / 2);
+        return;
+    }
+    map = memory + 0x6000;
+    blocks = PRGptr[0] + bank * 0x4000;
+    const int after = width - SCREEN - camera;
+    int wanted = extra / 2;
+    if (width - SCREEN < extra) wanted = (extra + camera - after) / 2;
+    else if (camera < extra / 2) wanted = camera;
+    else if (after < extra / 2) wanted = extra - after;
+    if (gone >= GONE) left = wanted;
+    else slide(wanted);
+    gone = 0;
+}
+
+/* RGB565, rounded as the library does for the screen itself. */
 static uint16_t color_of(uint8_t index) {
     const pal* c = &palo[index & ((PPU[1] & 1) ? 0x30 : 0x3f)];
-    return (uint16_t) (c->r >> 3 << 11 | c->g >> 2 << 5 | c->b >> 3);
+    return (uint16_t) ((c->r * 31 + 127) / 255 << 11 | (c->g * 63 + 127) / 255 << 5 | (c->b * 31 + 127) / 255);
+}
+
+/* The colour of a place in the area, which is below the status bar and [width] wide. [behind]: the colour of nothing. */
+static uint16_t zelda_color(int x, int y, uint16_t behind) {
+    const uint8_t block = map[(x >> 8) * 0xD0 + (y >> 4) * 16 + (x >> 4 & 15)];
+    const uint8_t* table = blocks + 0x0500 + (block >> 6) * 2;
+    const int tiles = (table[0] | table[1] << 8) - 0x8000 + (block & 0x3f) * 4;
+    if (tiles < 0 || tiles >= 0x4000 - 4) return behind;
+    const uint8_t name = blocks[tiles + (x >> 3 & 1) * 2 + (y >> 3 & 1)];
+    const uint8_t* tile = VRAMADR((uint32_t) (((PPU[0] & 0x10) << 8) + name * 16 + (y & 7)));
+    const int bit = 7 - (x & 7), pixel = (tile[0] >> bit & 1) | (tile[8] >> bit & 1) << 1;
+    return pixel ? color_of(PALRAM[(block >> 6) * 4 + pixel]) : behind;
 }
 
 static void line_begins(void) {
     if (!extra || scanline >= LINES) return;
-    if (scanline == 0) frame_begins();
+    if (scanline == 0) zelda ? zelda_begins() : mario_begins();
     shown[scanline] = playing >= AGREE;
     if (!shown[scanline]) return;
     uint16_t* out = beside[scanline];
@@ -85,6 +135,16 @@ static void line_begins(void) {
     /* The line's first tiles may be drawn already. */
     const int scroll = ((RefreshAddr >> 10) & 1) * SCREEN + ((int) (RefreshAddr & 31) - firsttile) * 8 + XOffset;
     const uint16_t behind = color_of(PALRAM[0]);
+    if (zelda) {
+        /* The line's own scrolling says where it is in the area, to the nearest two screens. */
+        const int first = camera + ((scroll - camera + SCREEN) & (2 * SCREEN - 1)) - SCREEN;
+        for (int i = 0; i < extra; i++) {
+            const int x = (bar ? camera : first) + (i < left ? i - left : SCREEN + i - left);
+            if (x < 0 || x >= width) out[i] = 0;
+            else out[i] = bar ? behind : zelda_color(x, scanline - 32, behind);
+        }
+        return;
+    }
     for (int i = 0; i < extra; i++) {
         if (i < blankLeft || i >= extra - blankRight) { out[i] = 0; continue; }
         if (bar) { out[i] = behind; continue; }
@@ -109,7 +169,8 @@ static void line_begins(void) {
  * its header. Returns how many it will be: 0 for a game that isn't known.
  */
 SHARED int retro_vdp_wide_set(int columns, uint32_t crc32) {
-    extra = crc32 == SUPER_MARIO_BROS ? within(columns, MOST) & ~1 : 0;
+    zelda = crc32 == ZELDA_2;
+    extra = zelda || crc32 == SUPER_MARIO_BROS ? within(columns, MOST) & ~1 : 0;
     left = extra / 2;
     playing = 0;
     gone = GONE;
