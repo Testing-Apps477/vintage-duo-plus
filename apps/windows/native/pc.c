@@ -21,6 +21,43 @@ JNIEXPORT jbyteArray JNICALL Java_desktop_Secrets_protect(JNIEnv* env, jobject s
     return result;
 }
 
+/** Not in every mingw's headers: PROCESS_POWER_THROTTLING_STATE, its class and its two switches, and the timer's flag. */
+struct Throttling { ULONG version, control, state; };
+#define POWER_THROTTLING 4
+#define EXECUTION_SPEED 1
+#define IGNORE_TIMER_RESOLUTION 4
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 2
+#endif
+
+/**
+ * Windows 11 makes the timers of a process coarse (to 15 ms) while its window is covered, as an overlay or a frame
+ * generator over the game does, and may run it slower. Not this one. Older versions of Windows just say no.
+ */
+JNIEXPORT void JNICALL Java_desktop_Clock_keepPace(JNIEnv* env, jobject self) {
+    (void) env;
+    (void) self;
+    typedef BOOL (WINAPI *Set)(HANDLE, int, void*, DWORD);
+    Set set = (Set) (void*) GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation");
+    if (!set) return;
+    struct Throttling both = {1, EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION, 0}, speed = {1, EXECUTION_SPEED, 0};
+    if (!set(GetCurrentProcess(), POWER_THROTTLING, &both, sizeof both)) set(GetCurrentProcess(), POWER_THROTTLING, &speed, sizeof speed);
+}
+
+/** Sleeps for [nanos], to about half a millisecond; false when this Windows has no such timer. One thread only. */
+JNIEXPORT jboolean JNICALL Java_desktop_Clock_rest(JNIEnv* env, jobject self, jlong nanos) {
+    (void) env;
+    (void) self;
+    static HANDLE timer;
+    static BOOL tried;
+    if (!tried) {
+        tried = TRUE;
+        timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    }
+    LARGE_INTEGER due = {.QuadPart = -(nanos / 100)};
+    return timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE) && WaitForSingleObject(timer, INFINITE) == WAIT_OBJECT_0;
+}
+
 #define BEFORE L"VintageDuoPlacement"
 
 /**

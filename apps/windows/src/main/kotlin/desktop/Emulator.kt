@@ -112,6 +112,8 @@ class Emulator(
     private var scriptActive = false
     private var unsupported: String? = null
     private var framesSinceSnapshot = 0
+    /** Waiting for the next picture. */
+    private var snapshot: Map<String, Any?>? = null
     private var consentAsked = false
     private var safetyState = false
 
@@ -130,8 +132,9 @@ class Emulator(
     private var autoLoadAt = -1L
     private var pspSaves: PspSaves? = null
     private val border = BorderTrim()
+    private val pacer = FramePacer()
 
-    init { isDaemon = true }
+    init { isDaemon = true; priority = MAX_PRIORITY }
 
     fun setUi(state: Map<String, Any?>) { ui = state; uiChanged = true; snapshotWanted = true }
     fun call(name: String, args: List<Any?>) { calls += name to args; snapshotWanted = true }
@@ -350,7 +353,7 @@ class Emulator(
             }
             if (paused && !showNext) {
                 if (!silent) { speaker.pause(); silent = true }
-                if (snapshotWanted) companion()
+                if (snapshotWanted) { companion(); tellSnapshot() }
                 NativeCore.takeScriptFocusUnit()
                 NativeCore.takeScriptButtons()
                 RetroAchievements.paused()
@@ -391,16 +394,19 @@ class Emulator(
             if (console == Console.N64 && framesRun == 300L) N64Settings.started(context)
             // A game at 20 or 30 fps shows each picture for several frames: the repeats aren't copied again.
             val serial = if (console.drawnByGpu) NativeCore.pictureSerial() else shownSerial + 1
-            if (serial != shownSerial || showNext) { shownSerial = serial; frame()?.let(onFrame) }
+            val picture = if (serial != shownSerial || showNext) { shownSerial = serial; frame() } else null
+            Clock.sleepUntil(pacer.showAt(next, System.nanoTime(), pass))
+            tellSnapshot() // together with the picture, so the window is drawn once for both
+            picture?.let(onFrame)
             showNext = false
             if (pspSaves != null && framesRun % 120 == 0L) runCatching { pspSaves?.packWhenSettled() }
             next += pass
             // A frame that ran long is made up by the next ones, each of which still gets 4/5 of its time: as fast as they
             // go, every hitch was followed by a burst that showed as the game speeding up. A long stall isn't made up.
             val now = System.nanoTime()
-            if (now <= next) sleepUntil(next)
+            if (now <= next) Clock.sleepUntil(next)
             else if (now - next > pass * CATCH_UP_FRAMES) next = now
-            else sleepUntil(passStart + pass * 4 / 5)
+            else Clock.sleepUntil(passStart + pass * 4 / 5)
         }
     }
 
@@ -417,15 +423,6 @@ class Emulator(
         }
         speaker.pump(play = true)
         companion()
-    }
-
-    /** Windows' sleep is only good to a millisecond or two: sleep short of the time, then watch the clock. */
-    private fun sleepUntil(time: Long) {
-        while (true) {
-            val left = time - System.nanoTime()
-            if (left <= 0) return
-            if (left > 2_500_000) sleep((left - 2_000_000) / 1_000_000) else onSpinWait()
-        }
     }
 
     private fun frame(): Frame? {
@@ -520,7 +517,12 @@ class Emulator(
         framesSinceSnapshot = 0
         val pending = CompanionSnapshot.gather(pack, NativeCoreMemoryReader, NativeCore.frameCounter(), scriptActive,
             WideState(wideMode, wideHook), ambientAvailable = false, writePermission = writePermission, unsupported = unsupported)
-        onSnapshot(retained.accept(pending.finish()))
+        snapshot = retained.accept(pending.finish())
+    }
+
+    private fun tellSnapshot() {
+        snapshot?.let(onSnapshot)
+        snapshot = null
     }
 
     companion object {
