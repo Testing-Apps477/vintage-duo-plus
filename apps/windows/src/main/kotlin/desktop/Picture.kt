@@ -60,5 +60,8 @@ class Picture private constructor(val width: Int, val height: Int, private val b
  */
 class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = main.width.toFloat() / main.height,
             val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f) {
+    /** When the emulator showed it ([System.nanoTime]); 0 once the window has drawn it. */
+    @Volatile var shownAt = 0L
+
     fun close() { main.close(); bottom?.close() }
 }

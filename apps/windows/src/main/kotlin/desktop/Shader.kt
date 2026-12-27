@@ -88,7 +88,7 @@ class Shader(private val present: (Frame) -> Unit, private val say: (String) -> 
             val main = draw(frame.main, chains[0])
             val bottom = frame.bottom?.let { draw(it, chains.last()) }
             count++
-            if (main == null) present(frame) else { present(Frame(main, bottom, frame.aspect, frame.keptWidth, frame.keptHeight, frame.widened)); frame.close() }
+            if (main == null) present(frame) else { present(Frame(main, bottom, frame.aspect, frame.keptWidth, frame.keptHeight, frame.widened).also { it.shownAt = frame.shownAt }); frame.close() }
         }
         next.getAndSet(null)?.close()
         drop()
