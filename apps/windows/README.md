@@ -52,8 +52,8 @@ or the DS's lower screen, "Point with the controller" in the game's menu moves t
 ## N64 widescreen
 
 `src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one
-starts that way; Widescreen in the menu turns it off for that game. While the companion is beside the game, the code is out
-and the game is 4:3. The codes are never in a save state. Hardcore mode leaves them out.
+starts that way; Widescreen in the menu turns it off for that game. While the companion is beside or below the game, the
+code is out and the game is 4:3; it comes back when the companion is put away. The codes are never in a save state. Hardcore mode leaves them out.
 
 ## Achievement sounds
 
