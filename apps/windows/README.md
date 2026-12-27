@@ -52,6 +52,19 @@ The library and every menu work with a controller alone, with a keyboard on the 
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
 
+## Wide view (GBA, SNES and NES)
+
+Shows more of the game's world on both sides instead of stretching the picture. It is on for every game that has it, off while
+the companion is beside or below the game, and can be turned off for a game with Wide view in the menu. In menus and other
+places without a world, the picture is the game's own.
+
+- GBA: games whose companion pack describes its world (`wide()` in `game.lua`), as on the phone.
+- SNES: Super Mario World, Super Metroid, A Link to the Past and Secret of Mana. The console's own drawing code draws the sides
+  (`apps/vintage/app/src/main/cpp/snes/wide_gfx.cpp`), and `wide_games.cpp` knows each game's map. The game never notices, so it
+  works in hardcore mode too. Another game needs an entry in `wide_games.cpp`.
+- NES: Super Mario Bros. (`apps/vintage/app/src/main/cpp/nes/wide_ppu.c`). The console can't put sprites beside the screen, so
+  enemies come in where they always did.
+
 ## N64 widescreen
 
 `src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one

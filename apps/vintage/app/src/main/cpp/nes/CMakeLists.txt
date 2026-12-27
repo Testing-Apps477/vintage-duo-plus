@@ -10,7 +10,7 @@ endif()
 # built as its own shared library the way RetroArch ships its cores. core.c opens it with
 # dlopen and drives it through the libretro API. Sources as Makefile.common lists them
 # (no NTSC filter, no HD packs), libretro-common's file helpers included: no frontend
-# provides them here.
+# provides them here. ppu.c goes in through wide_ppu.c, which adds Wide view to it.
 # ---------------------------------------------------------------------------
 set(FCEUMM_SRC "${FCEUMM_DIR}/src")
 set(FCEUMM_COMMON "${FCEUMM_SRC}/drivers/libretro/libretro-common")
@@ -21,7 +21,7 @@ set(FCEUMM_SOURCES ${FCEUMM_BOARDS} ${FCEUMM_INPUT}
     "${FCEUMM_SRC}/cart.c" "${FCEUMM_SRC}/cheat.c" "${FCEUMM_SRC}/crc32.c" "${FCEUMM_SRC}/fceu-endian.c"
     "${FCEUMM_SRC}/fceu-memory.c" "${FCEUMM_SRC}/fceu.c" "${FCEUMM_SRC}/fds.c" "${FCEUMM_SRC}/fds_apu.c"
     "${FCEUMM_SRC}/file.c" "${FCEUMM_SRC}/filter.c" "${FCEUMM_SRC}/general.c" "${FCEUMM_SRC}/input.c"
-    "${FCEUMM_SRC}/md5.c" "${FCEUMM_SRC}/nsf.c" "${FCEUMM_SRC}/palette.c" "${FCEUMM_SRC}/ppu.c"
+    "${FCEUMM_SRC}/md5.c" "${FCEUMM_SRC}/nsf.c" "${FCEUMM_SRC}/palette.c" "${CMAKE_CURRENT_SOURCE_DIR}/wide_ppu.c"
     "${FCEUMM_SRC}/sound.c" "${FCEUMM_SRC}/state.c" "${FCEUMM_SRC}/video.c" "${FCEUMM_SRC}/vsuni.c"
     "${FCEUMM_SRC}/ines.c" "${FCEUMM_SRC}/unif.c" "${FCEUMM_SRC}/x6502.c"
     "${FCEUMM_COMMON}/compat/compat_posix_string.c" "${FCEUMM_COMMON}/compat/compat_snprintf.c"

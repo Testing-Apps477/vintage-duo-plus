@@ -52,6 +52,14 @@ class WideViewTest {
     }
 
     @Test
+    fun tvColumnsFillTheScreenAtTheTvsShape() {
+        assertEquals(340, WideView.tvWidthFor(1920, 1080))
+        assertEquals(WideView.TV_MAX_WIDTH, WideView.tvWidthFor(2560, 1080))
+        assertEquals(256, WideView.tvWidthFor(1080, 1920))
+        assertEquals(256, WideView.tvWidthFor(0, 0))
+    }
+
+    @Test
     fun wantedSizeByMode() {
         assertEquals(WideView.OFF, WideView.wantedSize(WideMode.OFF, true, 1920, 1080, true))
         assertEquals(WideView.OFF, WideView.wantedSize(WideMode.EXTRA, false, 1920, 1080, true))

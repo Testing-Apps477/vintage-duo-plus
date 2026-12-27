@@ -67,6 +67,7 @@ private fun Player(session: Session) {
         val menuScale = (minOf(maxWidth, maxHeight) / 900.dp).coerceIn(1f, 2.5f)
         val density = LocalDensity.current
         LaunchedEffect(session.wide) { session.applyWide() }
+        LaunchedEffect(session.companionTakesRoom) { session.fitWideView() }
         when (session.arrangement) {
             CompanionPlace.BESIDE -> Row(Modifier.fillMaxSize()) {
                 GamePicture(session, Modifier.weight(1.12f).fillMaxHeight())
@@ -127,10 +128,20 @@ private fun gameAspect(session: Session): Float = if (session.wideShown) 16f / 9
     ?: session.frame?.aspect
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
+/** The same for a Wide view picture, [widened] times as wide as the console's own: it is the world that fills the screen, so nothing is stretched. */
+private fun wideAspect(session: Session, widened: Float, picture: Float): Float {
+    val tv = Console.current.displayAspect ?: return picture
+    return widened * if (session.aspect == AspectRatio.SQUARE_PIXELS) AspectRatio.SQUARE_PIXELS.ratio!! else tv
+}
+
 /** [gameAspect] of what is left of the picture without its black border, so the game keeps its proportions. */
 private fun shownAspect(session: Session): Float {
     val frame = session.frame
-    return if (frame == null || session.aspect.ratio != null) gameAspect(session) else gameAspect(session) * frame.keptWidth / frame.keptHeight
+    return when {
+        frame != null && frame.widened > 1f -> wideAspect(session, frame.widened, frame.aspect)
+        frame == null || session.aspect.ratio != null -> gameAspect(session)
+        else -> gameAspect(session) * frame.keptWidth / frame.keptHeight
+    }
 }
 
 /** A picture and where it goes in the game's room. */
@@ -159,7 +170,7 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
     val aspect = shownAspect(session)
     val lines = if (Console.current.drawnByGpu) Math.round(Console.current.frameHeight * frame.keptHeight) else frame.main.height
     fun fit(room: Size, aspect: Float, screens: Int = 1): Size = when {
-        session.aspect == AspectRatio.STRETCH && !session.isDs -> room
+        session.aspect == AspectRatio.STRETCH && !session.isDs && frame.widened <= 1f -> room
         session.integer -> whole(desktop.fit(room, aspect), (if (session.isDs) Console.current.frameHeight else lines) * screens)
         else -> desktop.fit(room, aspect)
     }
@@ -249,7 +260,8 @@ private fun RewindScreen(session: Session, choice: RewindChoice) {
         Canvas(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
             val screens = shot.picture.screens
             val room = Size(size.width, size.height / screens.size)
-            val each = fit(room, gameAspect(session))
+            val widened = screens[0].width.toFloat() / Console.current.frameWidth
+            val each = fit(room, if (widened > 1f && Console.current in listOf(Console.GBA, Console.SNES, Console.NES)) wideAspect(session, widened, screens[0].width.toFloat() / screens[0].height) else gameAspect(session))
             drawIntoCanvas { canvas -> screens.forEachIndexed { i, screen ->
                 val left = (room.width - each.width) / 2
                 val top = (size.height - each.height * screens.size) / 2 + each.height * i

@@ -32,8 +32,10 @@
 
 #define FRAME_W GBADUO_FRAME_W
 #define FRAME_H GBADUO_FRAME_H
-/* The largest picture the texture has room for: the uncropped 256x240 frame. */
-#define VIDEO_MAX_W FRAME_W
+/* The largest picture the texture has room for: the uncropped 256x240 frame, with Wide view. */
+/* Wide view (wide_ppu.c) can add this many columns. */
+#define WIDE_MAX 128
+#define VIDEO_MAX_W (FRAME_W + WIDE_MAX)
 #define VIDEO_MAX_H 240
 
 /* NES work RAM on the bus (see bus.h): 2 KB at 0x0000, mirrored up to 0x1FFF. */
@@ -75,6 +77,10 @@ struct LibretroApi {
     void (*unload_game)(void);
     void* (*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
+    /* Wide view: wide_ppu.c. */
+    int (*wide_set)(int, uint32_t);
+    int (*wide_left)(void);
+    const uint16_t* (*wide_row)(int);
 };
 
 struct CoreState {
@@ -83,6 +89,8 @@ struct CoreState {
     enum retro_pixel_format pixelFormat;
     uint32_t* video;              /* videoW x videoH, rows packed, RGBA8888; room for VIDEO_MAX_W x VIDEO_MAX_H */
     unsigned videoW, videoH;      /* the last frame's size */
+    unsigned wide;                /* the columns Wide view adds; 0 for off */
+    bool wideShown;               /* the last frame had something in them */
     uint8_t* rom;                 /* the ROM as loaded (iNES header included), for hashing */
     size_t romSize;
     uint32_t crc32;               /* of the ROM without its iNES header (the No-Intro CRC) */
@@ -254,13 +262,18 @@ static inline uint32_t pixel_at(const uint8_t* row, unsigned x) {
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     if (!data || !g.video || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
     /* 256x224 normally (overscan cropped); anything larger is clipped to the texture. */
-    unsigned outW = width < VIDEO_MAX_W ? width : VIDEO_MAX_W;
+    unsigned cols = width < FRAME_W ? width : FRAME_W;
     unsigned outH = height < VIDEO_MAX_H ? height : VIDEO_MAX_H;
+    unsigned outW = cols + g.wide, left = g.wide ? (unsigned) g.api.wide_left() : 0;
     const uint8_t* base = (const uint8_t*) data;
+    g.wideShown = false;
     for (unsigned y = 0; y < outH; y++) {
         uint32_t* out = g.video + (size_t) y * outW;
         const uint8_t* line = base + (size_t) y * pitch;
-        for (unsigned x = 0; x < outW; x++) out[x] = pixel_at(line, x);
+        const uint8_t* beside = g.wide ? (const uint8_t*) g.api.wide_row((int) (y + (VIDEO_MAX_H - outH) / 2)) : NULL;
+        for (unsigned x = 0; x < cols; x++) out[left + x] = pixel_at(line, x);
+        for (unsigned x = 0; x < g.wide; x++) out[x < left ? x : cols + x] = beside ? pixel_at(beside, x) : 0xFF000000u;
+        if (beside) g.wideShown = true;
     }
     g.videoW = outW;
     g.videoH = outH;
@@ -350,6 +363,9 @@ static bool open_core(struct LibretroApi* api) {
     SYM(unload_game, "retro_unload_game");
     SYM(get_memory_data, "retro_get_memory_data");
     SYM(get_memory_size, "retro_get_memory_size");
+    SYM(wide_set, "retro_vdp_wide_set");
+    SYM(wide_left, "retro_vdp_wide_left");
+    SYM(wide_row, "retro_vdp_wide_row");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -622,7 +638,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_videoBuffer(JNIEnv* env, jobject thiz) {
     return (*env)->NewDirectByteBuffer(env, g.video, (jlong) VIDEO_MAX_W * VIDEO_MAX_H * 4);
 }
 
-/* The size of the frame now in videoBuffer: 256x224. */
+/* The size of the frame now in videoBuffer: 256x224, wider with Wide view. */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_frameWidth(JNIEnv* env, jobject thiz) {
     return g.loaded ? (jint) g.videoW : 0;
@@ -633,10 +649,14 @@ Java_com_khumam_gbaduo_emu_NativeCore_frameHeight(JNIEnv* env, jobject thiz) {
     return g.loaded ? (jint) g.videoH : 0;
 }
 
-/* Wide view needs a GBA pack's world map: the NES picture always stays its own size. */
+/* Wide view, [width] columns across, for the games wide_ppu.c knows: the others stay as they are. */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_setWide(JNIEnv* env, jobject thiz, jint width, jint height) {
-    return g.loaded ? FRAME_W : 0;
+    if (!g.loaded) return 0;
+    int columns = width - FRAME_W;
+    g.wide = (unsigned) g.api.wide_set(columns < 0 ? 0 : columns > WIDE_MAX ? WIDE_MAX : columns, g.crc32);
+    g.wideShown = false;
+    return (jint) (FRAME_W + g.wide);
 }
 
 JNIEXPORT void JNICALL
@@ -649,7 +669,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_wideCoverage(JNIEnv* env, jobject thiz) {
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_wideShown(JNIEnv* env, jobject thiz) {
-    return JNI_FALSE;
+    return g.loaded && g.wideShown;
 }
 
 JNIEXPORT jfloat JNICALL
@@ -659,7 +679,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_wideMatch(JNIEnv* env, jobject thiz) {
 
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoWidth(JNIEnv* env, jobject thiz) {
-    return g.loaded ? FRAME_W : 0;
+    return g.loaded ? (jint) (FRAME_W + g.wide) : 0;
 }
 
 JNIEXPORT jint JNICALL

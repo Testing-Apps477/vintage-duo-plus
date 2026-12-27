@@ -102,6 +102,11 @@ class Emulator(
     @Volatile var writeAccess = WriteAccess.NONE
     @Volatile var writePermission = WritePermission.NONE
     @Volatile var wideMode = WideMode.OFF
+    /** The companion leaves the game's window to the game. */
+    @Volatile var wideFits = false
+    /** Wide view can show this game: a GBA pack that knows its world, or a SNES or NES game that the core knows. */
+    var canWiden by mutableStateOf(false)
+        private set
     /** The room the game's picture has on screen, in pixels, for Wide view. */
     @Volatile var room = WideSize(0, 0)
 
@@ -235,6 +240,7 @@ class Emulator(
             startRewind()
             cheats.request(cheatStore.load().active())
             loadScripts()
+            canWiden = wideHook || (console == Console.SNES || console == Console.NES) && NativeCore.setWide(WideView.TV_MAX_WIDTH, console.frameHeight) > console.frameWidth
             play(speaker)
             if (AutoState.save(context) && !hardcore) writeState(statePath(AUTO))
         } finally {
@@ -441,7 +447,7 @@ class Emulator(
             return Frame(top, NativeCore.screenBuffer(1)?.let { Picture.of(it, width, height) })
         }
         val pixels = NativeCore.videoBuffer() ?: return null
-        if (console != Console.N64) return Picture.of(pixels, width, height)?.let { Frame(it) }
+        if (console != Console.N64) return Picture.of(pixels, width, height)?.let { Frame(it, widened = if (canWiden) NativeCore.videoWidth().toFloat() / console.frameWidth else 1f) }
         return Picture.of(pixels, width, height, border)?.let { Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height) }
     }
 
@@ -488,10 +494,17 @@ class Emulator(
             ((width - WideView.FRAME_WIDTH) / 2).coerceAtLeast(0), ((height - WideView.FRAME_HEIGHT) / 2).coerceAtLeast(0), mayWrite(access))
     }
 
-    /** The size of picture the core should draw: wider while the pack can paint the world beside a GBA game's own. */
+    /** The size of picture the core should draw: wider while there is a world to show beside the game's own, and room for it. */
     private fun applyWide() {
-        if (!wideHook) return
-        val target = WideView.wantedSize(wideMode, true, room.width, room.height, false)
+        if (!canWiden) return
+        val mode = if (wideFits) wideMode else WideMode.OFF
+        if (console == Console.SNES || console == Console.NES) {
+            val wanted = WideSize(if (mode == WideMode.OFF) console.frameWidth else WideView.tvWidthFor(room.width, room.height), console.frameHeight)
+            if (wanted != wideShown) NativeCore.setWide(wanted.width, wanted.height)
+            wideShown = wanted
+            return
+        }
+        val target = WideView.wantedSize(mode, true, room.width, room.height, false)
         if (target == WideView.OFF) wideFallback.reset()
         else wideFallback.step(NativeCore.wideShown(), NativeCore.wideCoverage(), NativeCore.wideMatch())
         if (target != wideProbed) {
