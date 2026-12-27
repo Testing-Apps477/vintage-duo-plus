@@ -142,6 +142,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         CompanionPlace.AUTO -> if (tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
         else -> at
     }
+    /** The companion is in the game's window, so a picture wider than the console's own would leave too little for both. */
+    val companionTakesRoom get() = arrangement == CompanionPlace.BESIDE || arrangement == CompanionPlace.BELOW
     /** Only the game on a tall window: drawn sideways, the way to fill a tablet that is turned while it streams. */
     val sideways get() = hasPack && tall && !companionShown && !isDs
 
@@ -303,8 +305,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** The player's choice for this game: its widescreen code, which is on unless turned off, or only the shape for a game without one. */
     private var wideCode by mutableStateOf(emulator.settings.getString("widescreen") != "off")
     private var wideShape by mutableStateOf(emulator.settings.getString("widescreen_shape") == "on")
-    /** Whether the game should draw 16:9. Beside the companion there is no room for it, so the code comes out for that long. */
-    val wide get() = if (emulator.hasWidescreen) wideCode && arrangement != CompanionPlace.BESIDE else wideShape && console == Console.N64
+    /** Whether the game should draw 16:9. While the companion takes room, the code comes out. */
+    val wide get() = if (emulator.hasWidescreen) wideCode && !companionTakesRoom else wideShape && console == Console.N64
     /** Whether the picture is shown at 16:9. */
     var wideShown by mutableStateOf(false)
         private set
@@ -324,7 +326,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         say(when {
             !wideCode -> "Widescreen is off."
             wide -> "Widescreen is on."
-            else -> "Widescreen is on, and shows when the companion isn't beside the game."
+            else -> "Widescreen is on, and shows when the companion is put away."
         })
         close()
     }
