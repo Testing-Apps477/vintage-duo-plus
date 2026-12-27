@@ -437,7 +437,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
         if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { openCheats(::openMain) })
         if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
-        add("Controller, keys and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
+        add("Controller and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
         add("Window and full screen" to { openWindow() })
         if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
         add("Exit game" to { onQuit() })
