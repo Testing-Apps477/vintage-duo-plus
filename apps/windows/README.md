@@ -87,8 +87,8 @@ works in hardcore mode too: it isn't a cheat.
 The emulator's 3D chip projects the view at 3/4 of its width, and hearts, text, menus and sprites are drawn at 3/4 too, so
 they keep their shape (`apps/vintage/swancore/overlay/src/core/wide_scene.cpp`). It tells the two apart by where the chip
 projected something. Movies, 2D games and rooms painted on the disc stay 4:3, and the picture changes by itself when the
-scene does. The sky behind a scene fills the whole width. Things a game leaves out because a 4:3 screen wouldn't show them
-can still appear late at the sides.
+scene does. A flat sky behind a scene isn't stretched: it goes on at both sides as in a mirror. Things a game leaves out
+because a 4:3 screen wouldn't show them can still appear late at the sides.
 
 ## Achievement sounds
 

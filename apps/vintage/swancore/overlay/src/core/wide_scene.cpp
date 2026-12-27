@@ -34,6 +34,7 @@ void WideScene::Reset()
   m_since_flip = 0;
   m_without = 0;
   m_scene_shapes = 0;
+  m_behind = 0;
   m_last_was_scene = false;
   m_on_top_next.clear();
   m_started = true;
@@ -63,6 +64,8 @@ void WideScene::NewPicture()
     m_picture = 1;
   m_last_scene_shapes = m_scene_shapes;
   m_scene_shapes = 0;
+  m_last_behind = m_behind;
+  m_behind = 0;
   m_on_top.swap(m_on_top_next);
   m_on_top_next.clear();
   std::sort(m_on_top.begin(), m_on_top.end());
@@ -194,7 +197,7 @@ void WideScene::SetArea(const Rect& area, int32_t offset_x)
   {
     m_buffer = area;
   }
-  else if (area.left < m_buffer.left || area.right > m_buffer.right)
+  else if (area.left < m_buffer.left || area.right > m_buffer.right || area.top < m_buffer.top || area.bottom > m_buffer.bottom)
   {
     m_on_screen = false;
   }
@@ -203,6 +206,7 @@ void WideScene::SetArea(const Rect& area, int32_t offset_x)
   {
     // One player's half of the screen, with a view and a middle of its own.
     m_centre = static_cast<float>(area.left + area.right) * 0.5f;
+    m_view_width = static_cast<float>(width);
     return;
   }
   else
@@ -210,6 +214,7 @@ void WideScene::SetArea(const Rect& area, int32_t offset_x)
     m_window = true;
   }
   m_centre = static_cast<float>(m_buffer.left + m_buffer.right) * 0.5f;
+  m_view_width = static_cast<float>(m_buffer.Width());
 }
 
 WideScene::Rect WideScene::GetScissor(const Rect& area) const
@@ -219,8 +224,13 @@ WideScene::Rect WideScene::GetScissor(const Rect& area) const
 
   const Squeeze squeeze{m_centre, true};
   Rect out = area;
-  out.left = std::min(area.left, static_cast<int32_t>(std::floor(squeeze(static_cast<float>(area.left)))));
-  out.right = std::max(area.right, static_cast<int32_t>(std::ceil(squeeze(static_cast<float>(area.right)))));
+  out.left = static_cast<int32_t>(std::floor(squeeze(static_cast<float>(area.left))));
+  out.right = static_cast<int32_t>(std::ceil(squeeze(static_cast<float>(area.right))));
+  if (m_window_scene)
+  {
+    out.left = std::min(area.left, out.left);
+    out.right = std::max(area.right, out.right);
+  }
   return out;
 }
 
@@ -275,10 +285,44 @@ bool WideScene::IsBillboard(const Shape& shape, uint64_t place) const
          IsProjected(middle, *bottom - offset_y);
 }
 
-WideScene::Squeeze WideScene::Draw(const Shape& shape)
+bool WideScene::FindPicture(const Rect& texture, float* centre) const
 {
+  if (texture.Width() <= 0 || texture.Height() <= 0)
+    return false;
+
+  const int32_t x = ((texture.left + texture.right) / 2) & (VRAM_W - 1), y = ((texture.top + texture.bottom) / 2) & (VRAM_H - 1);
+  const Cell what = m_cells[y / CELL * COLUMNS + x / CELL];
+  if (what != Cell::FlatWide && what != Cell::SceneWide)
+    return false;
+
+  for (const Rect& picture : {m_buffer, m_display})
+  {
+    if (x >= picture.left && x < picture.right && y >= picture.top && y < picture.bottom)
+    {
+      *centre = static_cast<float>(picture.left + picture.right) * 0.5f;
+      return true;
+    }
+  }
+  return false;
+}
+
+WideScene::Squeeze WideScene::Draw(const Shape& shape, bool* clip_changed)
+{
+  *clip_changed = false;
   if (!m_on_screen)
+  {
+    // A texture is made here now, whatever it was before.
+    if (shape.solid)
+    {
+      const auto [left, right] = std::minmax_element(shape.x, shape.x + shape.corners);
+      const auto [top, bottom] = std::minmax_element(shape.y, shape.y + shape.corners);
+      const Rect drawn = {std::max(*left, m_area.left), std::max(*top, m_area.top), std::min(*right, m_area.right),
+                          std::min(*bottom, m_area.bottom)};
+      if (drawn.Width() > 0 && drawn.Height() > 0)
+        Mark(drawn, Cell::Flat);
+    }
     return {};
+  }
 
   uint32_t projected = 0;
   if (!shape.sprite)
@@ -304,11 +348,29 @@ WideScene::Squeeze WideScene::Draw(const Shape& shape)
   Squeeze squeeze;
   if (m_wide && !scene)
   {
-    // Fades, plain backgrounds and black bars cover the whole width, and so does the sky behind a scene.
+    // Fades, plain backgrounds and black bars cover the whole width. So does the sky behind a scene, or anything else that
+    // fills the picture there: it keeps its shape, and goes on at the sides as in a mirror.
     const int32_t slack = m_buffer.Width() / 32;
-    const bool covers = !shape.textured && *left <= m_area.left + slack && *right >= m_area.right - slack;
-    const bool sky = m_scene_shapes == 0 && m_last_scene_shapes != 0 && m_surrounds && !WasOnTop(place);
-    squeeze.on = !covers && !sky;
+    const bool covers = !m_window && !shape.textured && *left <= m_area.left + slack && *right >= m_area.right - slack;
+    const bool fills = m_last_behind * 10 >= static_cast<int64_t>(m_display.Width()) * m_display.Height() * 6;
+    squeeze.on = !covers;
+    squeeze.mirrored = !covers && !m_window && m_scene_shapes == 0 && m_last_scene_shapes != 0 && (m_surrounds || fills) &&
+                       !WasOnTop(place);
+    squeeze.left = m_centre - m_view_width * 0.375f;
+    squeeze.right = m_centre + m_view_width * 0.375f;
+    squeeze.side = m_view_width * 0.125f;
+
+    // Blurs and glows are drawn with the picture itself as a texture. Where it goes back to the same place, or the last
+    // picture does, all of it fits as it is.
+    if (squeeze.on && FindPicture(shape.texture, &squeeze.picture_centre))
+    {
+      const float from = static_cast<float>(shape.texture.left + shape.texture.right) * 0.5f - squeeze.picture_centre;
+      const float to = static_cast<float>(*left + *right) * 0.5f - m_centre;
+      const bool same_place = std::abs(to - from) <= CELL && std::abs((*right - *left) - shape.texture.Width()) <= CELL;
+      squeeze.on = !same_place;
+      squeeze.picture = !same_place;
+      squeeze.mirrored = squeeze.mirrored && !same_place;
+    }
     squeeze.centre = billboard ? static_cast<float>(*left + *right) * 0.5f : m_centre;
   }
 
@@ -323,12 +385,25 @@ WideScene::Squeeze WideScene::Draw(const Shape& shape)
   }
   m_last_was_scene = scene || billboard;
 
+  if (m_scene_shapes == 0)
+  {
+    const int64_t width = std::min(*right, m_area.right) - std::max(*left, m_area.left);
+    const int64_t height = std::min(*bottom, m_area.bottom) - std::max(*top, m_area.top);
+    if (width > 0 && height > 0)
+      m_behind += width * height;
+  }
+  if (m_window && m_window_scene != m_last_was_scene)
+  {
+    m_window_scene = m_last_was_scene;
+    *clip_changed = m_wide;
+  }
+
   if (shape.solid)
   {
     const Cell what = scene ? (m_wide ? Cell::SceneWide : Cell::Scene) : (m_wide ? Cell::FlatWide : Cell::Flat);
     float x[4];
     for (uint32_t i = 0; i < shape.corners; i++)
-      x[i] = squeeze(static_cast<float>(shape.x[i]));
+      x[i] = squeeze.mirrored ? static_cast<float>(shape.x[i]) : squeeze(static_cast<float>(shape.x[i]));
     if (shape.corners >= 3)
       MarkTriangle(x, shape.y, what);
     if (shape.corners == 4)

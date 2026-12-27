@@ -31,6 +31,8 @@ public:
     bool sprite; ///< a rectangle command: only its first corner was sent
     bool textured;
     bool solid; ///< hides what is behind it
+    /// What part of VRAM its texture is, when that may be a picture: empty if its colours come from a palette.
+    Rect texture = {};
   };
 
   /// What to do with the x of a shape's corners.
@@ -38,6 +40,12 @@ public:
   {
     float centre = 0.0f;
     bool on = false;
+    /// The sky behind a scene: what is between [left] and [right] shows, with its mirror image beside it, [side] wide.
+    bool mirrored = false;
+    float left = 0.0f, right = 0.0f, side = 0.0f;
+    /// The texture is part of a picture, which was squeezed about [picture_centre] when it was drawn.
+    bool picture = false;
+    float picture_centre = 0.0f;
     float operator()(float x) const { return on ? centre + (x - centre) * 0.75f : x; }
   };
 
@@ -61,12 +69,13 @@ public:
 
   /// Where the game draws from now on.
   void SetArea(const Rect& area, int32_t offset_x);
-  /// The part of VRAM that shapes may be drawn to, with room for what is squeezed out of a small window.
+  /// The part of VRAM that the shapes [Draw] was asked about last may be drawn to: a small window is squeezed with them.
   Rect GetScissor(const Rect& area) const;
 
   /// Before the first shape of a picture: the strips at both sides, when old pixels would stay there.
   bool TakeStaleSides(Rect* left, Rect* right);
-  Squeeze Draw(const Shape& shape);
+  /// How to draw a shape. [clip_changed]: [GetScissor] is another one from this shape on.
+  Squeeze Draw(const Shape& shape, bool* clip_changed);
 
   void Fill(int32_t x, int32_t y, int32_t width, int32_t height);
   void Upload(int32_t x, int32_t y, int32_t width, int32_t height);
@@ -95,6 +104,7 @@ private:
   bool IsProjected(int32_t x, int32_t y) const;
   bool IsProjected(uint32_t raw) const;
   bool WasOnTop(uint64_t place) const;
+  bool FindPicture(const Rect& texture, float* centre) const;
   bool IsBillboard(const Shape& shape, uint64_t place) const;
   void NewPicture();
   bool Decide(const Rect& display);
@@ -116,13 +126,18 @@ private:
   Rect m_buffer = {0, 0, 320, 240};
   Rect m_area = {0, 0, 320, 240};
   float m_centre = 160.0f;
+  float m_view_width = 320.0f; ///< of what [m_centre] is the middle of
   bool m_on_screen = false; ///< the drawing area is part of a picture, not a texture being made
   bool m_window = false;    ///< it is a small part of one
+  bool m_window_scene = false; ///< and the 3D scene is drawn there
 
   uint32_t m_since_flip = 0;  ///< in pictures sent to the screen
   uint32_t m_without = 0;     ///< the same, without much 3D
   uint32_t m_scene_shapes = 0;
   uint32_t m_last_scene_shapes = 0;
+  /// How much of a picture was drawn before the scene, in pixels: in the last one, and in this one so far.
+  int64_t m_last_behind = 0;
+  int64_t m_behind = 0;
   bool m_last_was_scene = false;
   /// The places of the flat shapes drawn after all of the scene (hearts and text): in the last picture, in order, and in this
   /// one so far.
