@@ -93,9 +93,10 @@ class Controls(private val console: Console?, private val pad: String? = null, p
     fun withHotkey(pressed: Int): List<Input> = inputs.filter { it.id in combined && on(it, pressed) }
     private fun on(input: Input, pressed: Int) = pressed and (buttons[input.id] ?: 0) != 0
 
-    /** "X · A button", "F5 · Back + RB". The keyboard is the same for every controller, so one with its own setup shows only its buttons. */
-    fun describe(input: Input): String =
-        listOfNotNull(keys[input.id]?.takeIf { pad == null }?.let(KeyEvent::getKeyText), buttons[input.id]?.let { (if (input.id in combined) "${name(hotkey!!)} + ${name(it)}" else Pad.name(it, kind)) }).joinToString(" · ").ifEmpty { "Not set" }
+    /** What an input is on, for the player: "A button", "Back + RB", or null. */
+    fun onPad(input: Input): String? = buttons[input.id]?.let { if (input.id in combined) "${name(hotkey!!)} + ${name(it)}" else Pad.name(it, kind) }
+    /** The keyboard is the same for every controller. */
+    fun onKeyboard(input: Input): String? = keys[input.id]?.let(KeyEvent::getKeyText)
     fun name(button: Int) = Pad.name(button, kind).removeSuffix(" button")
 
     /** A key has one job: the input that had it gets the old one of this. This and the next two return what else changed, to tell the player. */
@@ -308,18 +309,19 @@ class Controls(private val console: Console?, private val pad: String? = null, p
         else -> mapOf("menu" to Pad.LEFT_TRIGGER, "fast_forward" to Pad.RIGHT_TRIGGER, "rewind" to Pad.LEFT_STICK, "companion" to Pad.RIGHT_STICK)
     }
 
-    private companion object {
-        /** In the order the Hotkeys page has them. */
-        val PLAYER = listOf(Input.MENU, Input.CHEATS, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.FAST_FORWARD, Input.REWIND,
-            Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.SIXTY_FPS, Input.EXIT)
+    companion object {
         /** On a controller only with the hotkey button, so none happens by accident. */
         val HOTKEY_ONLY = setOf(Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.EXIT)
+
+        /** In the order the Hotkeys page has them. */
+        private val PLAYER = listOf(Input.MENU, Input.CHEATS, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.FAST_FORWARD, Input.REWIND,
+            Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.SIXTY_FPS, Input.EXIT)
         /** Buttons few consoles have: a setup for every console leaves them where they are. */
-        val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")
+        private val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")
         /** The inputs there were before setups said which ones they know. */
-        val FIRST = listOf("a", "b", "x", "y", "l", "r", "l2", "r2", "l3", "r3", "start", "select", "up", "down", "left", "right",
+        private val FIRST = listOf("a", "b", "x", "y", "l", "r", "l2", "r2", "l3", "r3", "start", "select", "up", "down", "left", "right",
             "stick_up", "stick_down", "stick_left", "stick_right", "menu", "fast_forward", "rewind", "companion", "save", "load")
-        val BUTTONS = listOf(
+        private val BUTTONS = listOf(
             Input("a", "A", GbaKeys.A), Input("b", "B", GbaKeys.B), Input("x", "X", GbaKeys.X), Input("y", "Y", GbaKeys.Y),
             Input("l", "L", GbaKeys.L), Input("r", "R", GbaKeys.R), Input("l2", "L2", GbaKeys.L2), Input("r2", "R2", GbaKeys.R2),
             Input("l3", "L3", GbaKeys.L3), Input("r3", "R3", GbaKeys.R3), Input("start", "Start", GbaKeys.START), Input("select", "Select", GbaKeys.SELECT),
