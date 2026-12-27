@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dpapi.h>
+#include <dwmapi.h>
 
 /** [data] sealed for this Windows account, or opened again; null when Windows can't. */
 JNIEXPORT jbyteArray JNICALL Java_desktop_Secrets_protect(JNIEnv* env, jobject self, jbyteArray data, jboolean seal) {
@@ -56,6 +57,21 @@ JNIEXPORT jboolean JNICALL Java_desktop_Clock_rest(JNIEnv* env, jobject self, jl
     }
     LARGE_INTEGER due = {.QuadPart = -(nanos / 100)};
     return timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE) && WaitForSingleObject(timer, INFINITE) == WAIT_OBJECT_0;
+}
+
+/** The screen's refreshes, as Windows puts the desktop together: [answer] gets one's length and how long ago one started, in ns. */
+JNIEXPORT jboolean JNICALL Java_desktop_Clock_screen(JNIEnv* env, jobject self, jlongArray answer) {
+    (void) self;
+    DWM_TIMING_INFO info = {.cbSize = sizeof info};
+    LARGE_INTEGER now, second;
+    if (FAILED(DwmGetCompositionTimingInfo(NULL, &info)) || !QueryPerformanceCounter(&now) || !QueryPerformanceFrequency(&second)) return JNI_FALSE;
+    if (!info.rateRefresh.uiNumerator || !info.rateRefresh.uiDenominator || !info.qpcVBlank) return JNI_FALSE;
+    jlong result[2] = {
+        (jlong) (1e9 * info.rateRefresh.uiDenominator / info.rateRefresh.uiNumerator),
+        (jlong) (1e9 * (double) (now.QuadPart - (LONGLONG) info.qpcVBlank) / (double) second.QuadPart),
+    };
+    (*env)->SetLongArrayRegion(env, answer, 0, 2, result);
+    return JNI_TRUE;
 }
 
 #define BEFORE L"VintageDuoPlacement"

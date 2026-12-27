@@ -17,6 +17,8 @@ class Speaker {
     private val samples = ShortArray(8192)
     private val bytes = ByteArray(samples.size * 2)
     var volume = 1f
+    /** How much longer than its own time each frame gets (ScreenStep): its sound lasts as long. */
+    var stretch = 1.0
 
     init {
         NativeCore.setAudioRate(RATE.toDouble())
@@ -42,7 +44,7 @@ class Speaker {
             // Never wait here: what doesn't fit is dropped.
             out.write(bytes, 0, minOf(frames * 4, out.available() / 4 * 4))
             val error = ((TARGET_FRAMES - queued).toDouble() / TARGET_FRAMES).coerceIn(-1.0, 1.0)
-            NativeCore.setAudioRate(RATE * (1 + error * MAX_NUDGE))
+            NativeCore.setAudioRate(RATE * stretch * (1 + error * MAX_NUDGE))
             if (frames * 2 < samples.size) return
         }
     }

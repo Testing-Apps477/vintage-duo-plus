@@ -140,11 +140,18 @@ class Emulator(
     private var pspSaves: PspSaves? = null
     private val border = BorderTrim()
     private val pacer = FramePacer()
+    private val step = ScreenStep()
+    private val pictures = PictureQueue(Frame::close)
 
     init { isDaemon = true; priority = MAX_PRIORITY }
 
     fun setUi(state: Map<String, Any?>) { ui = state; uiChanged = true; snapshotWanted = true }
     fun call(name: String, args: List<Any?>) { calls += name to args; snapshotWanted = true }
+    /** The window starts to draw [frame]. */
+    fun drawn(frame: Frame) {
+        if (frame.shownAt != 0L) step.drawn(System.nanoTime() - frame.shownAt)
+        frame.shownAt = 0
+    }
     fun requestSnapshot() { snapshotWanted = true }
 
     /** The player's answer to [onConsentNeeded]. The first yes saves a state to go back to before the pack's first change. */
@@ -384,7 +391,9 @@ class Emulator(
             val fast = fastForward && !hardcore && !back
             val frames = if (fast) fastForwardSpeed else 1
             val tempo = if (hardcore || back) 1.0 else speed
-            val pass = (frameNanos / tempo).toLong()
+            val wanted = (frameNanos / tempo).toLong()
+            val pass = step.pace(wanted)
+            speaker.stretch = pass.toDouble() / wanted
             applyWide()
             if (back) stepBack(speaker) else repeat(frames) { i ->
                 val held = keys
@@ -403,19 +412,23 @@ class Emulator(
             if (console == Console.N64 && framesRun == 300L) N64Settings.started(context)
             // A game at 20 or 30 fps shows each picture for several frames: the repeats aren't copied again.
             val serial = if (console.drawnByGpu) NativeCore.pictureSerial() else shownSerial + 1
-            val picture = if (serial != shownSerial || showNext) { shownSerial = serial; frame() } else null
-            Clock.sleepUntil(pacer.showAt(next, System.nanoTime(), pass))
+            if (serial != shownSerial || showNext) {
+                shownSerial = serial
+                frame()?.let { pictures.add(it, framesRun, if (console.drawnByGpu) NativeCore.pictureAge() else 0) }
+            }
+            val shown = pacer.showAt(next, System.nanoTime(), pass)
+            Clock.sleepUntil(shown)
             tellSnapshot() // together with the picture, so the window is drawn once for both
-            picture?.let(onFrame)
+            pictures.next(framesRun, all = showNext || fast || back)?.let { it.shownAt = shown; onFrame(it) }
             showNext = false
             if (pspSaves != null && framesRun % 120 == 0L) runCatching { pspSaves?.packWhenSettled() }
-            next += pass
-            // A frame that ran long is made up by the next ones, each of which still gets 4/5 of its time: as fast as they
-            // go, every hitch was followed by a burst that showed as the game speeding up. A long stall isn't made up.
+            next += pass + step.correction(shown)
+            // A frame that ran long is made up by the next ones, each of which still gets nearly all of its time: as
+            // fast as they go, every hitch was followed by a burst that showed as the game speeding up. A long stall isn't made up.
             val now = System.nanoTime()
             if (now <= next) Clock.sleepUntil(next)
             else if (now - next > pass * CATCH_UP_FRAMES) next = now
-            else Clock.sleepUntil(passStart + pass * 4 / 5)
+            else Clock.sleepUntil(passStart + FramePacer.shortest(pass))
         }
     }
 

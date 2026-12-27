@@ -241,6 +241,7 @@ private fun GamePicture(session: Session) {
         }
     }) {
         val frame = session.frame ?: return@Canvas
+        session.drawn(frame)
         drawIntoCanvas { canvas ->
             for (it in place(session, frame, size)) if (Finish.wanted(session)) Finish.draw(canvas.nativeCanvas, session, it.picture.image, it.at, sampling(it.picture, it.at))
             else canvas.nativeCanvas.drawImageRect(it.picture.image,

@@ -208,6 +208,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** Set by the window: how big one screen of the game is drawn, for the shader to draw it that size. */
     fun setDrawn(width: Int, height: Int) = shader.setSize(width, height)
 
+    fun drawn(frame: Frame) = emulator.drawn(frame)
+
     /** The emulation thread. */
     private val emulator = Emulator(
         game, pack,
