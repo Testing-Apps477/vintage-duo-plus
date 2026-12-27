@@ -62,8 +62,8 @@ places without a world, the picture is the game's own.
 - SNES: Super Mario World, Super Metroid, A Link to the Past and Secret of Mana. The console's own drawing code draws the sides
   (`apps/vintage/app/src/main/cpp/snes/wide_gfx.cpp`), and `wide_games.cpp` knows each game's map. The game never notices, so it
   works in hardcore mode too. Another game needs an entry in `wide_games.cpp`.
-- NES: Super Mario Bros. (`apps/vintage/app/src/main/cpp/nes/wide_ppu.c`). The console can't put sprites beside the screen, so
-  enemies come in where they always did.
+- NES: Super Mario Bros. and Zelda II, except its overworld (`apps/vintage/app/src/main/cpp/nes/wide_ppu.c`). The console
+  can't put sprites beside the screen, so enemies come in where they always did.
 
 ## N64 widescreen
 
