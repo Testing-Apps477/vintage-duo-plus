@@ -302,20 +302,21 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         }
     }
 
-    // ---- widescreen (N64)
+    // ---- widescreen (N64 and PS1)
 
-    /** The player's choice for this game: its widescreen code, which is on unless turned off, or only the shape for a game without one. */
+    /** The player's choice for this game: widescreen, which is on unless turned off, or only the shape for an N64 game without a code. */
     private var wideCode by mutableStateOf(emulator.settings.getString("widescreen") != "off")
     private var wideShape by mutableStateOf(emulator.settings.getString("widescreen_shape") == "on")
-    /** Whether the game should draw 16:9. While the companion takes room, the code comes out. */
+    /** Whether the game should draw 16:9. While the companion takes room, it is 4:3. */
     val wide get() = if (emulator.hasWidescreen) wideCode && !companionTakesRoom else wideShape && console == Console.N64
-    /** Whether the picture is shown at 16:9. */
+    /** Whether the picture is shown at 16:9. A PS1 picture says so itself ([Frame.wide]), as it changes with the scene. */
     var wideShown by mutableStateOf(false)
         private set
 
     suspend fun applyWide() {
         val next = wide
         emulator.widescreen = next
+        if (console == Console.PSX) return
         // The game's next pictures are already on their way in the old shape: 10 frames of them in Ocarina of Time, fewer in faster
         // games. It has yet to draw the last few, so their hearts and text can still change with them.
         val from = emulator.framesRun
@@ -330,7 +331,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         emulator.settings.put("widescreen", if (wideCode) "on" else "off")
         say(when {
             !wideCode -> "Widescreen is off."
-            wide -> "Widescreen is on."
+            wide -> if (console == Console.PSX) "Widescreen is on, and shows in 3D scenes." else "Widescreen is on."
             else -> "Widescreen is on, and shows when the companion is put away."
         })
         close()
@@ -428,9 +429,9 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             else -> Unit
         }
         add("Picture and shader" to { openPicture() })
-        if (console == Console.N64) {
-            if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
-            else add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
+        if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
+        else if (console == Console.N64) {
+            add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
         }
         if (emulator.canWiden) add("Wide view: ${if (emulator.wideMode == WideMode.OFF) "off" else "on"}" to ::openWideView)
         if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)

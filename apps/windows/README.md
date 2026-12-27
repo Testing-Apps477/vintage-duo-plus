@@ -78,6 +78,18 @@ The codes only widen the 3D view. Hearts, text and menus would come out stretche
 its width (`apps/vintage/n64core/jni/wide/Wide2D.h`): it keeps its shape and stays where a 4:3 screen has it. A room with a painted
 background is as wide as its painting, with black at the sides. A 2D sky behind the 3D view still fills the whole width.
 
+## PS1 widescreen
+
+3D games on SwanStation show more at the sides on a 16:9 picture, without a list of games. It is on for every game, off while
+the companion is beside or below the game, and can be turned off for a game with Widescreen in the menu. It needs Vulkan, and
+works in hardcore mode too: it isn't a cheat.
+
+The emulator's 3D chip projects the view at 3/4 of its width, and hearts, text, menus and sprites are drawn at 3/4 too, so
+they keep their shape (`apps/vintage/swancore/overlay/src/core/wide_scene.cpp`). It tells the two apart by where the chip
+projected something. Movies, 2D games and rooms painted on the disc stay 4:3, and the picture changes by itself when the
+scene does. A flat sky behind a scene isn't stretched: it goes on at both sides as in a mirror. Things a game leaves out
+because a 4:3 screen wouldn't show them can still appear late at the sides.
+
 ## Achievement sounds
 
 Settings > RetroAchievements takes an .mp3, .wav, .aiff or .au file for each. The .mp3 files are read by

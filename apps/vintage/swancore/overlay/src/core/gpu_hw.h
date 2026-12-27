@@ -44,6 +44,8 @@ protected:
                        MAX_VERTICES_FOR_RECTANGLE =
                          6 * (((MAX_PRIMITIVE_WIDTH + (TEXTURE_PAGE_WIDTH - 1)) / TEXTURE_PAGE_WIDTH) + 1u) *
                          (((MAX_PRIMITIVE_HEIGHT + (TEXTURE_PAGE_HEIGHT - 1)) / TEXTURE_PAGE_HEIGHT) + 1u);
+  /// For each vertex of a shape that MirrorSides cuts up: three parts of a triangle, with three triangles in each.
+  static constexpr uint32_t MAX_MIRRORED_VERTICES = 9;
 
   struct BatchVertex
   {
@@ -429,6 +431,8 @@ protected:
   void DispatchRenderCommand() override;
   void FlushRender() override;
 
+  /// The drawing area, for WideScene.
+  WideScene::Rect GetWideSceneArea() const;
   void CalcScissorRect(int* left, int* top, int* right, int* bottom);
 
   /// Computes the area affected by a VRAM transfer, including wrap-around of X.
@@ -443,6 +447,15 @@ protected:
   VRAMCopyUBOData GetVRAMCopyUBOData(uint32_t src_x, uint32_t src_y, uint32_t dst_x, uint32_t dst_y, uint32_t width, uint32_t height) const;
 
   /// Expands a line into two triangles.
+  /// How WideScene wants a line drawn; [sent0] and [sent1] are its ends as the game sent them.
+  WideScene::Squeeze SqueezeLine(int32_t x0, int32_t y0, uint32_t sent0, int32_t x1, int32_t y1, uint32_t sent1);
+  WideScene::Squeeze SqueezeShape(const WideScene::Shape& shape);
+  /// The part of VRAM a shape has as its texture, if it may be a picture.
+  WideScene::Rect GetPictureTexture(uint32_t min_u, uint32_t max_u, uint32_t min_v, uint32_t max_v) const;
+  /// Where [u] of such a texture is in a picture that was drawn squeezed.
+  uint16_t SqueezeTexture(const WideScene::Squeeze& squeeze, uint32_t u) const;
+  /// Cuts the triangles from [first_vertex] of the batch off at the sides, and adds their mirror image there.
+  void MirrorSides(const WideScene::Squeeze& squeeze, uint32_t first_vertex);
   void DrawLine(float x0, float y0, uint32_t col0, float x1, float y1, uint32_t col1, float depth);
 
   /// Handles quads with flipped texture coordinate directions.

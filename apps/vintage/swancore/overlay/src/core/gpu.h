@@ -6,6 +6,7 @@
 #include "gpu_types.h"
 #include "timers.h"
 #include "types.h"
+#include "wide_scene.h"
 #include <algorithm>
 #include <array>
 #include <deque>
@@ -245,6 +246,14 @@ protected:
   virtual void CopyVRAM(uint32_t src_x, uint32_t src_y, uint32_t dst_x, uint32_t dst_y, uint32_t width, uint32_t height);
   virtual void DispatchRenderCommand();
   virtual void FlushRender();
+  /// What is on the screen, for WideScene.
+  ALWAYS_INLINE WideScene::Rect GetWideSceneDisplay() const
+  {
+    return {m_crtc_state.display_vram_left, m_crtc_state.display_vram_top,
+            m_crtc_state.display_vram_left + m_crtc_state.display_vram_width,
+            m_crtc_state.display_vram_top + m_crtc_state.display_vram_height};
+  }
+
   virtual void ClearDisplay();
   virtual void UpdateDisplay();
 

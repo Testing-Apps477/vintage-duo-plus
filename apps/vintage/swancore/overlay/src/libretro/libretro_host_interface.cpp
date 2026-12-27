@@ -12,6 +12,7 @@
 #include "core/pad.h"
 #include "core/save_state_version.h"
 #include "core/scene_motion.h"
+#include "core/wide_scene.h"
 #include "core/system.h"
 #include "core/texture_replacements.h"
 #include "libretro_audio_stream.h"
@@ -260,6 +261,18 @@ extern "C" RETRO_API unsigned retro_scene_motion_serial(void)
 extern "C" RETRO_API const void* retro_scene_motion(int direction)
 {
   return g_scene_motion.GetMotion(direction);
+}
+
+// Not libretro: 3D games show more at the sides, for a 16:9 picture (see WideScene). Between frames; only with Vulkan.
+extern "C" RETRO_API void retro_widescreen_enable(bool enabled)
+{
+  g_wide_scene.SetWanted(enabled);
+}
+
+// Whether the picture that was just drawn is a 16:9 one.
+extern "C" RETRO_API bool retro_widescreen_shown(void)
+{
+  return g_wide_scene.IsShownWide();
 }
 
 RETRO_API void retro_set_input_state(retro_input_state_t f)
@@ -1023,6 +1036,7 @@ bool HostInterface::retro_unserialize(const void* data, size_t size)
 
   // What was drawn before the jump says nothing about what comes after it.
   g_scene_motion.Reset();
+  g_wide_scene.Reset();
 
   DiskControlInfo& info = m_disk_control_info;
   uint32_t selected_index = info.image_index;

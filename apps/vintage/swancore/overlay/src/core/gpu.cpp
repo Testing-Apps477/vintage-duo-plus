@@ -935,6 +935,8 @@ void GPU::CRTCTickEvent(TickCount ticks)
         // flush any pending draws and "scan out" the image
         FlushRender();
         UpdateDisplay();
+        if (g_wide_scene.Scan(GetWideSceneDisplay(), m_GPUSTAT.display_area_color_depth_24, IsDisplayDisabled()))
+          m_drawing_area_changed = true;
         System::FrameDone();
 
         // switch fields early. this is needed so we draw to the correct one.
@@ -1148,6 +1150,8 @@ void GPU::WriteGP1(uint32_t value)
         SynchronizeCRTC();
         m_crtc_state.regs.display_address_start = new_value;
         UpdateCRTCDisplayParameters();
+        if (g_wide_scene.Flip(GetWideSceneDisplay()))
+          m_drawing_area_changed = true;
       }
     }
     break;
