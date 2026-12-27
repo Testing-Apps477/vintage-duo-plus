@@ -65,4 +65,7 @@ bool gbaduo_can_change_code(void);
 /** After changing the game's own code in [gbaduo_ram]: the core drops what it had compiled from it. Between frames only. */
 void gbaduo_code_changed(uint32_t address, uint32_t bytes);
 
+/** Draws what the game draws flat (hearts, text, menus) narrower, to look right in a picture shown at 16:9. Between frames only. */
+void gbaduo_wide_2d(bool on);
+
 #endif

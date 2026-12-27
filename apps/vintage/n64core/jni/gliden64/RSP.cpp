@@ -3,6 +3,7 @@
 #include "DebugDump.h"
 #include "RSP.h"
 #include "FrameCamera.h"
+#include "Wide2D.h"
 #include "RDP.h"
 #include "N64.h"
 #include "uCodes/F3D.h"
@@ -161,6 +162,7 @@ void RSP_ProcessDList()
 
 		depthBufferList().setCleared(false);
 		FrameCamera_StartDList();
+		gbaduo_wide_2d_list++;
 
 		if (GBI.getMicrocodeType() == ZSortBOSS) {
 			RSP.PC[1] = *(u32*)&DMEM[0xff8];

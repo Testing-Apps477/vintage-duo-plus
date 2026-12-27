@@ -97,6 +97,7 @@ struct LibretroApi {
     uint32_t (*frame_changes)(void);    /* ours, in GLideN64 (may be missing): see FrameCamera.h */
     void (*cheat_undo)(unsigned);       /* ours (may be missing): see n64core/jni/cheats/CheatUndo.c */
     void (*code_changed)(uint32_t, uint32_t); /* the same */
+    void (*wide_2d)(int);               /* the same: see Wide2D.h */
 };
 
 struct Gl {
@@ -733,6 +734,7 @@ static bool open_core(struct LibretroApi* api) {
     *(void**) (&api->frame_changes) = dlsym(api->handle, "retro_gbaduo_frame_changes");
     *(void**) (&api->cheat_undo) = dlsym(api->handle, "retro_gbaduo_cheat_undo");
     *(void**) (&api->code_changed) = dlsym(api->handle, "retro_gbaduo_code_changed");
+    *(void**) (&api->wide_2d) = dlsym(api->handle, "retro_gbaduo_wide_2d");
 #undef SYM
     if (api->api_version() != RETRO_API_VERSION) {
         LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
@@ -932,6 +934,10 @@ bool gbaduo_can_change_code(void) {
 
 void gbaduo_code_changed(uint32_t address, uint32_t bytes) {
     if (g.loaded && g.api.code_changed) g.api.code_changed(address, bytes);
+}
+
+void gbaduo_wide_2d(bool on) {
+    if (g.loaded && g.api.wide_2d) g.api.wide_2d(on);
 }
 
 /* ---- bus.h backend ------------------------------------------------------------------------- */
