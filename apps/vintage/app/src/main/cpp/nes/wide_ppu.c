@@ -12,6 +12,7 @@
  */
 
 #include "fceu-types.h"
+#include "fceu.h"
 #include "x6502.h"
 #include "cart.h"
 
