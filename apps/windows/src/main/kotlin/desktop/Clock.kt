@@ -60,12 +60,17 @@ class FramePacer {
 }
 
 /**
- * Keeps the game in step with a screen of 60 or 120 Hz, as RetroArch does. A game at 60.0 fps on a screen at 59.95 drifts
+ * Keeps the game in step with a screen of 60, 120, 180 or 240 Hz, as RetroArch does. A game at 60.0 fps on a screen at 59.95 drifts
  * past the moment the screen takes its next picture, and around that moment pictures are skipped and shown twice. So the
  * game goes at the screen's own pace (at most [MOST] faster or slower) and its pictures keep their distance from that moment.
  */
 class ScreenStep(private val refresh: () -> Refresh? = Clock::refresh) {
     private var now: Refresh? = null
+    /** From a picture being shown until the window starts to be drawn with it. */
+    @Volatile private var delay = 1_000_000L
+
+    /** The window's thread: it starts to draw a picture that was shown [nanos] ago. */
+    fun drawn(nanos: Long) { delay += (nanos - delay).coerceIn(-DELAY_STEP, DELAY_STEP) }
 
     /** The time a frame of [length] gets on this screen: [length] itself when the two don't go together. */
     fun pace(length: Long): Long {
@@ -77,19 +82,21 @@ class ScreenStep(private val refresh: () -> Refresh? = Clock::refresh) {
         return length
     }
 
-    /** What to add to the next frame's start for pictures shown like the one at [shown] to come just after a refresh starts. */
+    /** What to add to the next frame's start for pictures shown like the one at [shown] to be ready halfway between two refreshes. */
     fun correction(shown: Long): Long {
         val screen = now ?: return 0
-        var off = Math.floorMod(shown - screen.started - AFTER, screen.length)
+        var off = Math.floorMod(shown + delay + DRAWING - screen.started - screen.length / 2, screen.length)
         if (off > screen.length / 2) off -= screen.length
         return (-off / 10).coerceIn(-STEP, STEP)
     }
 
     private companion object {
         const val MOST = 0.006
-        /** On a faster screen drawing the window takes about a refresh, so there is no safe distance to keep. */
-        const val SHORTEST = 6_000_000L
-        const val AFTER = 2_000_000L
+        /** On a faster screen the time to draw the window isn't known well enough to stay clear of the refreshes. */
+        const val SHORTEST = 4_000_000L
+        /** Roughly what the graphics card needs to draw the window. */
+        const val DRAWING = 1_500_000L
+        const val DELAY_STEP = 50_000L
         /** Too small to see. */
         const val STEP = 100_000L
     }

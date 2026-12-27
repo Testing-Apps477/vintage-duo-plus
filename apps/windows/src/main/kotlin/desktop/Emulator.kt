@@ -147,6 +147,11 @@ class Emulator(
 
     fun setUi(state: Map<String, Any?>) { ui = state; uiChanged = true; snapshotWanted = true }
     fun call(name: String, args: List<Any?>) { calls += name to args; snapshotWanted = true }
+    /** The window starts to draw [frame]. */
+    fun drawn(frame: Frame) {
+        if (frame.shownAt != 0L) step.drawn(System.nanoTime() - frame.shownAt)
+        frame.shownAt = 0
+    }
     fun requestSnapshot() { snapshotWanted = true }
 
     /** The player's answer to [onConsentNeeded]. The first yes saves a state to go back to before the pack's first change. */
@@ -413,7 +418,7 @@ class Emulator(
             val shown = pacer.showAt(next, System.nanoTime(), pass)
             Clock.sleepUntil(shown)
             tellSnapshot() // together with the picture, so the window is drawn once for both
-            pictures.next(framesRun, all = showNext || fast || back)?.let(onFrame)
+            pictures.next(framesRun, all = showNext || fast || back)?.let { it.shownAt = shown; onFrame(it) }
             showNext = false
             if (pspSaves != null && framesRun % 120 == 0L) runCatching { pspSaves?.packWhenSettled() }
             next += pass + step.correction(shown)
