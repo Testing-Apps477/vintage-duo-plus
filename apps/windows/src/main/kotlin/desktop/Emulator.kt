@@ -95,6 +95,8 @@ class Emulator(
         private set
     /** Whether that code is in the game. */
     @Volatile var widescreen = false
+    /** Whether what the game draws flat comes out in shape for 16:9. */
+    @Volatile var wideFlat = false
 
     // The pack
     @Volatile var writeAccess = WriteAccess.NONE
@@ -387,7 +389,7 @@ class Emulator(
                 val held = keys
                 val sent = if (buttons.active) buttons.keys(held) else navigator?.keys(held) ?: held
                 if (i < frames - 1 && rewinder?.pictures != true && (console == Console.NDS || console.drawnByGpu)) NativeCore.skipNextReadback()
-                if (hasWidescreen) WidescreenNative.service(widescreen)
+                serviceWide()
                 NativeCore.runFrame(sent)
                 framesRun++
                 runGameScript()
@@ -416,11 +418,17 @@ class Emulator(
         }
     }
 
+    private fun serviceWide() {
+        if (!hasWidescreen) return
+        WidescreenNative.service(widescreen)
+        WidescreenNative.flat(wideFlat)
+    }
+
     private fun stepBack(speaker: Speaker) {
         val step = rewinder?.stepBack() ?: return
         if (rewinder?.pictures == true || step == Rewinder.EMPTY || step == Rewinder.HOLD) return
         // The loaded moment has no picture of its own: the frame after it does.
-        if (hasWidescreen) WidescreenNative.service(widescreen)
+        serviceWide()
         NativeCore.runFrame(0)
         framesRun++
         if (console == Console.PSX || console == Console.N64) {

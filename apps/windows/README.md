@@ -69,7 +69,12 @@ places without a world, the picture is the game's own.
 
 `src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one
 starts that way; Widescreen in the menu turns it off for that game. While the companion is beside or below the game, the
-code is out and the game is 4:3; it comes back when the companion is put away. The codes are never in a save state. Hardcore mode leaves them out.
+code is out and the game is 4:3; it comes back when the companion is put away. The codes are never in a save state. Hardcore
+mode leaves them out.
+
+The codes only widen the 3D view. Hearts, text and menus would come out stretched, so both renderers draw what is flat at 3/4 of
+its width (`apps/vintage/n64core/jni/wide/Wide2D.h`): it keeps its shape and stays where a 4:3 screen has it. A room with a painted
+background is as wide as its painting, with black at the sides. A 2D sky behind the 3D view still fills the whole width.
 
 ## Achievement sounds
 

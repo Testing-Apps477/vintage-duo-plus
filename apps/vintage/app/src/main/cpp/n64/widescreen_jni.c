@@ -16,6 +16,12 @@ Java_com_khumam_gbaduo_n64_WidescreenNative_set(JNIEnv* env, jobject thiz, jintA
 
 /* Emu thread, before every frame. */
 JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_n64_WidescreenNative_flat(JNIEnv* env, jobject thiz, jboolean narrow) {
+    gbaduo_wide_2d(narrow);
+}
+
+/* The same. */
+JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_n64_WidescreenNative_service(JNIEnv* env, jobject thiz, jboolean on) {
     size_t size = 0;
     void* ram = gbaduo_can_change_code() ? gbaduo_ram(&size) : NULL;

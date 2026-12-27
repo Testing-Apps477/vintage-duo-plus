@@ -32,12 +32,19 @@ GLLIB := -lGLESv3
 
 include $(ROOT_DIR)/Makefile.common
 
-# Our copies of three GLideN64 files, each with one or two calls added for the frame smoother's camera (see
-# gliden64/FrameCamera.h: it only reads what the renderer already has). Copied from the pinned core, so keep them in
+# Our copies of some GLideN64 files: three with one or two calls added for the frame smoother's camera (see
+# gliden64/FrameCamera.h: it only reads what the renderer already has), and GraphicsDrawer.cpp for widescreen. Copied from the pinned core, so keep them in
 # step when the core is updated.
 OUR_GLIDEN64 := $(LOCAL_PATH)/gliden64
-SOURCES_CXX  := $(filter-out $(VIDEODIR_GLIDEN64)/src/gSP.cpp $(VIDEODIR_GLIDEN64)/src/RSP.cpp $(VIDEODIR_GLIDEN64)/src/VI.cpp,$(SOURCES_CXX)) \
+SOURCES_CXX  := $(filter-out $(VIDEODIR_GLIDEN64)/src/gSP.cpp $(VIDEODIR_GLIDEN64)/src/RSP.cpp $(VIDEODIR_GLIDEN64)/src/VI.cpp \
+                  $(VIDEODIR_GLIDEN64)/src/GraphicsDrawer.cpp,$(SOURCES_CXX)) $(OUR_GLIDEN64)/GraphicsDrawer.cpp \
                 $(OUR_GLIDEN64)/gSP.cpp $(OUR_GLIDEN64)/RSP.cpp $(OUR_GLIDEN64)/VI.cpp $(OUR_GLIDEN64)/FrameCamera.cpp
+
+# Ours: what a game draws flat keeps its shape in N64 widescreen (see wide/Wide2D.h). Only the Windows app turns it on. Our
+# copy of ParaLLEl's rdp.cpp hands it the commands.
+OUR_WIDE     := $(LOCAL_PATH)/wide
+SOURCES_CXX  := $(filter-out %/mupen64plus-video-paraLLEl/rdp.cpp,$(SOURCES_CXX)) $(OUR_WIDE)/rdp.cpp $(OUR_WIDE)/Wide2D.cpp
+INCFLAGS     += -I$(OUR_WIDE) -I$(ROOT_DIR)/mupen64plus-video-paraLLEl
 
 # Ours: turning a cheat off while the game runs (see the file).
 SOURCES_C    += $(LOCAL_PATH)/cheats/CheatUndo.c

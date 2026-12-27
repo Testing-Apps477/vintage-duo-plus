@@ -8,6 +8,8 @@ object WidescreenNative {
     external fun set(lines: IntArray): Boolean
     /** Before every frame: the codes are in the game while [on]. */
     external fun service(on: Boolean)
+    /** What the game draws flat over the 3D view (hearts, text, menus) comes out [narrow], to look right in a 16:9 picture. */
+    external fun flat(narrow: Boolean)
 }
 
 /** The games there is a widescreen code for (widescreen.txt). They draw more of the world, not a stretched picture of it. */

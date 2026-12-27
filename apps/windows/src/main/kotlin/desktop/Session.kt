@@ -314,9 +314,12 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     suspend fun applyWide() {
         val next = wide
         emulator.widescreen = next
-        // The game's next pictures are already on their way in the old shape: 12 frames of them in Ocarina of Time, fewer in faster games.
+        // The game's next pictures are already on their way in the old shape: 10 frames of them in Ocarina of Time, fewer in faster
+        // games. It has yet to draw the last few, so their hearts and text can still change with them.
         val from = emulator.framesRun
-        while (emulator.hasWidescreen && emulator.framesRun < from + 10) delay(8)
+        while (emulator.hasWidescreen && emulator.framesRun < from + 4) delay(4)
+        emulator.wideFlat = next
+        while (emulator.hasWidescreen && emulator.framesRun < from + 10) delay(4)
         wideShown = next
     }
 
