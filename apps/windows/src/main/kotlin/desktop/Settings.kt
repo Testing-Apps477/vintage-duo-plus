@@ -161,6 +161,7 @@ class Settings(
         choice("Color correction", ColorCorrection.entries, ColorSettings.default(context), { it.displayName }, "Makes colors look as they did on the console's own screen.") { ColorSettings.setDefault(context, it) },
         choice("Aspect ratio", AspectRatio.entries, AspectSettings.default(context), { it.displayName }) { AspectSettings.setDefault(context, it) },
         toggle("Integer scaling", ScaleSettings.integer(context), "On: exact whole pixels, with bars", "Off: as big as fits") { ScaleSettings.setInteger(context, it) },
+        toggle("Skip repeated pictures", RepeatSettings.skip(context), "On: a 20 fps game shows 20 pictures a second. Best with Lossless Scaling", "Off: always one for every frame, about 60 a second") { RepeatSettings.set(context, it) },
         choice("Tilt-shift blur", TiltShift.entries, TiltShiftSettings.default(context), { it.displayName }, "Blurs the top and bottom of the picture, like a photo of a model.") { TiltShiftSettings.setDefault(context, it) },
         choice("Performance overlay", PerfOverlay.entries, PerfOverlaySettings.default(context), { it.displayName }) { PerfOverlaySettings.setDefault(context, it) },
     )

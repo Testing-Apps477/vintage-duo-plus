@@ -31,6 +31,7 @@ import com.khumam.gbaduo.emu.RewindPicture
 import com.khumam.gbaduo.emu.RewindSettings
 import com.khumam.gbaduo.emu.RewindShot
 import com.khumam.gbaduo.emu.ScaleSettings
+import com.khumam.gbaduo.emu.ShaderChoice
 import com.khumam.gbaduo.emu.TiltShiftSettings
 import com.khumam.gbaduo.emu.WideSize
 import com.khumam.gbaduo.n64.N64Settings
@@ -316,8 +317,13 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         Toast.show = ::say
     }
 
+    private fun chooseShader(choice: ShaderChoice) {
+        emulator.shaded = choice is ShaderChoice.Library
+        shader.choose(choice)
+    }
+
     fun start() {
-        shader.choose(Shaders.of(console))
+        chooseShader(Shaders.of(console))
         RetroAchievements.init(context)
         RetroAchievements.addGameListener(popups)
         RetroAchievements.addStateListener(popups::onState)
@@ -530,10 +536,10 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     private fun openPicture(row: Int = 0) {
         fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
         var at = row
-        val settings = Settings(::open, { readPicture(); openPicture(at) }, ::say)
+        val settings = Settings(::open, { readPicture(); emulator.skipRepeats = RepeatSettings.skip(context); openPicture(at) }, ::say)
         val hidden = listOfNotNull("Tilt-shift blur".takeIf { !show(QuickMenuItem.TILT) }, "Integer scaling".takeIf { !show(QuickMenuItem.SCALING) })
         val shaders = if (!show(QuickMenuItem.SHADER)) emptyList() else
-            listOf("Shader: ${Shaders.of(console).displayName}" to { ShaderMenu(console, ::open, { openPicture() }, ::say) { shader.choose(it) }.show() })
+            listOf("Shader: ${Shaders.of(console).displayName}" to { ShaderMenu(console, ::open, { openPicture() }, ::say, ::chooseShader).show() })
         val rows = shaders + settings.pictureRows().filter { it.title !in hidden }.mapIndexed { i, it -> "${it.title}: ${it.value}" to { at = shaders.size + i; it.pick() } }
         open(MenuPage("Picture", rows + ("Back" to ::openMain), row, ::openMain, "For every game."))
     }

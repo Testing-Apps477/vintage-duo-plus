@@ -76,6 +76,10 @@ class Emulator(
 
     @Volatile var keys = 0
     @Volatile var paused = false
+    /** Show a picture only when it differs from the last. */
+    @Volatile var skipRepeats = RepeatSettings.skip(AppFiles.context)
+    /** A shader draws the pictures. It may change from frame to frame by itself, so it gets the repeats of a 2D console too. */
+    @Volatile var shaded = false
     @Volatile var fastForward = false
     @Volatile var rewind = false
     @Volatile var ending = false
@@ -355,6 +359,8 @@ class Emulator(
         var silent = false
         var rewinding = false
         var shownSerial = -1
+        var age = 0
+        var lastLooks = 0L
         val navigator = CompanionCursorProfile.resolve(pack, game.gameCode, game.crc32)
             ?.let { FeMapCursorNavigator(NativeCore::rawRead8, NativeCore::rawRead16, NativeCore::rawRead32, it) }
         val buttons = CompanionButtonInput()
@@ -411,11 +417,18 @@ class Emulator(
                 companion()
             }
             if (console == Console.N64 && framesRun == 300L) N64Settings.started(context)
-            // A game at 20 or 30 fps shows each picture for several frames: the repeats aren't copied again.
+            // A game at 20 or 30 fps has each picture up for several frames. The repeats aren't shown again (RepeatSettings):
+            // the N64's and PSP's emulators often know one without looking, the rest are told by their pixels.
+            val skip = skipRepeats && (console.drawnByGpu || !shaded)
             val serial = if (console.drawnByGpu) NativeCore.pictureSerial() else shownSerial + 1
-            if (serial != shownSerial || showNext) {
+            if (serial != shownSerial) age = if (console.drawnByGpu) NativeCore.pictureAge() else 0
+            if (serial != shownSerial || showNext || !skip) {
                 shownSerial = serial
-                frame()?.let { pictures.add(it, framesRun, if (console.drawnByGpu) NativeCore.pictureAge() else 0) }
+                frame()?.let {
+                    val looks = if (skip) it.fingerprint() else 0
+                    if (skip && looks == lastLooks && !showNext) it.close() else pictures.add(it, framesRun, age)
+                    lastLooks = looks
+                }
             }
             val shown = pacer.showAt(next, System.nanoTime(), pass)
             Clock.sleepUntil(shown)

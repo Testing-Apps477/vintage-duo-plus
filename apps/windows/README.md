@@ -137,3 +137,6 @@ Game only: on a tall screen it is drawn sideways, filling the turned tablet. Sho
 3D consoles start at a high resolution here: DS at 6x, N64 at 1920 wide, PSP at 4x with 16x anisotropic filtering. Each
 has its picture settings in the menu. With two graphics cards the stronger one is used. Frame smoothing is left out on
 purpose: Lossless Scaling does that.
+
+A game at 20 fps shows 20 pictures a second: the ones that repeat the last are skipped, so Lossless Scaling only sees real
+frames. Skip repeated pictures in the picture settings turns that off.
