@@ -15,4 +15,6 @@ bool n64vk_frame(unsigned width, unsigned height);
 int n64vk_advance(bool copied);
 /* The picture on its way, into [out] (rows of [*w] pixels); false when there is none. */
 bool n64vk_take(uint32_t* out, unsigned maxW, unsigned maxH, unsigned* w, unsigned* h);
+/* Whether there is a picture on its way and it is done, waiting at most [nanos] for it. */
+bool n64vk_ready(uint64_t nanos);
 void n64vk_drop_pending(void);

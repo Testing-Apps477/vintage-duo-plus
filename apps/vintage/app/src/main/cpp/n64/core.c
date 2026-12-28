@@ -455,6 +455,34 @@ static void take_pending_wait(bool wait) {
 
 static void take_pending(void) { take_pending_wait(false); }
 
+#ifdef VDP_DESKTOP_GL
+/*
+ * A PC's GPU is mostly done with a frame a few milliseconds after the core: then its picture is taken in the same run,
+ * not with the next one, and shows a frame (17 ms) sooner after the button that caused it. When an older picture was taken
+ * in this run it would be skipped for that, which shows, so only after [SOON_STREAK] such frames in a row.
+ */
+#define SOON_NANOS 4000000ull
+#define SOON_STREAK 60
+static void take_soon(void) {
+    static int streak;
+    if (!g.readThisRun || g.skipReadback) return;
+    bool done;
+    if (g.vulkan) {
+        done = n64vk_ready(SOON_NANOS);
+    } else {
+        if (g_read.pendingCount == 0) return;
+        GLsync newest = g_read.fence[g_read.pending[g_read.pendingCount - 1]];
+        GLenum r = newest ? glClientWaitSync(newest, GL_SYNC_FLUSH_COMMANDS_BIT, SOON_NANOS) : GL_ALREADY_SIGNALED;
+        done = r == GL_ALREADY_SIGNALED || r == GL_CONDITION_SATISFIED;
+    }
+    streak = done ? streak + 1 : 0;
+    if (!done || (g.presented && streak < SOON_STREAK)) return;
+    streak = 0;
+    /* The GPU works in order: the ones before the newest are done as well. */
+    do take_pending(); while (!g.vulkan && g_read.pendingCount > 0);
+}
+#endif
+
 /* The frame the core just drew: starts its copy back from the GPU, and takes the newest one that is back. */
 static void read_frame(unsigned width, unsigned height) {
     if (!g.gl.fbo || !g.video) return;
@@ -1149,6 +1177,9 @@ Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint k
     g.api.run();
     /* A frame with no new picture: the one on its way is ready by now, show it. */
     if (!g.readThisRun) take_pending();
+#ifdef VDP_DESKTOP_GL
+    take_soon();
+#endif
     g.skipReadback = false;
     g.frameCounter++;
     if (++g.framesSinceFlush >= SAVE_FLUSH_FRAMES) {
