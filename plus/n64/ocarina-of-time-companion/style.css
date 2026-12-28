@@ -287,3 +287,6 @@ image { image-rendering: auto; }
 .pop-x { font-size: 15px; line-height: 18px; text-align: center; }
 .pop-b { position: absolute; left: 16px; bottom: 9px; width: 388px; flex-direction: row; justify-content: center; gap: 10px; }
 .b.popb { width: 180px; height: 32px; }
+
+/* the app's own buttons have room around their text, which leaves none for it in small ones */
+.b, .mk, .dmk, .floor, .tab { padding: 0; }

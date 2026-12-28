@@ -22,7 +22,7 @@ lives in [`apps/`](apps/).
 | [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
-| [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.0 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
+| [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.1 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
 | [Ocarina of Time guide](plus/windows/ocarina-of-time-guide/) (Windows) | N64 | 1.0.1 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
 
