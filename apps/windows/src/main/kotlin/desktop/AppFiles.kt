@@ -58,7 +58,7 @@ data class Game(val file: File, val title: String, val gameCode: String, val pla
     fun pack(): PackManifest? {
         val picked = AppFiles.assignments.get(file.name)
         if (picked == Packs.NONE) return null
-        return picked?.let(Packs::byId) ?: Packs.matching(this).firstOrNull()
+        return picked?.let(AppFiles.packs::byId) ?: Packs.matching(this).firstOrNull()
     }
 }
 

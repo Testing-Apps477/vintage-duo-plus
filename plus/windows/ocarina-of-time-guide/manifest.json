@@ -1,7 +1,7 @@
 {
   "id": "ocarina-of-time-guide",
   "name": "Ocarina of Time guide",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "BlazeRunner2019",
   "formatVersion": 3,
   "match": {
@@ -14,7 +14,6 @@
   "script": "main.lua",
   "guide": {
     "corner": { "layout": "corner.json", "width": 366, "height": 404 },
-    "warning": { "layout": "warning.json", "width": 366, "height": 128 },
-    "replaces": ["ocarina-of-time-companion"]
+    "warning": { "layout": "warning.json", "width": 366, "height": 128 }
   }
 }

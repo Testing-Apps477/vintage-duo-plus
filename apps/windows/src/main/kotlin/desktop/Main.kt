@@ -215,10 +215,11 @@ private fun play(rom: File, fullscreen: Boolean) {
     application {
         val session = remember {
             val pack = game.pack()
-            val guide = pack != null && GuideSpec.of(pack.id) != null
+            // A guide is over the game, and a second display leaves the window to the game alone.
+            val apart = pack != null && (GuideSpec.of(pack.id) != null || SecondDisplay().on && SecondDisplay.others(null).size > 1)
             // Upright with a companion below it, or as wide as the game alone. Each shape remembers its own size.
-            val beside = pack != null && !guide && Session.savedPlace() == CompanionPlace.BESIDE
-            val below = pack != null && !guide && Session.savedPlace().let { it == CompanionPlace.BELOW || it == CompanionPlace.AUTO }
+            val beside = pack != null && !apart && Session.savedPlace() == CompanionPlace.BESIDE
+            val below = pack != null && !apart && Session.savedPlace().let { it == CompanionPlace.BELOW || it == CompanionPlace.AUTO }
             val tallest = KeptWindow.bounds().height
             val window = when {
                 below -> KeptWindow("player.tall", DpSize((minOf(1000, tallest) * 0.62f).dp, minOf(1000, tallest).dp), fullscreen)
@@ -244,7 +245,7 @@ private fun play(rom: File, fullscreen: Boolean) {
             LaunchedEffect(Unit) { session.display = { window.graphicsConfiguration?.device } }
             PlayerScreen(session)
         }
-        session.guide?.OnDisplay(session.title)
+        session.second.Screen("${session.title}: companion", { session.useDisplay(false) }) { session.guide?.Whole() ?: Companion(session) }
         if (session.arrangement == CompanionPlace.WINDOW) {
             val beside = remember { KeptWindow("companion", DpSize(640.dp, 590.dp)) }
             Window({ session.choose(CompanionPlace.AUTO) }, beside.state, title = "${session.title}: companion", icon = icon) {

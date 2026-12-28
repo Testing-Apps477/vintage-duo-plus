@@ -61,7 +61,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
  */
 class Emulator(
     private val game: Game,
-    private val pack: PackManifest?,
+    /** [usePack] changes it. */
+    @Volatile private var pack: PackManifest?,
     private val onFrame: (Frame) -> Unit,
     private val onSnapshot: (Map<String, Any?>) -> Unit,
     private val onActionResult: (Any) -> Unit,
@@ -467,8 +468,25 @@ class Emulator(
         return Picture.of(pixels, width, height, border)?.let { Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height) }
     }
 
+    /** Another pack for the running game. */
+    fun usePack(next: PackManifest) = request {
+        LuaScript.unload()
+        NativeCore.unloadGameScript()
+        scriptActive = false
+        unsupported = null
+        frameHook = false
+        wideHook = false
+        consentAsked = false
+        calls.clear()
+        retained.clear()
+        snapshot = null
+        pack = next
+        loadScripts()
+        snapshotWanted = true
+    }
+
     private fun loadScripts() {
-        pack ?: return
+        val pack = pack ?: return
         val packDir = File(AppFiles.packsDir, pack.id)
         val code = NativeCore.gameCode()
         val variant = if (pack.variants.isEmpty()) null
@@ -534,7 +552,7 @@ class Emulator(
     }
 
     private fun companion() {
-        pack ?: return
+        val pack = pack ?: return
         val due = snapshotWanted
         if (due) {
             snapshotWanted = false

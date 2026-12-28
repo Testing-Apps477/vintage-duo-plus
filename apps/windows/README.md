@@ -54,16 +54,21 @@ The library and every menu work with a controller alone, with a keyboard on the 
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
 
+## Second display
+
+Second display in the menu puts the companion or the guide full screen on a display the game isn't on whenever there is one,
+and back with the game when it is gone. It takes taps and clicks there without taking the keyboard or the controller from the
+game. A tablet that streams the PC counts once Windows extends the desktop to it.
+
 ## Guides
 
 A guide is a companion pack that lies over the game instead of beside it, so the game keeps the whole window and its
-widescreen. Ocarina of Time has one (`plus/windows/ocarina-of-time-guide`) in place of its companion: the map with markers,
-the quest and the achievements that can be missed. F10 (the right stick's click) shows and hides it, F9 (Back in N64 games)
+widescreen. Ocarina of Time has one (`plus/windows/ocarina-of-time-guide`): the map with markers, the quest and the
+achievements that can be missed. It is what the game starts with; Companion or guide in the menu changes to the companion pack
+and back, also while playing. F10 (the right stick's click) shows and hides it, F9 (Back in N64 games)
 turns the page and F7 goes to the next marker or further down. Guide in the menu has its place, size and opacity.
 
-With Second display on, it fills a display the game isn't on, by touch or mouse and without taking the keyboard or the
-controller from the game, and comes back over the game when that display is gone. A tablet that streams the PC counts once
-Windows extends the desktop to it. Warnings about what can be missed, achievement popups and trackers stay with the game.
+Warnings about what can be missed, achievement popups and trackers stay with the game when the guide is on a second display.
 
 ## Wide view (GBA, SNES and NES)
 
