@@ -14,9 +14,30 @@ class Picture private constructor(val width: Int, val height: Int, private val b
     /** Where its RGBA8888 pixels are, until [close]. */
     val address: Long get() = bitmap.peekPixels()!!.addr
 
+    /** The same number for the same pixels, and in practice only for those. */
+    fun fingerprint(): Long {
+        val from = address
+        val longs = width.toLong() * height / 2
+        var a = width.toLong(); var b = height.toLong(); var c = 3L; var d = 4L
+        var i = 0L
+        while (i + 4 <= longs) { // four at a time: one after the other takes three times as long
+            val at = from + i * 8
+            a = (a xor unsafe.getLong(at)) * PRIME
+            b = (b xor unsafe.getLong(at + 8)) * PRIME
+            c = (c xor unsafe.getLong(at + 16)) * PRIME
+            d = (d xor unsafe.getLong(at + 24)) * PRIME
+            // Multiplying only carries upwards: without this the top bits would soon forget where they came from.
+            a = a xor (a ushr 32); b = b xor (b ushr 32); c = c xor (c ushr 32); d = d xor (d ushr 32)
+            i += 4
+        }
+        for (pixel in i * 2 until width.toLong() * height) a = (a xor unsafe.getInt(from + pixel * 4).toLong()) * PRIME
+        return ((a * 31 + b) * 31 + c) * 31 + d
+    }
+
     fun close() { image.close(); bitmap.close() }
 
     companion object {
+        private const val PRIME = -0x61c8864680b583ebL
         private val unsafe = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe").run { isAccessible = true; get(null) as sun.misc.Unsafe }
         @Suppress("DEPRECATION")
         private val addressOffset = unsafe.objectFieldOffset(Buffer::class.java.getDeclaredField("address"))
@@ -62,6 +83,10 @@ class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = 
             val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f, val wide: Boolean = false) {
     /** When the emulator showed it ([System.nanoTime]); 0 once the window has drawn it. */
     @Volatile var shownAt = 0L
+
+    /** The same number for a frame that looks the same. */
+    fun fingerprint(): Long =
+        listOf(main.fingerprint(), bottom?.fingerprint() ?: 0L, keptWidth, keptHeight, widened, wide).fold(7L) { all, it -> all * 31 + if (it is Long) it else it.hashCode().toLong() }
 
     fun close() { main.close(); bottom?.close() }
 }
