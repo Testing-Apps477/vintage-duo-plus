@@ -111,7 +111,7 @@ A box laid out as a centered row with default padding, a rounded background, and
 ## Zoom (maps)
 
 A `box` with `zoom` lets the player look closer: pinch to zoom, drag with one finger to pan (once zoomed in),
-and `+` / `-` buttons for the same thing. The box stays where it is and clips; its own background stays still;
+and `+` / `-` buttons for the same thing. On Windows the mouse wheel zooms too. The box stays where it is and clips; its own background stays still;
 everything inside it scales. Taps on what's inside still work (a pin, a room).
 
 ```json

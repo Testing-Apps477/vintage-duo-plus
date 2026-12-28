@@ -129,6 +129,9 @@ Beside, below or a window of its own can be chosen in the menu instead. With Apo
 turn on Artemis's virtual display and portrait resolution, and set its touchscreen mode to Absolute touch, so a tap is a
 click where the finger is.
 
+On the companion a finger works as on a tablet: sliding scrolls a list, which glides on when let go, and moves a map that is
+zoomed in. The mouse wheel zooms a map.
+
 A stream keeps the shape it started with. To turn the tablet for the game alone, press F10 or tap the game and choose
 Game only: on a tall screen it is drawn sideways, filling the turned tablet. Show companion brings both back.
 

@@ -16,7 +16,7 @@ val shared = listOf(
     "companion/{PackStore,PackStyles,RomVersion,ValuesReader,WideControl,WritePermissionControl}.kt",
     "companion/{PreparedCompanion,RetainedScriptSnapshot}.kt",
     "companion/{layout,style,tree}/*.kt",
-    "companion/ui/{CompanionPlatform,CompanionScreen,CssLayout,CssPainter,CssRasterGrid,DragDrop}.kt",
+    "companion/ui/{CompanionPlatform,CompanionScreen,CssLayout,CssPainter,CssRasterGrid,DragDrop,MouseTouch}.kt",
     "companion/{CompanionSettings,PackFingerprint}.kt",
     "artwork/{ArtworkHttp,ArtworkModels,ArtworkProvider,LibretroArtworkProvider}.kt",
     "emu/{Console,NativeCore,CursorProfile,CursorProfileParser,CompanionInput,FeMapCursorNavigator}.kt",
