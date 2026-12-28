@@ -360,6 +360,7 @@ class Emulator(
         var rewinding = false
         var shownSerial = -1
         var age = 0
+        var snapshotHeld = 0
         var lastLooks = 0L
         val navigator = CompanionCursorProfile.resolve(pack, game.gameCode, game.crc32)
             ?.let { FeMapCursorNavigator(NativeCore::rawRead8, NativeCore::rawRead16, NativeCore::rawRead32, it) }
@@ -432,8 +433,11 @@ class Emulator(
             }
             val shown = pacer.showAt(next, System.nanoTime(), pass)
             Clock.sleepUntil(shown)
-            tellSnapshot() // together with the picture, so the window is drawn once for both
-            pictures.next(framesRun, all = showNext || fast || back)?.let { it.shownAt = shown; onFrame(it) }
+            val picture = pictures.next(framesRun, all = showNext || fast || back)
+            // Together with a picture, so the window is drawn once for both: between two pictures of a 20 fps game it would be
+            // a frame of its own to Lossless Scaling.
+            if (snapshot != null && (picture != null || ++snapshotHeld > MOST_HELD)) { tellSnapshot(); snapshotHeld = 0 }
+            picture?.let { it.shownAt = shown; onFrame(it) }
             showNext = false
             if (pspSaves != null && framesRun % 120 == 0L) runCatching { pspSaves?.packWhenSettled() }
             next += pass + step.correction(shown)
@@ -601,6 +605,8 @@ class Emulator(
         const val AUTO = "auto"
 
         private const val CATCH_UP_FRAMES = 4
+        /** The frames the companion's news waits for a picture to go with. */
+        private const val MOST_HELD = 6
 
         /** The PSP's and N64's emulators need more than Java's own. */
         private const val STACK_BYTES = 16L shl 20

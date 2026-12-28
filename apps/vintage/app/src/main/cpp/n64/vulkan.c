@@ -335,6 +335,10 @@ bool n64vk_take(uint32_t* out, unsigned maxW, unsigned maxH, unsigned* w, unsign
     return true;
 }
 
+bool n64vk_ready(uint64_t nanos) {
+    return vk.pending >= 0 && vkWaitForFences(vk.device, 1, &vk.slot[vk.pending].fence, VK_TRUE, nanos) == VK_SUCCESS;
+}
+
 void n64vk_drop_pending(void) {
     vk.pending = -1;
 }
