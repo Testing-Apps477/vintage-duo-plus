@@ -222,20 +222,19 @@ display when there is one. The phone app doesn't read any of this. Add `guide` t
 ```json
 "guide": {
   "corner": { "layout": "corner.json", "width": 366, "height": 404 },
-  "warning": { "layout": "warning.json", "width": 366, "height": 128 },
-  "replaces": ["ocarina-of-time-companion"]
+  "warning": { "layout": "warning.json", "width": 366, "height": 128 }
 }
 ```
 
 - `corner`: the layout over the game and its size. The pack's own `layout` and `screen` are for the second display.
 - `warning` (optional): a panel by the corner, for things that can be missed. It shows while `update()` returns
   `warn = { show = true, ... }`, also when the guide is hidden or on the second display.
-- `replaces` (optional): packs that Windows leaves out while the guide is installed.
 - `update(ui)` returns `ready = true` with its values, or `ready = false`. `ui.view` is `"corner"` or `"screen"`: the values
   for the corner go in `c`, which is left out for the screen. `ui.earned` has the titles of the achievements the player has
   already, one on each line.
 - `actions.guideNext()` is the button for the next page, `actions.guideMore()` the one for the next marker or further down.
 
 A guide looks like the game's companion pack: the game's own colours, frames, icons and font, drawn from the player's copy.
+A game that has both a guide and a companion pack starts with the guide, and the menu changes between them.
 Put it in `plus/windows/<id>/` with its `.zip`, which the build puts in the program. It doesn't go in the catalog.
 [`plus/windows/ocarina-of-time-guide`](windows/ocarina-of-time-guide/) is made out of the companion pack by `make.py`.

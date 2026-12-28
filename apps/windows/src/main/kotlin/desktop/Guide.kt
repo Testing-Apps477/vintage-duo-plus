@@ -10,11 +10,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.WindowState
 import com.khumam.gbaduo.achievements.RetroAchievements
 import com.khumam.gbaduo.companion.Actions
 import com.khumam.gbaduo.companion.CompanionController
@@ -26,9 +22,6 @@ import com.khumam.gbaduo.companion.PreparedCompanion
 import com.khumam.gbaduo.companion.android.AndroidCompanionPlatform
 import com.khumam.gbaduo.companion.tree.CompanionTree
 import com.khumam.gbaduo.companion.ui.CompanionScreen
-import java.awt.GraphicsDevice
-import java.awt.GraphicsEnvironment
-import java.awt.Rectangle
 import java.io.File
 import org.json.JSONObject
 
@@ -44,8 +37,6 @@ class GuideSpec private constructor(json: JSONObject) {
 
     val corner = json.panel("corner")
     val warning = if (json.has("warning")) json.panel("warning") else null
-    /** The packs it is there instead of. */
-    val replaces: Set<String> = json.optJSONArray("replaces")?.map { it.toString() }?.toSet().orEmpty()
 
     companion object {
         /** Null for a pack that isn't a guide. */
@@ -61,7 +52,7 @@ enum class GuidePlace(val label: String, val across: Float, val down: Float) {
 }
 
 /** A guide while its game runs: over the game, or filling a display of its own. UI thread. */
-class Guide(private val pack: PackManifest, private val spec: GuideSpec, private val send: (Map<String, Any?>) -> Unit, call: (String, List<Any?>) -> Unit) {
+class Guide(private val pack: PackManifest, private val spec: GuideSpec, private val second: SecondDisplay, private val send: (Map<String, Any?>) -> Unit, call: (String, List<Any?>) -> Unit) {
     private class View(val tree: CompanionTree, val platform: AndroidCompanionPlatform, val screen: PackScreen) {
         /** The script has said what is on it. Before that, everything would show at once. */
         var filled by mutableStateOf(false)
@@ -99,14 +90,8 @@ class Guide(private val pack: PackManifest, private val spec: GuideSpec, private
         private set
     var warns by mutableStateOf(prefs.getBoolean("warnings", true))
         private set
-    /** Whether it goes to a second display whenever there is one, and to which; null for any. */
-    var elsewhere by mutableStateOf(prefs.getBoolean("display", false))
-        private set
-    var wanted by mutableStateOf(prefs.getString("display_name", null))
-        private set
     /** The display it fills now; null while it is over the game. */
-    var display by mutableStateOf<Display?>(null)
-        private set
+    private val display get() = second.display
     /** The script has seen a game being played, so there is something to warn about. */
     private var warnShown by mutableStateOf(false)
 
@@ -118,17 +103,11 @@ class Guide(private val pack: PackManifest, private val spec: GuideSpec, private
     fun resize(percent: Int) { size = percent; prefs.edit().putInt("size", percent).apply() }
     fun fade(percent: Int) { opacity = percent; prefs.edit().putInt("opacity", percent).apply() }
     fun warn(on: Boolean) { warns = on; prefs.edit().putBoolean("warnings", on).apply() }
-    fun useDisplay(on: Boolean, name: String? = null) {
-        elsewhere = on
-        wanted = name
-        prefs.edit().putBoolean("display", on).putString("display_name", name).apply()
-        if (on) show(true)
-    }
 
     private val active get() = if (display != null) whole else corner
 
     /** Tells the script what is looked at. */
-    private fun publish() = send(active.tree.ui + mapOf("view" to if (display != null) "screen" else "corner", "earned" to earned))
+    fun publish() = send(active.tree.ui + mapOf("view" to if (display != null) "screen" else "corner", "earned" to earned))
 
     fun update(values: Map<String, Any?>) {
         values["_scriptError"]?.let { if (it != failed) { failed = it; System.err.println("${pack.id}: $it") } }
@@ -148,16 +127,6 @@ class Guide(private val pack: PackManifest, private val spec: GuideSpec, private
         CompanionController.logWarnings("script action result", warnings)
     }
 
-    /** Looks for the display it should be on: one that came, or went. [game]: where the game is. */
-    fun follow(game: GraphicsDevice?) {
-        val next = if (!elsewhere || !shown || game == null) null else displays().filter { it.id != game.iDstring }.let { free ->
-            free.firstOrNull { it.id == wanted } ?: free.firstOrNull { it.id == display?.id } ?: free.lastOrNull()
-        }
-        if (next == display) return
-        display = next
-        publish()
-    }
-
     // ---- what the player has earned already
 
     private val listener = object : RetroAchievements.GameListener {
@@ -171,10 +140,11 @@ class Guide(private val pack: PackManifest, private val spec: GuideSpec, private
         publish()
     }
 
-    init {
-        RetroAchievements.addGameListener(listener)
-        publish()
-    }
+    init { RetroAchievements.addGameListener(listener) }
+
+    /** Tells the script where it is, and what was earned before it came. */
+    fun start() { publish(); if (RetroAchievements.isLoggedIn) readEarned() }
+    fun end() = RetroAchievements.removeGameListener(listener)
 
     // ---- drawing
 
@@ -214,24 +184,7 @@ class Guide(private val pack: PackManifest, private val spec: GuideSpec, private
         }
     }
 
-    /** The whole of a second display. It never takes the keyboard or the controller from the game. */
+    /** The whole of a second display. */
     @Composable
-    fun OnDisplay(title: String) {
-        val on = display ?: return
-        key(on) {
-            val at = on.bounds
-            Window({ useDisplay(false) }, remember { WindowState(position = WindowPosition(at.x.dp, at.y.dp), size = DpSize(at.width.dp, at.height.dp)) },
-                title = "$title: guide", undecorated = true, resizable = false, focusable = false, alwaysOnTop = true) { Show(whole) }
-        }
-    }
-
-    data class Display(val id: String, val name: String, val bounds: Rectangle)
-
-    companion object {
-        /** Every display Windows has extended the desktop to, in its order: a new one is the last. */
-        fun displays(): List<Display> = GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.mapIndexed { i, it ->
-            val mode = it.displayMode
-            Display(it.iDstring, "Display ${i + 1}, ${mode.width} x ${mode.height}", it.defaultConfiguration.bounds)
-        }
-    }
+    fun Whole() = Show(whole)
 }

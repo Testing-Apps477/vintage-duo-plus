@@ -68,7 +68,13 @@ class RewindChoice(val shots: List<RewindShot<RewindPicture>>) {
 }
 
 /** A running game: what its windows show and what their keys do. UI thread, except where the emulator calls back. */
-class Session(val game: Game, private val pack: PackManifest?, val window: KeptWindow) {
+class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
+    /** The companion pack or guide that is used. */
+    private var pack by mutableStateOf(first)
+    /** The pack, when it is a guide: over the game, or on a display of its own. */
+    var guide by mutableStateOf<Guide?>(null)
+        private set
+    val second = SecondDisplay()
     private val context = AppFiles.context
     private val prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
     private val console = game.platform.console
@@ -134,11 +140,11 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** Set when the player hid or showed the companion by hand; until the window changes shape. */
     private var shownByHand by mutableStateOf<Boolean?>(null)
     /** The DS has two screens of its own to fill a tall window with, so its companion waits to be asked for. */
-    val companionShown get() = guide?.shown ?: hasPack && (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs))))
+    val companionShown get() = guide?.shown ?: hasPack && (second.display != null || (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs)))))
     /** Where the companion's own two buttons put it, until the window changes shape or another place is chosen in the menu. */
     private var placedByHand by mutableStateOf<CompanionPlace?>(null)
     /** Where the companion is now; null while it isn't shown. */
-    val arrangement: CompanionPlace? get() = if (!companionShown || guide != null) null else when (val at = placedByHand ?: place) {
+    val arrangement: CompanionPlace? get() = if (!companionShown || guide != null || second.display != null) null else when (val at = placedByHand ?: place) {
         CompanionPlace.AUTO -> if (tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
         else -> at
     }
@@ -148,18 +154,56 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     val sideways get() = hasPack && guide == null && tall && !companionShown && !isDs
 
     fun shaped(isTall: Boolean) { if (isTall != tall) { tall = isTall; shownByHand = null; placedByHand = null } }
-    fun toggleCompanion() { if (guide != null) guide.show(!guide.shown) else if (hasPack) shownByHand = !companionShown else sayNoPack(); close() }
+    fun toggleCompanion() {
+        val guide = guide
+        if (guide != null) guide.show(!guide.shown) else if (hasPack) shownByHand = !companionShown else sayNoPack()
+        followDisplay()
+        close()
+    }
     /** Puts the companion [at] that side, or away when it is there already. A guide has no sides: it turns to the next page, or marker. */
     private fun toggleCompanion(at: CompanionPlace) {
         if (!hasPack) return sayNoPack()
+        val guide = guide
         if (guide != null) {
-            if (guide.shown) emulator.call(if (at == CompanionPlace.BELOW) "guideNext" else "guideMore", emptyList()) else guide.show(true)
+            if (guide.shown) emulator.call(if (at == CompanionPlace.BELOW) "guideNext" else "guideMore", emptyList()) else { guide.show(true); followDisplay() }
             return
         }
+        if (second.display != null) return say("The companion is on the second display.")
         val there = arrangement == at
         shownByHand = !there
         if (!there) placedByHand = at
     }
+
+    /** Moves the companion or guide to the second display when one came, and back when it went. */
+    private fun followDisplay() {
+        if (second.follow(display(), guide?.shown ?: (hasPack && companionMode != CompanionMode.OFF && shownByHand != false))) {
+            // The display is gone: what was on it is beside or over the game now, also on a wide screen, where a companion waits to be asked for.
+            if (second.on && second.display == null && shownByHand == null) shownByHand = true
+            guide?.publish()
+        }
+    }
+    fun useDisplay(on: Boolean, name: String? = null) {
+        second.use(on, name)
+        if (on) { shownByHand = null; guide?.show(true) }
+        followDisplay()
+    }
+
+    /** Takes another of the game's packs while it runs, and from now on. */
+    private fun usePack(next: PackManifest) {
+        if (next.id == pack?.id) return
+        Packs.choose(game, next.id)
+        guide?.end()
+        guide = null
+        pack = next
+        emulator.usePack(next)
+        attach()
+        // On a wide screen a companion waits to be asked for, and it just was.
+        shownByHand = true
+        placedByHand = null
+        guide?.show(true)
+        followDisplay()
+    }
+
     private fun sayNoPack() = say("This game has no companion pack.")
 
     private var typing = false
@@ -194,7 +238,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     private val consents by lazy { context.getSharedPreferences("pack_writes", Context.MODE_PRIVATE) }
     /** For this pack as it is now, in this game: an updated pack asks again. */
-    private val consentKey by lazy { "%s %08x %s".format(pack!!.id, game.crc32, PackFingerprint.of(File(AppFiles.packsDir, pack.id))) }
+    private fun consentKey(pack: PackManifest) = "%s %08x %s".format(pack.id, game.crc32, PackFingerprint.of(File(AppFiles.packsDir, pack.id)))
 
     /** Any thread: the emulator's, or the shader's. */
     private fun present(next: Frame) {
@@ -216,7 +260,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
 
     /** The emulation thread. */
     private val emulator = Emulator(
-        game, pack,
+        game, first,
         onFrame = { next -> if (!shader.takes(next)) present(next) },
         onSnapshot = { SwingUtilities.invokeLater { guide?.update(it) ?: controller.update(it) } },
         onActionResult = { SwingUtilities.invokeLater { guide?.apply(it) ?: controller.applyScriptResult(it) } },
@@ -226,9 +270,26 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         } },
     )
 
-    /** The pack, when it is a guide: over the game, or on a display of its own. */
-    val guide: Guide? = pack?.let { GuideSpec.of(it.id) }?.let { spec ->
-        runCatching { Guide(pack!!, spec, { emulator.setUi(it) }, { name, args -> emulator.call(name, args) }) }.onFailure { System.err.println("${pack?.id}: $it") }.getOrNull()
+    /** Shows [pack], and says what it may do. */
+    private fun attach() {
+        val pack = pack ?: return
+        guide = GuideSpec.of(pack.id)?.let { spec ->
+            runCatching { Guide(pack, spec, second, { emulator.setUi(it) }, { name, args -> emulator.call(name, args) }) }.onFailure { System.err.println("${pack.id}: $it") }.getOrNull()
+        }
+        guide?.start() ?: controller.showPack(pack, File(AppFiles.packsDir, pack.id))
+        val answer = if (pack.canWriteMemory) consents.getString(consentKey(pack), null) else null
+        emulator.writePermission = when {
+            !pack.canWriteMemory -> WritePermission.NONE
+            emulator.hardcore || !CompanionSettings.allowWrites(context) -> WritePermission.OFF
+            answer == "yes" -> WritePermission.ALLOWED
+            answer == "no" -> WritePermission.DENIED
+            else -> WritePermission.ASK
+        }
+        emulator.writeAccess = when (emulator.writePermission) {
+            WritePermission.ALLOWED -> WriteAccess.ALLOWED
+            WritePermission.ASK -> WriteAccess.ASK
+            else -> WriteAccess.NONE
+        }
     }
 
     init {
@@ -247,22 +308,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             }
         }
         controller.onTextFocus = { typing = it; if (it) { held.clear(); publish() } }
-        if (pack != null) {
-            if (guide == null) controller.showPack(pack, File(AppFiles.packsDir, pack.id))
-            val answer = if (pack.canWriteMemory) consents.getString(consentKey, null) else null
-            emulator.writePermission = when {
-                !pack.canWriteMemory -> WritePermission.NONE
-                emulator.hardcore || !CompanionSettings.allowWrites(context) -> WritePermission.OFF
-                answer == "yes" -> WritePermission.ALLOWED
-                answer == "no" -> WritePermission.DENIED
-                else -> WritePermission.ASK
-            }
-            emulator.writeAccess = when (emulator.writePermission) {
-                WritePermission.ALLOWED -> WriteAccess.ALLOWED
-                WritePermission.ASK -> WriteAccess.ASK
-                else -> WriteAccess.NONE
-            }
-        }
+        attach()
         emulator.wideMode = WideMode.entries.firstOrNull { it.name == emulator.settings.getString("wide_mode") } ?: WideMode.WIDE
         PixelMenuDialog.open = ::open
         Menus.open = ::open
@@ -307,7 +353,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         if (System.nanoTime() - countedAt > 60_000_000_000) countTime()
         if (note != null && System.nanoTime() > noteUntil) note = null
         popups.tick()
-        guide?.follow(display())
+        followDisplay()
         if (overlay != PerfOverlay.OFF && ++ticks % 2 == 0) {
             val cpu = ProcessHandle.current().info().totalCpuDuration().map { it.toMillis() }.orElse(0L)
             performance = meter.sample(System.nanoTime(), emulator.framesRun, cpu, overlay)
@@ -362,9 +408,10 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     // ---- the pack's permission
 
     private fun askConsent() {
-        if (pack == null || !pack.canWriteMemory) return
+        val pack = pack ?: return
+        if (!pack.canWriteMemory) return
         fun answer(yes: Boolean, keep: Boolean = true) {
-            if (keep) consents.edit().putString(consentKey, if (yes) "yes" else "no").apply()
+            if (keep) consents.edit().putString(consentKey(pack), if (yes) "yes" else "no").apply()
             emulator.answerConsent(yes)
             close()
         }
@@ -424,7 +471,13 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
         val free = !emulator.hardcore
         add("Resume" to ::close)
-        if (guide != null && show(QuickMenuItem.COMPANION)) add("Guide: ${if (!guide.shown) "hidden" else if (guide.display != null) "on a second display" else guide.place.label.lowercase()}" to { openGuide(guide) })
+        val guide = guide
+        if (hasPack && show(QuickMenuItem.COMPANION)) {
+            val choices = Packs.matching(game)
+            if (choices.size > 1) add("Companion or guide: ${if (guide != null) "guide" else "companion"}" to { openPacks(choices) })
+            add("Second display: ${secondState()}" to { openSecondDisplay(::openMain) })
+        }
+        if (guide != null && show(QuickMenuItem.COMPANION)) add("Guide: ${if (!guide.shown) "hidden" else if (second.display != null) "on the second display" else guide.place.label.lowercase()}" to { openGuide(guide) })
         else if (hasPack && show(QuickMenuItem.COMPANION)) {
             add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
             add("Companion: ${(placedByHand ?: place).label.lowercase()}" to ::openPlace)
@@ -533,17 +586,25 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
             },
             "Size: ${guide.size}%" to { percents("Size", listOf(70, 85, 100, 115, 130, 150, 175, 200), guide.size, 3, guide::resize) },
             "Opacity: ${guide.opacity}%" to { percents("Opacity", listOf(40, 55, 70, 85, 100), guide.opacity, 4, guide::fade) },
-            "Second display: ${if (!guide.elsewhere) "off" else if (guide.display != null) "on" else "on, when there is one"}" to { openGuideDisplay(guide) },
+            "Second display: ${secondState()}" to { openSecondDisplay { openGuide(guide, 5) } },
             "Back" to ::openMain), row, ::openMain, (keysOf(Input.COMPANION, "shows and hides it") + keysOf(Input.COMPANION_BELOW, "turns the page") + keysOf(Input.COMPANION_BESIDE, "goes to the next marker, or further down")).trim()))
     }
 
-    private fun openGuideDisplay(guide: Guide) {
-        val free = Guide.displays().filter { it.id != display()?.iDstring }
-        fun use(on: Boolean, name: String? = null) { guide.useDisplay(on, name); guide.follow(display()); openGuide(guide, 5) }
-        val rows = listOf("Off: over the game" to { use(false) }, "Any display the game isn't on" to { use(true) }) + free.map { it.name to { use(true, it.id) } }
-        open(MenuPage("Second display", rows + ("Back" to { openGuide(guide, 5) }), if (!guide.elsewhere) 0 else free.indexOfFirst { it.id == guide.wanted } + 2, { openGuide(guide, 5) },
-            "The guide fills it, and comes back over the game when it is gone. A tablet that streams this PC counts once Windows extends the desktop to it."))
+    private fun secondState() = if (!second.on) "off" else if (second.display != null) "on" else "on, when there is one"
+
+    private fun openSecondDisplay(back: () -> Unit) {
+        val free = SecondDisplay.others(display())
+        val name = if (guide != null) "guide" else "companion"
+        fun use(on: Boolean, id: String? = null) { useDisplay(on, id); back() }
+        val rows = listOf("Off" to { use(false) }, "Any display the game isn't on" to { use(true) }) + free.map { it.name to { use(true, it.id) } }
+        open(MenuPage("Second display", rows + ("Back" to back), if (!second.on) 0 else free.indexOfFirst { it.id == second.wanted } + 2, back,
+            "The $name fills it whenever it is there, and comes back when it is gone. " + if (free.isEmpty()) "There is only the game's display now: in Windows, press Win+P and pick Extend."
+            else "A tablet that streams this PC counts once Windows extends the desktop to it."))
     }
+
+    /** The game's companion packs and guides to pick from. */
+    private fun openPacks(choices: List<PackManifest>): Unit = open(MenuPage("Companion or guide", choices.map { it.name + (if (GuideSpec.of(it.id) == null) " (companion)" else "") to { usePack(it); close() } } +
+        ("Back" to ::openMain), choices.indexOfFirst { it.id == pack?.id }.coerceAtLeast(0), ::openMain))
 
     /** "F10 shows and hides it. ", for the first key and button [input] is on. */
     private fun keysOf(input: Input, does: String): String =

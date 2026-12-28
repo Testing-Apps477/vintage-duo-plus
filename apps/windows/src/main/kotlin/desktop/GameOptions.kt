@@ -23,7 +23,7 @@ class GameOptions(private val open: (MenuPage?) -> Unit, private val say: (Strin
         val picked = AppFiles.assignments.get(game.file.name)
         val made = Packs.matching(game)
         val related = Packs.related(game).filter { it !in made }
-        val others = Packs.installed().filter { it !in made && it !in related }.sortedBy { it.name }
+        val others = AppFiles.packs.list().filter { it !in made && it !in related }.sortedBy { it.name }
         fun choose(id: String?) { Packs.choose(game, id); packsChanged(); open(null) }
         val now = game.pack()?.id
         val rows = listOf((if (picked == null) "▶ " else "") + "Automatic" + (made.firstOrNull()?.let { ": ${it.name}" } ?: ": none yet") to { choose(null) }) +
