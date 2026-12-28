@@ -23,7 +23,6 @@ import com.khumam.gbaduo.companion.PackScreen
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
@@ -294,16 +293,21 @@ private fun CssNode(node: CompanionNode, tree: CompanionTree, platform: Companio
     node.zoom?.let { zoom ->
         modifier = modifier
             .onSizeChanged { zoom.size = it }
+            .wheelZoom(zoom)
             .pointerInput(zoom) {
+                val slop = TAP_SLOP.toPx()
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitPress()
+                    // A tap that wobbles is still one on the marker under it.
+                    var moving = false
                     do {
                         val event = awaitPointerEvent()
                         val factor = event.calculateZoom()
                         val pan = event.calculatePan()
                         val pointers = event.changes.count { it.pressed }
+                        if (pointers > 1 || event.changes.any { it.id == down.id && (it.position - down.position).getDistance() > slop }) moving = true
                         // one finger pans only once zoomed in; two fingers always pinch
-                        if ((pointers > 1 || zoom.scale > zoom.spec.min) && (factor != 1f || pan != Offset.Zero)) {
+                        if (moving && (pointers > 1 || zoom.scale > zoom.spec.min) && (factor != 1f || pan != Offset.Zero)) {
                             zoom.gesture(event.calculateCentroid(useCurrent = true), pan, factor)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
@@ -333,7 +337,7 @@ private fun CssNode(node: CompanionNode, tree: CompanionTree, platform: Companio
         LaunchedEffect(content, scroll.maxValue) {
             if (content != null) { androidx.compose.runtime.withFrameNanos { }; scroll.scrollTo(scroll.maxValue) }
         }
-        modifier = modifier.verticalScroll(scroll)
+        modifier = modifier.mouseDragScroll(scroll).verticalScroll(scroll)
     }
     node.onClick?.takeIf { tappable }?.let { onClick ->
         val interactions = remember { MutableInteractionSource() }
