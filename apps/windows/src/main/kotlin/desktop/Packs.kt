@@ -35,7 +35,7 @@ object Packs {
     /** Installs the packs that came with this version, except the ones the player took out. Blocking, and quick when there is nothing new. */
     fun installOwn() {
         val versions = AppFiles.packs.list().associate { it.id to it.version }
-        val out = removed
+        val out = removed + replaced()
         for (pack in bundled) {
             val installed = versions[pack.id]
             if (pack.id in out || installed != null && PackCatalog.compareVersions(pack.version, installed) <= 0) continue
@@ -50,18 +50,26 @@ object Packs {
         }
     }
 
+    /** The packs a guide is there instead of, while it is installed: this program leaves them out. */
+    private fun replaced(): Set<String> = AppFiles.packs.list().flatMap { GuideSpec.of(it.id)?.replaces.orEmpty() }.toSet()
+
+    /** Every installed pack this program shows. */
+    fun installed(): List<PackManifest> { val out = replaced(); return AppFiles.packs.list().filter { it.id !in out } }
+
+    fun byId(id: String): PackManifest? = installed().find { it.id == id }
+
     /** The installed packs made for this very game, this project's own first. */
     fun matching(game: Game): List<PackManifest> =
-        AppFiles.packs.matching(game.gameCode, game.crc32).sortedWith(compareBy({ !isOwn(it.id) }, { it.name }))
+        installed().filter { it.matches(game.gameCode, game.crc32) }.sortedWith(compareBy({ !isOwn(it.id) }, { it.name }))
 
     /** Installed packs for another region or version of the game. */
-    fun related(game: Game): List<PackManifest> = AppFiles.packs.otherRegion(game.gameCode)
+    fun related(game: Game): List<PackManifest> = installed().filter { it.matchesOtherRegion(game.gameCode) }
 
     fun choose(game: Game, pack: String?) = AppFiles.assignments.set(game.file.name, pack)
 
     /** Everything on the web, this project's own first. Blocking. */
     fun catalog(): Fetch<List<CatalogPack>> = when (val found = downloader.catalog()) {
-        is Fetch.Ok -> Fetch.Ok(found.value.sortedWith(compareBy({ !isOwn(it.id) }, { it.title })))
+        is Fetch.Ok -> Fetch.Ok(replaced().let { out -> found.value.filter { it.id !in out } }.sortedWith(compareBy({ !isOwn(it.id) }, { it.title })))
         is Fetch.Failed -> found
     }
 

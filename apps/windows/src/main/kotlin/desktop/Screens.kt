@@ -119,7 +119,7 @@ private fun Packs(say: (String) -> Unit, changed: () -> Unit, onImport: () -> Un
     var platform by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<CatalogPack?>(null) }
     LaunchedEffect(asked) { web = null; web = withContext(Dispatchers.IO) { Packs.catalog() } }
-    LaunchedEffect(version) { installed = withContext(Dispatchers.IO) { AppFiles.packs.list().associateBy { it.id } } }
+    LaunchedEffect(version) { installed = withContext(Dispatchers.IO) { Packs.installed().associateBy { it.id } } }
     LaunchedEffect(busy) {
         val pack = busy ?: return@LaunchedEffect
         val (_, text) = withContext(Dispatchers.IO) { Packs.install(pack) }

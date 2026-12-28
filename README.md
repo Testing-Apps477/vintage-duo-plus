@@ -23,6 +23,7 @@ lives in [`apps/`](apps/).
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
 | [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.0 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
+| [Ocarina of Time guide](plus/windows/ocarina-of-time-guide/) (Windows, instead of the companion) | N64 | 1.0.0 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
 
 PS1 and PSP have no packs yet; their pack lists are ready in [`plus/ps1/`](plus/ps1/) and [`plus/psp/`](plus/psp/).

@@ -213,3 +213,29 @@ in the tables above for the other consoles, and everything else works the same.
 | [`skill/docs/pages.md`](../skill/docs/pages.md) | Tabs, buttons, actions, zoomable maps, changing the game |
 | [`skill/docs/styling.md`](../skill/docs/styling.md) | The CSS the app supports |
 | [`skill/SKILL.md`](../skill/SKILL.md) | Design advice: take the look from the game's own menus |
+
+## 8. A guide for the Windows version
+
+The Windows version can show a pack over the game: a small panel in a corner, and the pack's whole screen on a second
+display when there is one. The phone app doesn't read any of this. Add `guide` to `manifest.json`:
+
+```json
+"guide": {
+  "corner": { "layout": "corner.json", "width": 366, "height": 404 },
+  "warning": { "layout": "warning.json", "width": 366, "height": 128 },
+  "replaces": ["ocarina-of-time-companion"]
+}
+```
+
+- `corner`: the layout over the game and its size. The pack's own `layout` and `screen` are for the second display.
+- `warning` (optional): a panel by the corner, for things that can be missed. It shows while `update()` returns
+  `warn = { show = true, ... }`, also when the guide is hidden or on the second display.
+- `replaces` (optional): packs that Windows leaves out while the guide is installed.
+- `update(ui)` returns `ready = true` with its values, or `ready = false`. `ui.view` is `"corner"` or `"screen"`: the values
+  for the corner go in `c`, which is left out for the screen. `ui.earned` has the titles of the achievements the player has
+  already, one on each line.
+- `actions.guideNext()` is the button for the next page, `actions.guideMore()` the one for the next marker or further down.
+
+A guide looks like the game's companion pack: the game's own colours, frames, icons and font, drawn from the player's copy.
+Put it in `plus/windows/<id>/` with its `.zip`, which the build puts in the program. It doesn't go in the catalog.
+[`plus/windows/ocarina-of-time-guide`](windows/ocarina-of-time-guide/) is made out of the companion pack by `make.py`.

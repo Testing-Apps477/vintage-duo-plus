@@ -104,7 +104,7 @@ class Settings(
             }
         },
         SettingRow("SteamGridDB key", if (Covers.steamGridDbKey == null) "None. Finds covers Libretro doesn't have" else "Added", pick = ::steamGridDb),
-        SettingRow("Companion packs", "${AppFiles.packs.list().size} installed", pick = openPacks),
+        SettingRow("Companion packs", "${Packs.installed().size} installed", pick = openPacks),
     ))
 
     private fun folders(): Unit = open(MenuPage("Game folders", listOf("Add a folder" to { addFolder(::folders) }) +
@@ -289,7 +289,7 @@ class Settings(
         val prefs = context.getSharedPreferences("player", android.content.Context.MODE_PRIVATE)
         val place = CompanionPlace.entries.firstOrNull { it.name == prefs.getString("companion_place", null) } ?: CompanionPlace.AUTO
         return SettingSection("Companion", listOf(
-            SettingRow("Companion packs", "${AppFiles.packs.list().size} installed", pick = openPacks),
+            SettingRow("Companion packs", "${Packs.installed().size} installed", pick = openPacks),
             choice("Companion screen", CompanionMode.entries.reversed(), CompanionSettings.mode(context), {
                 when (it) { CompanionMode.ACTIVE -> "The pack's screen"; CompanionMode.BLANK_ART -> "Black, with the game's cover"; CompanionMode.OFF -> "Off until you ask for it" }
             }) { CompanionSettings.setMode(context, it) },

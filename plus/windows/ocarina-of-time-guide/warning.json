@@ -1,0 +1,40 @@
+{
+ "type": "box",
+ "class": "main",
+ "children": [
+  {
+   "type": "box",
+   "class": "w-box",
+   "children": [
+    {
+     "type": "box",
+     "class": "g-rh",
+     "children": [
+      {
+       "type": "text",
+       "class": "g-w",
+       "text": "{warn.title}"
+      },
+      {
+       "type": "text",
+       "class": "chip risk",
+       "text": "AT RISK"
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "class": "g-n",
+     "text": "{warn.name} can be missed"
+    },
+    {
+     "type": "text",
+     "class": "g-rt",
+     "text": "{warn.text}"
+    }
+   ],
+   "visibleIf": "$warn.show"
+  }
+ ],
+ "id": "warning"
+}

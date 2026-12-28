@@ -134,24 +134,28 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     /** Set when the player hid or showed the companion by hand; until the window changes shape. */
     private var shownByHand by mutableStateOf<Boolean?>(null)
     /** The DS has two screens of its own to fill a tall window with, so its companion waits to be asked for. */
-    val companionShown get() = hasPack && (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs))))
+    val companionShown get() = guide?.shown ?: hasPack && (shownByHand ?: (companionMode != CompanionMode.OFF && (place != CompanionPlace.AUTO || (tall && !isDs))))
     /** Where the companion's own two buttons put it, until the window changes shape or another place is chosen in the menu. */
     private var placedByHand by mutableStateOf<CompanionPlace?>(null)
     /** Where the companion is now; null while it isn't shown. */
-    val arrangement: CompanionPlace? get() = if (!companionShown) null else when (val at = placedByHand ?: place) {
+    val arrangement: CompanionPlace? get() = if (!companionShown || guide != null) null else when (val at = placedByHand ?: place) {
         CompanionPlace.AUTO -> if (tall) CompanionPlace.BELOW else CompanionPlace.BESIDE
         else -> at
     }
     /** The companion is in the game's window, so a picture wider than the console's own would leave too little for both. */
     val companionTakesRoom get() = arrangement == CompanionPlace.BESIDE || arrangement == CompanionPlace.BELOW
     /** Only the game on a tall window: drawn sideways, the way to fill a tablet that is turned while it streams. */
-    val sideways get() = hasPack && tall && !companionShown && !isDs
+    val sideways get() = hasPack && guide == null && tall && !companionShown && !isDs
 
     fun shaped(isTall: Boolean) { if (isTall != tall) { tall = isTall; shownByHand = null; placedByHand = null } }
-    fun toggleCompanion() { if (hasPack) shownByHand = !companionShown else sayNoPack(); close() }
-    /** Puts the companion [at] that side, or away when it is there already. */
+    fun toggleCompanion() { if (guide != null) guide.show(!guide.shown) else if (hasPack) shownByHand = !companionShown else sayNoPack(); close() }
+    /** Puts the companion [at] that side, or away when it is there already. A guide has no sides: it turns to the next page, or marker. */
     private fun toggleCompanion(at: CompanionPlace) {
         if (!hasPack) return sayNoPack()
+        if (guide != null) {
+            if (guide.shown) emulator.call(if (at == CompanionPlace.BELOW) "guideNext" else "guideMore", emptyList()) else guide.show(true)
+            return
+        }
         val there = arrangement == at
         shownByHand = !there
         if (!there) placedByHand = at
@@ -214,13 +218,18 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     private val emulator = Emulator(
         game, pack,
         onFrame = { next -> if (!shader.takes(next)) present(next) },
-        onSnapshot = { SwingUtilities.invokeLater { controller.update(it) } },
-        onActionResult = { SwingUtilities.invokeLater { controller.applyScriptResult(it) } },
+        onSnapshot = { SwingUtilities.invokeLater { guide?.update(it) ?: controller.update(it) } },
+        onActionResult = { SwingUtilities.invokeLater { guide?.apply(it) ?: controller.applyScriptResult(it) } },
         onConsentNeeded = { SwingUtilities.invokeLater { askConsent() } },
         onFailed = { why -> SwingUtilities.invokeLater {
             open(MenuPage(title, listOf("Close" to { onQuit() }), back = { onQuit() }, text = why))
         } },
     )
+
+    /** The pack, when it is a guide: over the game, or on a display of its own. */
+    val guide: Guide? = pack?.let { GuideSpec.of(it.id) }?.let { spec ->
+        runCatching { Guide(pack!!, spec, { emulator.setUi(it) }, { name, args -> emulator.call(name, args) }) }.onFailure { System.err.println("${pack?.id}: $it") }.getOrNull()
+    }
 
     init {
         controller.onUiChange = emulator::setUi
@@ -239,7 +248,7 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         }
         controller.onTextFocus = { typing = it; if (it) { held.clear(); publish() } }
         if (pack != null) {
-            controller.showPack(pack, File(AppFiles.packsDir, pack.id))
+            if (guide == null) controller.showPack(pack, File(AppFiles.packsDir, pack.id))
             val answer = if (pack.canWriteMemory) consents.getString(consentKey, null) else null
             emulator.writePermission = when {
                 !pack.canWriteMemory -> WritePermission.NONE
@@ -290,12 +299,15 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         countedAt = now
     }
 
+    /** The display the game's window is on. */
+    var display: () -> java.awt.GraphicsDevice? = { null }
     private var ticks = 0
     /** Twice a second. */
     fun tick() {
         if (System.nanoTime() - countedAt > 60_000_000_000) countTime()
         if (note != null && System.nanoTime() > noteUntil) note = null
         popups.tick()
+        guide?.follow(display())
         if (overlay != PerfOverlay.OFF && ++ticks % 2 == 0) {
             val cpu = ProcessHandle.current().info().totalCpuDuration().map { it.toMillis() }.orElse(0L)
             performance = meter.sample(System.nanoTime(), emulator.framesRun, cpu, overlay)
@@ -412,7 +424,8 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
         fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
         val free = !emulator.hardcore
         add("Resume" to ::close)
-        if (hasPack && show(QuickMenuItem.COMPANION)) {
+        if (guide != null && show(QuickMenuItem.COMPANION)) add("Guide: ${if (!guide.shown) "hidden" else if (guide.display != null) "on a second display" else guide.place.label.lowercase()}" to { openGuide(guide) })
+        else if (hasPack && show(QuickMenuItem.COMPANION)) {
             add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
             add("Companion: ${(placedByHand ?: place).label.lowercase()}" to ::openPlace)
         }
@@ -507,6 +520,34 @@ class Session(val game: Game, private val pack: PackManifest?, val window: KeptW
     } }, dsLayout.ordinal, ::openMain))
 
     private fun openPlace(): Unit = open(MenuPage("Companion", CompanionPlace.entries.map { it.label to { choose(it) } }, (placedByHand ?: place).ordinal, ::openMain))
+
+    private fun openGuide(guide: Guide, row: Int = 0) {
+        fun percents(title: String, choices: List<Int>, now: Int, at: Int, pick: (Int) -> Unit) = open(MenuPage(title,
+            choices.map { "$it%" to { pick(it); openGuide(guide, at) } }, choices.indexOf(now).coerceAtLeast(0), { openGuide(guide, at) }))
+        fun on(it: Boolean) = if (it) "on" else "off"
+        open(MenuPage("Guide", listOf(
+            "Show the guide: ${on(guide.shown)}" to { guide.show(!guide.shown); openGuide(guide) },
+            "Warnings about what can be missed: ${on(guide.warns)}" to { guide.warn(!guide.warns); openGuide(guide, 1) },
+            "Place: ${guide.place.label.lowercase()}" to {
+                open(MenuPage("Place", GuidePlace.entries.map { it.label to { guide.put(it); openGuide(guide, 2) } }, guide.place.ordinal, { openGuide(guide, 2) }))
+            },
+            "Size: ${guide.size}%" to { percents("Size", listOf(70, 85, 100, 115, 130, 150, 175, 200), guide.size, 3, guide::resize) },
+            "Opacity: ${guide.opacity}%" to { percents("Opacity", listOf(40, 55, 70, 85, 100), guide.opacity, 4, guide::fade) },
+            "Second display: ${if (!guide.elsewhere) "off" else if (guide.display != null) "on" else "on, when there is one"}" to { openGuideDisplay(guide) },
+            "Back" to ::openMain), row, ::openMain, (keysOf(Input.COMPANION, "shows and hides it") + keysOf(Input.COMPANION_BELOW, "turns the page") + keysOf(Input.COMPANION_BESIDE, "goes to the next marker, or further down")).trim()))
+    }
+
+    private fun openGuideDisplay(guide: Guide) {
+        val free = Guide.displays().filter { it.id != display()?.iDstring }
+        fun use(on: Boolean, name: String? = null) { guide.useDisplay(on, name); guide.follow(display()); openGuide(guide, 5) }
+        val rows = listOf("Off: over the game" to { use(false) }, "Any display the game isn't on" to { use(true) }) + free.map { it.name to { use(true, it.id) } }
+        open(MenuPage("Second display", rows + ("Back" to { openGuide(guide, 5) }), if (!guide.elsewhere) 0 else free.indexOfFirst { it.id == guide.wanted } + 2, { openGuide(guide, 5) },
+            "The guide fills it, and comes back over the game when it is gone. A tablet that streams this PC counts once Windows extends the desktop to it."))
+    }
+
+    /** "F10 shows and hides it. ", for the first key and button [input] is on. */
+    private fun keysOf(input: Input, does: String): String =
+        listOfNotNull(controls.onKeyboard(input), controls.onPad(input)?.takeIf { device != null }).takeIf { it.isNotEmpty() }?.let { "${it.joinToString(" or ")} $does. " }.orEmpty()
 
     private fun openDiscs(): Unit = open(MenuPage("Swap disc", (0 until NativeCore.discCount()).map { i ->
         (NativeCore.discLabel(i) ?: "Disc ${i + 1}") to { emulator.setDisc(i) { ok -> SwingUtilities.invokeLater { say(if (ok) "Disc ${i + 1} is in." else "That disc couldn't be put in.") } }; close() }
