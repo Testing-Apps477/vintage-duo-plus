@@ -82,6 +82,7 @@ private fun Player(session: Session) {
             }
             else -> GamePicture(session, Modifier.fillMaxSize())
         }
+        session.guide?.Overlay()
         session.note?.let {
             Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
                 size = 13.sp, color = Look.theme.onInk)
@@ -95,7 +96,7 @@ private fun Player(session: Session) {
             CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) {
                 Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton("Menu", onClick = session::openMain)
-                    if (session.hasPack) PixelButton(if (session.companionShown) "Game only" else "Companion", onClick = session::toggleCompanion)
+                    if (session.hasPack) PixelButton(if (session.guide != null) (if (session.companionShown) "Hide guide" else "Guide") else if (session.companionShown) "Game only" else "Companion", onClick = session::toggleCompanion)
                     PixelButton("Window") { session.fullscreen = false }
                     PixelButton("Exit game", fill = Look.theme.coral) { session.onQuit() }
                 }
@@ -118,9 +119,15 @@ fun Companion(session: Session) {
         }
         return
     }
+    TouchHold { session.controller.Content() }
+}
+
+/** [content] with Android's hold time. */
+@Composable
+fun TouchHold(content: @Composable () -> Unit) {
     val usual = LocalViewConfiguration.current
     val touch = remember(usual) { object : ViewConfiguration by usual { override val longPressTimeoutMillis = 400L } }
-    CompositionLocalProvider(LocalViewConfiguration provides touch) { session.controller.Content() }
+    CompositionLocalProvider(LocalViewConfiguration provides touch, content)
 }
 
 /** Width over height, as the console's screen showed the game or as the player wants it. */

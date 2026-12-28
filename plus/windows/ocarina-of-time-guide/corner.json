@@ -1,0 +1,452 @@
+{
+ "type": "box",
+ "class": "main",
+ "children": [
+  {
+   "type": "box",
+   "class": "g-wait",
+   "children": [
+    {
+     "type": "text",
+     "class": "g-n",
+     "text": "Ocarina of Time guide"
+    },
+    {
+     "type": "text",
+     "class": "g-rt",
+     "text": "Start or continue a game."
+    }
+   ],
+   "visibleIf": "$waiting"
+  },
+  {
+   "type": "box",
+   "class": "live",
+   "children": [
+    {
+     "type": "image",
+     "class": "fr",
+     "src": "$c.fr"
+    },
+    {
+     "type": "box",
+     "class": "g-in",
+     "children": [
+      {
+       "type": "box",
+       "class": "g-h",
+       "children": [
+        {
+         "type": "text",
+         "class": "g-t",
+         "text": "{c.title}"
+        },
+        {
+         "type": "text",
+         "class": "g-s",
+         "text": "{c.sub}"
+        }
+       ]
+      },
+      {
+       "type": "box",
+       "class": "g-map",
+       "children": [
+        {
+         "type": "image",
+         "class": "pic-i",
+         "src": "$c.pic.src",
+         "bindStyle": {
+          "left": "{c.pic.l}",
+          "top": "{c.pic.t}",
+          "width": "{c.pic.w}",
+          "height": "{c.pic.h}"
+         }
+        },
+        {
+         "type": "list",
+         "class": "marks",
+         "items": "$c.pic.marks",
+         "template": {
+          "type": "button",
+          "class": "mk",
+          "onClick": [
+           {
+            "call": "pin",
+            "args": [
+             "{id}",
+             "{ui.pin}"
+            ]
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "mk-t",
+            "text": "{text}"
+           }
+          ],
+          "bindStyle": {
+           "left": "{l}",
+           "top": "{t}"
+          },
+          "classIf": {
+           "lv": "$k_level",
+           "heart": "$k_heart",
+           "gs": "$k_gs",
+           "shop": "$k_shop",
+           "item": "$k_item",
+           "hid": "$k_hid",
+           "done": "$done",
+           "dim": "$dim",
+           "sel": "$sel",
+           "blink": "$blink"
+          }
+         }
+        },
+        {
+         "type": "image",
+         "class": "link",
+         "src": "asset:ui/link.png",
+         "bindStyle": {
+          "left": "{c.pic.linkL}",
+          "top": "{c.pic.linkT}",
+          "transform": "{c.pic.linkR}"
+         },
+         "visibleIf": "$c.pic.link"
+        },
+        {
+         "type": "text",
+         "class": "pic-no",
+         "text": "Drawing...",
+         "visibleIf": "$c.pic.none"
+        }
+       ],
+       "visibleIf": "$c.area"
+      },
+      {
+       "type": "box",
+       "class": "g-map",
+       "children": [
+        {
+         "type": "box",
+         "class": "g-lv",
+         "children": [
+          {
+           "type": "image",
+           "class": "pic-i",
+           "src": "$c.d.pic.src",
+           "bindStyle": {
+            "left": "{c.d.pic.l}",
+            "top": "{c.d.pic.t}",
+            "width": "{c.d.pic.w}",
+            "height": "{c.d.pic.h}"
+           }
+          },
+          {
+           "type": "list",
+           "class": "over",
+           "items": "$c.d.marks",
+           "template": {
+            "type": "button",
+            "class": "dmk",
+            "onClick": [
+             {
+              "call": "dpick",
+              "args": [
+               "{i}",
+               "$sel"
+              ]
+             }
+            ],
+            "children": [
+             {
+              "type": "image",
+              "class": "dmk-i",
+              "src": "$src"
+             }
+            ],
+            "bindStyle": {
+             "left": "{l}",
+             "top": "{t}"
+            },
+            "classIf": {
+             "got": "$got",
+             "sel": "$sel",
+             "blink": "$blink"
+            }
+           }
+          },
+          {
+           "type": "image",
+           "class": "link",
+           "src": "asset:ui/link.png",
+           "bindStyle": {
+            "left": "{c.d.pic.linkL}",
+            "top": "{c.d.pic.linkT}",
+            "transform": "{c.d.pic.linkR}"
+           },
+           "visibleIf": "$c.d.pic.link"
+          }
+         ]
+        }
+       ],
+       "visibleIf": "$c.level"
+      },
+      {
+       "type": "box",
+       "class": "g-map world",
+       "children": [
+        {
+         "type": "image",
+         "class": "wimg",
+         "src": "$c.w.src"
+        },
+        {
+         "type": "box",
+         "class": "scroll-t",
+         "children": [
+          {
+           "type": "text",
+           "class": "st-1",
+           "text": "{c.w.title}"
+          },
+          {
+           "type": "text",
+           "class": "st-2",
+           "text": "{c.w.sub}"
+          }
+         ]
+        },
+        {
+         "type": "list",
+         "class": "marks",
+         "items": "$c.w.marks",
+         "template": {
+          "type": "button",
+          "class": "mk",
+          "onClick": [
+           {
+            "call": "pin",
+            "args": [
+             "{id}",
+             "{ui.pin}"
+            ]
+           }
+          ],
+          "children": [
+           {
+            "type": "text",
+            "class": "mk-t",
+            "text": "{text}"
+           }
+          ],
+          "bindStyle": {
+           "left": "{l}",
+           "top": "{t}"
+          },
+          "classIf": {
+           "lv": "$k_level",
+           "heart": "$k_heart",
+           "gs": "$k_gs",
+           "shop": "$k_shop",
+           "item": "$k_item",
+           "hid": "$k_hid",
+           "done": "$done",
+           "dim": "$dim",
+           "sel": "$sel",
+           "blink": "$blink"
+          }
+         }
+        },
+        {
+         "type": "image",
+         "class": "link",
+         "src": "asset:ui/link.png",
+         "bindStyle": {
+          "left": "{c.w.linkL}",
+          "top": "{c.w.linkT}",
+          "transform": "{c.w.linkR}"
+         }
+        }
+       ],
+       "visibleIf": "$c.world"
+      },
+      {
+       "type": "box",
+       "class": "g-card",
+       "children": [
+        {
+         "type": "text",
+         "class": "g-n",
+         "text": "{c.card.title}"
+        },
+        {
+         "type": "text",
+         "class": "g-w",
+         "text": "{c.card.way}"
+        },
+        {
+         "type": "list",
+         "class": "lines",
+         "items": "$c.card.lines",
+         "template": {
+          "type": "text",
+          "class": "ln",
+          "text": "{t}",
+          "classIf": {
+           "bad": "$bad",
+           "good": "$good",
+           "dim": "$dim"
+          }
+         }
+        }
+       ],
+       "visibleIf": "$c.map"
+      },
+      {
+       "type": "box",
+       "class": "g-card",
+       "children": [
+        {
+         "type": "text",
+         "class": "g-w",
+         "text": "{c.q.now}"
+        },
+        {
+         "type": "text",
+         "class": "g-n",
+         "text": "{c.q.name}"
+        },
+        {
+         "type": "text",
+         "class": "g-rt",
+         "text": "{c.q.how}"
+        },
+        {
+         "type": "text",
+         "class": "g-why",
+         "text": "{c.q.need}",
+         "visibleIf": "$c.q.hasNeed"
+        },
+        {
+         "type": "box",
+         "class": "g-line",
+         "children": []
+        },
+        {
+         "type": "list",
+         "class": "g-rows",
+         "items": "$c.q.near",
+         "template": {
+          "type": "box",
+          "class": "g-step",
+          "children": [
+           {
+            "type": "text",
+            "class": "step-m",
+            "text": "{mark}"
+           },
+           {
+            "type": "text",
+            "class": "step-t",
+            "text": "{name}"
+           }
+          ],
+          "classIf": {
+           "done": "$done",
+           "cur": "$cur",
+           "later": "$later",
+           "sel": "$sel"
+          }
+         }
+        }
+       ],
+       "visibleIf": "$c.quest"
+      },
+      {
+       "type": "box",
+       "class": "g-card",
+       "children": [
+        {
+         "type": "list",
+         "class": "g-rows",
+         "items": "$c.a.rows",
+         "template": {
+          "type": "box",
+          "class": "g-row",
+          "children": [
+           {
+            "type": "box",
+            "class": "g-rh",
+            "children": [
+             {
+              "type": "text",
+              "class": "g-rn",
+              "text": "{name}"
+             },
+             {
+              "type": "text",
+              "class": "three",
+              "text": "3 HEARTS",
+              "visibleIf": "$three"
+             },
+             {
+              "type": "text",
+              "class": "chip",
+              "text": "{chip}",
+              "classIf": {
+               "open": "$s_open",
+               "next": "$s_next",
+               "risk": "$s_risk",
+               "passed": "$s_passed",
+               "lost": "$s_lost",
+               "done": "$s_done"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "g-rt",
+            "text": "{text}"
+           },
+           {
+            "type": "text",
+            "class": "g-why",
+            "text": "{why}",
+            "visibleIf": "$hasWhy"
+           }
+          ],
+          "classIf": {
+           "dimrow": "$dim"
+          }
+         }
+        }
+       ],
+       "visibleIf": "$c.miss"
+      },
+      {
+       "type": "box",
+       "class": "g-f",
+       "children": [
+        {
+         "type": "text",
+         "class": "g-ft",
+         "text": "{c.foot}"
+        },
+        {
+         "type": "text",
+         "class": "g-ft",
+         "text": "Page {c.page} of {c.pages}"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "visibleIf": "$ready"
+  }
+ ],
+ "id": "corner"
+}

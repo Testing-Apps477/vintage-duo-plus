@@ -54,6 +54,17 @@ The library and every menu work with a controller alone, with a keyboard on the 
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
 
+## Guides
+
+A guide is a companion pack that lies over the game instead of beside it, so the game keeps the whole window and its
+widescreen. Ocarina of Time has one (`plus/windows/ocarina-of-time-guide`) in place of its companion: the map with markers,
+the quest and the achievements that can be missed. F10 (the right stick's click) shows and hides it, F9 (Back in N64 games)
+turns the page and F7 goes to the next marker or further down. Guide in the menu has its place, size and opacity.
+
+With Second display on, it fills a display the game isn't on, by touch or mouse and without taking the keyboard or the
+controller from the game, and comes back over the game when that display is gone. A tablet that streams the PC counts once
+Windows extends the desktop to it. Warnings about what can be missed, achievement popups and trackers stay with the game.
+
 ## Wide view (GBA, SNES and NES)
 
 Shows more of the game's world on both sides instead of stretching the picture. It is on for every game that has it, off while
