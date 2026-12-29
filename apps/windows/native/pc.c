@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <dpapi.h>
 #include <dwmapi.h>
+#include <stdlib.h>
+#include <wchar.h>
 
 /** [data] sealed for this Windows account, or opened again; null when Windows can't. */
 JNIEXPORT jbyteArray JNICALL Java_desktop_Secrets_protect(JNIEnv* env, jobject self, jbyteArray data, jboolean seal) {
@@ -108,4 +110,38 @@ JNIEXPORT jboolean JNICALL Java_desktop_WholeScreen_cover(JNIEnv* env, jobject s
     SetWindowPlacement(window, before);
     HeapFree(GetProcessHeap(), 0, before);
     return SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED) != 0;
+}
+
+/** A Java text as Windows wants it, to be freed; NULL when there is none. */
+static WCHAR* wide(JNIEnv* env, jstring text) {
+    if (!text) return NULL;
+    jsize length = (*env)->GetStringLength(env, text);
+    WCHAR* copy = calloc((size_t) length + 1, sizeof(WCHAR));
+    if (copy) (*env)->GetStringRegion(env, text, 0, length, (jchar*) copy);
+    return copy;
+}
+
+/** The text [name] in this user's [key] of the registry; null when it isn't there. */
+JNIEXPORT jstring JNICALL Java_desktop_AutoHdr_get(JNIEnv* env, jobject self, jstring key, jstring name) {
+    (void) self;
+    WCHAR *k = wide(env, key), *n = wide(env, name), text[2048];
+    DWORD size = sizeof text;
+    BOOL found = k && n && RegGetValueW(HKEY_CURRENT_USER, k, n, RRF_RT_REG_SZ, NULL, text, &size) == ERROR_SUCCESS;
+    free(k);
+    free(n);
+    return found ? (*env)->NewString(env, (const jchar*) text, (jsize) wcslen(text)) : NULL;
+}
+
+/** Puts [value] there, or takes away what is there when it is null. */
+JNIEXPORT jboolean JNICALL Java_desktop_AutoHdr_put(JNIEnv* env, jobject self, jstring key, jstring name, jstring value) {
+    (void) self;
+    WCHAR *k = wide(env, key), *n = wide(env, name), *v = wide(env, value);
+    LSTATUS done = ERROR_OUTOFMEMORY;
+    if (k && n && (v || !value)) done = v
+        ? RegSetKeyValueW(HKEY_CURRENT_USER, k, n, REG_SZ, v, (DWORD) ((wcslen(v) + 1) * sizeof(WCHAR)))
+        : RegDeleteKeyValueW(HKEY_CURRENT_USER, k, n);
+    free(k);
+    free(n);
+    free(v);
+    return done == ERROR_SUCCESS || (!value && done == ERROR_FILE_NOT_FOUND);
 }

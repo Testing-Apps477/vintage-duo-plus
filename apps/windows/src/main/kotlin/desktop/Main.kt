@@ -40,9 +40,10 @@ fun main(args: Array<String>) {
     System.setProperty("skiko.gpu.priority", "discrete")
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
+    val told = AutoHdr.prepare()
     AppFiles.showRewindPictures()
     val rom = args.firstOrNull { !it.startsWith("--") }
-    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library()
+    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library(told)
 }
 
 private val icon by lazy {
@@ -51,12 +52,12 @@ private val icon by lazy {
 
 private enum class LibraryPage { GAMES, SETTINGS, PACKS }
 
-private fun library() {
+private fun library(told: String?) {
     // Never locked out: if opening in full screen brought the program down the last time, it opens in a window.
     val failed = KeptWindow.opening
     val fullscreen = KeptWindow.libraryFullscreen && !failed
     KeptWindow.opening = fullscreen
-    library(fullscreen, if (failed) "Full screen closed the app the last time, so it opened in a window." else null)
+    library(fullscreen, if (failed) "Full screen closed the app the last time, so it opened in a window." else told)
     KeptWindow.opening = false
 }
 
