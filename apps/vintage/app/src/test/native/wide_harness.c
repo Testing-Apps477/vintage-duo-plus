@@ -713,6 +713,29 @@ static void layer_cell_formats(void) {
     CHECK(wide_pixel(&tiles, 16, 0) == 0);               /* two tiles wide, not two blocks */
 }
 
+/* Squares lie over the ground, blended as the game does, across a row's tile spans. */
+static void squares_lie_over_the_ground(void) {
+    fake_reset(GBADUO_BUS_GBA);
+    enum { G = 0x02010000u, MT = 0x02020000u, TILES = 0x06000000u, COLORS = 0x05000100u };
+    poke16(PALETTE + 2, 0x001F);
+    poke16(COLORS + 2 * 32 + 2, 0x7C00);
+    for (int i = 0; i < 4; i++) poke16(MT + (uint32_t) i * 2, 1);
+    for (int i = 0; i < 32; i++) for (uint32_t t = 1; t < 6; t++) if (t != 4) poke8(TILES + t * 32 + (uint32_t) i, 0x11);
+    static struct WideWorld w;
+    w = (struct WideWorld) {
+        .palette = PALETTE, .layerCount = 1,
+        .layers = { { .grid = G, .stride = 4, .gridW = 4, .gridH = 1, .idMask = 0xFF, .metatiles = MT, .tiles = TILES } },
+        .squares = { .count = 1, .tiles = TILES, .palette = COLORS, .at = { { 20, 0, 0x2002 } } },
+    };
+    uint32_t out[64 * 16];
+    wide_render(&w, out, 64, 16, 1);
+    const uint32_t ground = 0xFF000000u | (wide_color(0x001F) & 0xFF) << 16, square = 0xFF000000u | wide_color(0x7C00) >> 16;
+    CHECK(out[19] == ground && out[36] == ground);
+    CHECK(out[20] == square && out[27] == square && out[28] == square && out[35] == square);
+    CHECK(out[8 * 64 + 20] == ground);                   /* its third tile is clear */
+    CHECK(out[8 * 64 + 28] == square);
+}
+
 /* Markers: drawn in the margins, never over the game's frame, clipped to the picture. */
 static void markers_paint_only_outside_the_frame(void) {
     fake_reset(GBADUO_BUS_GBA);
@@ -1075,6 +1098,7 @@ int main(void) {
     three_layers_of_u32_cells();
     layer_id_shift_divides_scaled_cells();
     layer_cell_formats();
+    squares_lie_over_the_ground();
     paint_fills_only_margins();
     markers_paint_only_outside_the_frame();
     sprite_markers_draw_their_tiles();

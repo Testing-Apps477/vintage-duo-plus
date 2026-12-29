@@ -15,6 +15,8 @@ local GAMES = {
 local BG_TILES, BG_PALETTE, OBJ_TILES, OBJ_PALETTE = 0x06008000, 0x05000000, 0x06010000, 0x05000200
 local FIRST_BANK, FOG_BANKS = 6, 5
 local MAX_UNITS = 80
+local RANGE_MAP, RANGE_TILES, RANGE_BACKGROUND = 0x06007000, 0x06000000, 3
+local MAX_SQUARES = 512
 
 local game = GAMES[mem.read(0x080000AC, 3)]
 
@@ -43,6 +45,53 @@ local function units(x, y, view)
   return found
 end
 
+local function rows(p, h)
+  if not (p >= 0x02000000 and p < 0x04000000) then return nil end
+  local r = {}
+  for i = 0, h - 1 do r[i] = mem.u32(p + i * 4) end
+  return r
+end
+
+-- The blue and red squares of a unit's range. The game draws them on a background of its own, on the screen only. How far
+-- the unit gets (120 and up: not there) and what it reaches are maps in memory, so the rest of the squares come from those,
+-- with the tiles that the ones on the screen have.
+local function squares(x, y, w, h, view)
+  if mem.u16(0x04000000) & 0x0400 == 0 or mem.u16(0x0400000C) & 0x1F8C ~= 0x0E00 then return nil end
+  local moves, reach = rows(mem.u32(game.size + 12), h), rows(mem.u32(game.size + 16), h)
+  if not moves or not reach then return nil end
+  local cx, cy, blue, red = x >> 4, y >> 4, nil, nil
+  for r = 0, 9 do
+    for c = 0, 14 do
+      local entry = mem.u16(RANGE_MAP + r * 128 + c * 4)
+      if entry ~= 0 and cx + c < w and cy + r < h then
+        if mem.u8(moves[cy + r] + cx + c) < 120 then blue = blue or entry
+        elseif mem.u8(reach[cy + r] + cx + c) ~= 0 then red = red or entry end
+      end
+    end
+    if blue and red then break end
+  end
+  if not blue and not red then return nil end
+  blue, red = blue or red - 0x1000, red or blue + 0x1000
+  local found = { tiles = RANGE_TILES, palette = BG_PALETTE, background = RANGE_BACKGROUND }
+  local x0, x1 = math.max(0, (x - view.left) // 16), math.min(w - 1, (x - view.left + view.width - 1) // 16)
+  local y0, y1 = math.max(0, (y - view.top) // 16), math.min(h - 1, (y - view.top + view.height - 1) // 16)
+  for ty = y0, y1 do
+    local move, near = mem.read(moves[ty] + x0, x1 - x0 + 1), mem.read(reach[ty] + x0, x1 - x0 + 1)
+    for tx = x0, x1 do
+      local px, py = tx * 16, ty * 16
+      -- also the ones at the screen's edges, which the sides are compared with
+      if px < x + 16 or px >= x + 224 or py < y + 16 or py >= y + 144 then
+        local entry = move:byte(tx - x0 + 1) < 120 and blue or near:byte(tx - x0 + 1) ~= 0 and red
+        if entry then
+          found[#found + 1] = { x = px, y = py, entry = entry }
+          if #found == MAX_SQUARES then return found end
+        end
+      end
+    end
+  end
+  return found
+end
+
 function wide(view)
   if not game or mem.u16(0x04000000) & 0x0807 ~= 0x0800 or mem.u16(0x0400000E) & 0xDF8C ~= 0x0F08 then return nil end
   local w, h = mem.s16(game.size), mem.s16(game.size + 2)
@@ -61,5 +110,6 @@ function wide(view)
     layers = { { grid = grid, stride = w, gridW = w, gridH = h, idMask = 0xFFFF, idShift = 2,
       metatiles = game.blocks, tiles = BG_TILES, fog = fog, fogStride = fogStride, fogBank = FOG_BANKS } },
     markers = units(x, y, view),
+    squares = squares(x, y, w, h, view),
   }
 end

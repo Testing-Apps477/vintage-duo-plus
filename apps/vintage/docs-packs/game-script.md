@@ -135,6 +135,14 @@ A tile entry is bits 0-9 tile, 10 h-flip, 11 v-flip (no palette banks: the colou
 the game has loaded. `dragon-ball-z-legacy-of-goku-2-companion/game.lua` is the example: the game's layer objects and their ROM
 descriptors give the chunk tables, the camera and the BG scroll registers give `x`, `y` and each layer's `dx`, `dy`.
 
+### Squares over the map (`squares`)
+
+For 16x16 squares a game lays over cells of its map, such as a unit's range in Fire Emblem. The game only has the ones on its
+own screen; return them for the margins, and for the screen's outer 16 pixels, which the margins are compared with. Layered
+worlds only. `squares` is a list of at most 512 `{ x, y, entry }` (the top-left world pixel, and the tile entry of the first of
+four tiles in a row: top left, top right, bottom left, bottom right) that also has `tiles` (4bpp tile data), `palette` (16 banks) and
+optionally `background`: 1 to 4 blends them into the ground as the game does with BG0 to BG3 at that moment.
+
 ### A blended background over the world (`overlay`)
 
 Some games draw a background over the picture with alpha blending (The Minish Cap's drifting cloud shadows are BG3 at
