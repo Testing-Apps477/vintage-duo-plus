@@ -676,6 +676,43 @@ static void layer_id_shift_divides_scaled_cells(void) {
     CHECK(!wide_world_valid(&w));
 }
 
+/* The other ways a layer keeps its map: byte cells with a table for each corner, plain tiles, an offset, and fog. */
+static void layer_cell_formats(void) {
+    fake_reset(GBADUO_BUS_GBA);
+    enum { G = 0x02010000u, T = 0x02012000u, FOG = 0x02013000u, MT = 0x02020000u, TILES = 0x06000000u };
+    poke16(PALETTE + 2, 0x001F);
+    poke16(PALETTE + 4, 0x03E0);
+    poke16(PALETTE + 5 * 32 + 2, 0x7C00);
+    for (int i = 0; i < 32; i++) { poke8(TILES + 1 * 32 + (uint32_t) i, 0x11); poke8(TILES + 2 * 32 + (uint32_t) i, 0x22); }
+    poke8(G + 1, 3);
+    poke16(MT + 3 * 2, 1);                               /* block 3: its top left corner, and in the next table its top right */
+    poke16(MT + 0x200 + 3 * 2, 2);
+    poke16(T + 2, 2);
+    poke8(FOG, 1);
+    struct WideWorld w = {
+        .palette = PALETTE, .layerCount = 1,
+        .layers = { { .grid = G, .stride = 2, .gridW = 2, .gridH = 1, .cellBytes = 1, .idMask = 0xFF, .metatiles = MT, .planar = 0x200, .tiles = TILES } },
+    };
+    CHECK(wide_world_valid(&w));
+    CHECK(wide_pixel(&w, 16, 0) == wide_color(0x001F));
+    CHECK(wide_pixel(&w, 24, 0) == wide_color(0x03E0));
+    w.layers[0].dx = 16;
+    CHECK(wide_pixel(&w, 0, 0) == wide_color(0x001F));
+    w.layers[0].dx = 0;
+    w.layers[0].fog = FOG;
+    w.layers[0].fogStride = 2;
+    w.layers[0].fogBank = 5;
+    CHECK(wide_pixel(&w, 16, 0) == wide_color(0x7C00));  /* hidden: the same tile, five banks on */
+    poke8(FOG + 1, 1);
+    CHECK(wide_pixel(&w, 16, 0) == wide_color(0x001F));
+    struct WideWorld tiles = {
+        .palette = PALETTE, .layerCount = 1,
+        .layers = { { .grid = T, .stride = 2, .gridW = 2, .gridH = 1, .tileCells = 1, .tiles = TILES } },
+    };
+    CHECK(wide_pixel(&tiles, 8, 0) == wide_color(0x03E0));
+    CHECK(wide_pixel(&tiles, 16, 0) == 0);               /* two tiles wide, not two blocks */
+}
+
 /* Markers: drawn in the margins, never over the game's frame, clipped to the picture. */
 static void markers_paint_only_outside_the_frame(void) {
     fake_reset(GBADUO_BUS_GBA);
@@ -1037,6 +1074,7 @@ int main(void) {
     layered_world_top_over_bottom_and_black_outside();
     three_layers_of_u32_cells();
     layer_id_shift_divides_scaled_cells();
+    layer_cell_formats();
     paint_fills_only_margins();
     markers_paint_only_outside_the_frame();
     sprite_markers_draw_their_tiles();

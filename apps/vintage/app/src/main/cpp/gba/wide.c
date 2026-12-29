@@ -29,7 +29,7 @@ static bool layers_valid(const struct WideWorld* w) {
             continue;
         }
         if (l->gridW < 1 || l->gridW > MAX_CELLS || l->gridH < 1 || l->gridH > MAX_CELLS ||
-            l->stride < l->gridW || l->stride > MAX_CELLS || (l->cellBytes != 0 && l->cellBytes != 2 && l->cellBytes != 4) ||
+            l->stride < l->gridW || l->stride > MAX_CELLS || (l->cellBytes != 0 && l->cellBytes != 1 && l->cellBytes != 2 && l->cellBytes != 4) ||
             l->idShift < 0 || l->idShift > 4) {
             return false;
         }
@@ -285,21 +285,36 @@ static int tile_index(const struct WideWorld* w, uint16_t entry, int tx, int ty,
 
 /* The tile entry of layer [l] at world pixel ([wx], [wy]) and the pixel inside it; false outside the grid. */
 static bool layer_entry(const struct WideLayer* l, int32_t wx, int32_t wy, uint16_t* entry, int* tx, int* ty) {
-    int32_t cx = floor_div(wx, 16);
-    int32_t cy = floor_div(wy, 16);
+    wx += l->dx;
+    wy += l->dy;
+    int size = l->tileCells ? 8 : 16;
+    int32_t cx = floor_div(wx, size);
+    int32_t cy = floor_div(wy, size);
     if (cx < 0 || cx >= l->gridW || cy < 0 || cy >= l->gridH) return false;
-    int px = (int) (wx - cx * 16);
-    int py = (int) (wy - cy * 16);
-    uint32_t cell = l->grid + ((uint32_t) cy * (uint32_t) l->stride + (uint32_t) cx) * (l->cellBytes == 4 ? 4u : 2u);
+    int px = (int) (wx - cx * size);
+    int py = (int) (wy - cy * size);
+    uint32_t cell = l->grid + ((uint32_t) cy * (uint32_t) l->stride + (uint32_t) cx) * (l->cellBytes ? (uint32_t) l->cellBytes : 2u);
     uint32_t id;
+    if (l->tileCells) {
+        *entry = gbaduo_bus_read16(cell);
+        *tx = px;
+        *ty = py;
+        return true;
+    }
     if (l->cellBytes == 4) {
         id = gbaduo_bus_read32(cell);
+    } else if (l->cellBytes == 1) {
+        id = gbaduo_bus_read8(cell);
     } else {
         id = gbaduo_bus_read16(cell);
         if (id >= 0x4000u && l->special != 0) id = gbaduo_bus_read16(l->special + (id - 0x4000u) * 2u);
     }
     id = (id & l->idMask) >> l->idShift;
-    *entry = gbaduo_bus_read16(l->metatiles + id * 8u + (uint32_t) ((py >> 3) * 2 + (px >> 3)) * 2u);
+    uint32_t corner = (uint32_t) ((py >> 3) * 2 + (px >> 3));
+    *entry = gbaduo_bus_read16(l->planar ? l->metatiles + corner * l->planar + id * 2u : l->metatiles + id * 8u + corner * 2u);
+    if (l->fog && gbaduo_bus_read8(l->fog + (uint32_t) cy * (uint32_t) l->fogStride + (uint32_t) cx) == 0) {
+        *entry = (uint16_t) (*entry + (l->fogBank << 12));
+    }
     *tx = px & 7;
     *ty = py & 7;
     return true;
@@ -438,6 +453,26 @@ static void span(const struct WideWorld* w, const uint32_t* pal, int32_t wy, int
     }
 }
 
+/* The colour the world's backdrop shows at screen pixel ([sx], [sy]), or [clear] where it has none there. */
+static uint32_t backdrop_pixel(const struct WideWorld* w, const uint32_t* pal, int sx, int sy, uint32_t clear) {
+    if (w->backdrop < 1 || w->backdrop > 4) return clear;
+    uint32_t bg = (uint32_t) w->backdrop - 1u;
+    if (!(gbaduo_bus_read16(0x04000000u) >> (8 + bg) & 1)) return clear;
+    uint16_t cnt = gbaduo_bus_read16(0x04000008u + bg * 2u);
+    bool wide = cnt >> 14 & 1, tall = cnt >> 15 & 1;
+    int mx = (sx + (gbaduo_bus_read16(0x04000010u + bg * 4u) & 511)) & (wide ? 511 : 255);
+    int my = (sy + (gbaduo_bus_read16(0x04000012u + bg * 4u) & 511)) & (tall ? 511 : 255);
+    uint32_t map = 0x06000000u + (uint32_t) (cnt >> 8 & 31) * 0x800u;
+    if (mx > 255) map += 0x800u;
+    if (my > 255) map += wide ? 0x1000u : 0x800u;
+    uint16_t entry = gbaduo_bus_read16(map + (uint32_t) (((my & 255) >> 3) * 32 + ((mx & 255) >> 3)) * 2u);
+    int tx = (entry & 0x400) ? 7 - (mx & 7) : mx & 7;
+    int ty = (entry & 0x800) ? 7 - (my & 7) : my & 7;
+    uint8_t b = gbaduo_bus_read8(0x06000000u + (uint32_t) (cnt >> 2 & 3) * 0x4000u + (uint32_t) (entry & 0x3FF) * 32u + (uint32_t) ty * 4u + (uint32_t) (tx >> 1));
+    int index = (tx & 1) ? b >> 4 : b & 0x0F;
+    return index ? pal[(entry >> 12) * 16 + index] : clear;
+}
+
 /* [n] (1..8) pixels of a layered world, inside one 8-pixel tile column of every layer (wide_row splits the spans there):
  * per layer, one set of bus reads. */
 static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t wy, int32_t wx, int n, uint32_t* out) {
@@ -473,6 +508,7 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
     }
     for (int k = 0; k < n; k++) {
         uint32_t color = inside ? pal[0] : 0;
+        bool drawn = false;
         for (int i = w->layerCount - 1; i >= 0; i--) {
             if (!has[i]) continue;
             if (w->layers[i].tileMode == 1) {
@@ -480,6 +516,7 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
                 int index8 = rows8[i][x & 7];
                 if (index8 != 0) {
                     color = pal[index8];
+                    drawn = true;
                     break;
                 }
                 continue;
@@ -487,9 +524,11 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
             int index = row_index(rows[i], entries[i], tx0[i] + k);
             if (index != 0) {
                 color = pal[(entries[i] >> 12) * 16 + index];
+                drawn = true;
                 break;
             }
         }
+        if (!drawn && inside && w->backdrop) color = backdrop_pixel(w, pal, (int) (wx + k - w->x), (int) (wy - w->y), color);
         out[k] = color;
     }
 }
@@ -499,8 +538,7 @@ static void wide_row(const struct WideWorld* w, const uint32_t* pal, int32_t wy,
     if (w->layerCount != 0) {
         while (n > 0) {
             int inTile = 8 - (int) ((uint32_t) wx & 7u);
-            for (int i = 0; i < w->layerCount; i++) { /* a chunk layer's tiles line up with its own origin, not the world's */
-                if (w->layers[i].tileMode != 1) continue;
+            for (int i = 0; i < w->layerCount; i++) { /* a layer's tiles line up with its own origin, not the world's */
                 int t = 8 - (int) ((uint32_t) (wx + w->layers[i].dx) & 7u);
                 if (t < inTile) inTile = t;
             }
@@ -552,7 +590,7 @@ static void paint_sprite_marker(const struct WideMarker* m, const struct WideWor
             int px = (int) ox + sx;
             if (px < 0 || px >= pictureW || marker_in_frame(px, py, left, top)) continue;
             int tx = m->hflip ? m->w - 1 - sx : sx;
-            uint32_t tile = (uint32_t) ((ry >> 3) * tilesPerRow + (tx >> 3));
+            uint32_t tile = (uint32_t) ((ry >> 3) * (m->rowTiles ? m->rowTiles : tilesPerRow) + (tx >> 3));
             int index;
             if (m->bpp8) {
                 index = gbaduo_bus_read8(m->tiles + tile * 64u + (uint32_t) (ry & 7) * 8u + (uint32_t) (tx & 7));
@@ -828,8 +866,10 @@ static bool world_bounds(const struct WideWorld* w, struct WideBounds* b) {
     b->x1 = 0;
     b->y1 = 0;
     for (int i = 0; i < w->layerCount; i++) {
-        if ((int64_t) w->layers[i].gridW * 16 > b->x1) b->x1 = (int64_t) w->layers[i].gridW * 16;
-        if ((int64_t) w->layers[i].gridH * 16 > b->y1) b->y1 = (int64_t) w->layers[i].gridH * 16;
+        const struct WideLayer* l = &w->layers[i];
+        int size = l->tileCells ? 8 : 16;
+        if ((int64_t) l->gridW * size - l->dx > b->x1) b->x1 = (int64_t) l->gridW * size - l->dx;
+        if ((int64_t) l->gridH * size - l->dy > b->y1) b->y1 = (int64_t) l->gridH * size - l->dy;
     }
     return true;
 }

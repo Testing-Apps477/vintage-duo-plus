@@ -2167,14 +2167,23 @@ static bool read_layers(lua_State* L, struct WideWorld* w) {
 #undef LAYER_FIELD
         if (!world_field_or(L, "special", 0, UINT32_MAX, 0, &v)) { lua_pop(L, 1); return false; }
         l->special = (uint32_t) v;
-        if (!world_field_or(L, "cellBytes", 2, 4, 2, &v) || (v != 2 && v != 4)) {
-            if (!g_script.lastError[0]) set_error("field 'cellBytes' must be 2 or 4");
+        if (!world_field_or(L, "cellBytes", 1, 4, 2, &v) || v == 3) {
+            if (!g_script.lastError[0]) set_error("field 'cellBytes' must be 1, 2 or 4");
             lua_pop(L, 1);
             return false;
         }
         l->cellBytes = (int) v;
         if (!world_field_or(L, "idShift", 0, 4, 0, &v)) { lua_pop(L, 1); return false; }
         l->idShift = (int) v;
+#define LAYER_FIELD_OR(name, lo, hi, or, dst) if (!world_field_or(L, name, lo, hi, or, &v)) { lua_pop(L, 1); return false; } dst = v
+        LAYER_FIELD_OR("tileCells", 0, 1, 0, l->tileCells);
+        LAYER_FIELD_OR("planar", 0, 0x10000, 0, l->planar);
+        LAYER_FIELD_OR("fog", 0, UINT32_MAX, 0, l->fog);
+        LAYER_FIELD_OR("fogStride", 0, 1024, 0, l->fogStride);
+        LAYER_FIELD_OR("fogBank", 0, 15, 0, l->fogBank);
+        LAYER_FIELD_OR("dx", -0x100000, 0x100000, 0, l->dx);
+        LAYER_FIELD_OR("dy", -0x100000, 0x100000, 0, l->dy);
+#undef LAYER_FIELD_OR
         lua_pop(L, 1);
     }
     w->layerCount = n;
@@ -2201,12 +2210,13 @@ static bool read_markers(lua_State* L, struct WideWorld* w) {
     }
     for (int i = 0; i < n; i++) {
         lua_rawgeti(L, -1, i + 1);
-        lua_Integer x, y, kind, tiles = 0, palette = 0, mw = 0, mh = 0, flip = 0, vflip = 0, bpp = 4;
+        lua_Integer x, y, kind, tiles = 0, palette = 0, mw = 0, mh = 0, flip = 0, vflip = 0, bpp = 4, row = 0;
         bool ok = lua_istable(L, -1) && world_field(L, "x", INT32_MIN, INT32_MAX, &x) &&
                   world_field(L, "y", INT32_MIN, INT32_MAX, &y) && world_field(L, "kind", 1, WIDE_MARKER_KIND_COUNT - 1, &kind) &&
                   world_field_or(L, "tiles", 0, UINT32_MAX, 0, &tiles) && world_field_or(L, "palette", 0, UINT32_MAX, 0, &palette) &&
                   world_field_or(L, "w", 0, 64, 0, &mw) && world_field_or(L, "h", 0, 64, 0, &mh) && world_field_or(L, "hflip", 0, 1, 0, &flip) &&
-                  world_field_or(L, "vflip", 0, 1, 0, &vflip) && world_field_or(L, "bpp", 4, 8, 4, &bpp);
+                  world_field_or(L, "vflip", 0, 1, 0, &vflip) && world_field_or(L, "bpp", 4, 8, 4, &bpp) &&
+                  world_field_or(L, "rowTiles", 0, 32, 0, &row);
         if (ok && bpp != 4 && bpp != 8) {
             set_error("a marker's 'bpp' is 4 or 8");
             ok = false;
@@ -2231,6 +2241,7 @@ static bool read_markers(lua_State* L, struct WideWorld* w) {
         w->markers[i].hflip = (int) flip;
         w->markers[i].vflip = (int) vflip;
         w->markers[i].bpp8 = bpp == 8;
+        w->markers[i].rowTiles = (int) row;
     }
     w->markerCount = n;
     lua_pop(L, 1);
@@ -2272,6 +2283,8 @@ static bool read_world(lua_State* L, struct WideWorld* out) {
     INT_FIELD("palette", 0, UINT32_MAX, w.palette);
     if (!read_markers(L, &w)) return false;
     if (!read_overlay(L, &w)) return false;
+    if (!world_field_or(L, "backdrop", 0, 4, 0, &v)) return false;
+    w.backdrop = (int) v;
     lua_getfield(L, -1, "bounds");
     if (!lua_isnil(L, -1)) {
         lua_Integer bx, by, bw, bh;
