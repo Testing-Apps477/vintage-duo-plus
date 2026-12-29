@@ -500,9 +500,8 @@ static uint32_t background_pixel(int number, const uint32_t* pal, int sx, int sy
     return index ? pal[(entry >> 12) * 16 + index] : clear;
 }
 
-/* The same for a background over [ground], which the game may blend into what is behind it. */
-static uint32_t foreground_pixel(int number, const uint32_t* pal, int sx, int sy, uint32_t ground) {
-    uint32_t over = background_pixel(number, pal, sx, sy, SKY);
+/* [over], a pixel of background [number] - 1, on [ground] with the game's blending of now. */
+static uint32_t blended(int number, uint32_t over, uint32_t ground) {
     if (over == SKY) return ground;
     uint16_t blend = gbaduo_bus_read16(0x04000050u);
     if (number < 1 || (blend >> 6 & 3) != 1 || !(blend >> (number - 1) & 1) || ground == SKY) return over;
@@ -515,6 +514,12 @@ static uint32_t foreground_pixel(int number, const uint32_t* pal, int sx, int sy
         res |= (v > 255u ? 255u : v) << shift;
     }
     return res;
+}
+
+/* The same for a background over [ground], which the game may blend into what is behind it. */
+static uint32_t foreground_pixel(int number, const uint32_t* pal, int sx, int sy, uint32_t ground) {
+    uint32_t over = background_pixel(number, pal, sx, sy, SKY);
+    return blended(number, over, ground);
 }
 
 /* [n] (1..8) pixels of a layered world, inside one 8-pixel tile column of every layer (wide_row splits the spans there):
@@ -579,9 +584,29 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
     }
 }
 
+/* The squares over [n] pixels of world row [wy] from [wx]. */
+static void squares_row(const struct WideSquares* s, int32_t wy, int32_t wx, int n, uint32_t* out) {
+    int count = s->count > WIDE_MAX_SQUARES ? WIDE_MAX_SQUARES : s->count;
+    for (int i = 0; i < count; i++) {
+        int32_t y = wy - s->at[i].y, x = s->at[i].x - wx; /* the row in the square, the square's first pixel in [out] */
+        if (y < 0 || y >= 16 || x <= -16 || x >= n) continue;
+        for (int half = 0; half < 2; half++) {
+            uint16_t entry = (uint16_t) (s->at[i].entry + (y >> 3) * 2 + half);
+            uint32_t row = gbaduo_bus_read32(s->tiles + (uint32_t) (entry & 0x3FF) * 32u + (uint32_t) (y & 7) * 4u);
+            for (int k = 0; k < 8; k++) {
+                int at = x + half * 8 + k, index = (int) (row >> (4 * k) & 15);
+                if (at >= 0 && at < n && index) out[at] = blended(s->background, wide_color(gbaduo_bus_read16(s->palette + (uint32_t) ((entry >> 12) * 16 + index) * 2u)), out[at]);
+            }
+        }
+    }
+}
+
 /* [n] pixels of world row [wy] from [wx], any count. */
 static void wide_row(const struct WideWorld* w, const uint32_t* pal, int32_t wy, int32_t wx, int n, uint32_t* out, bool bounded) {
     if (w->layerCount != 0) {
+        const int32_t x0 = wx;
+        const int all = n;
+        uint32_t* const start = out;
         while (n > 0) {
             int inTile = 8 - (int) ((uint32_t) wx & 7u);
             for (int i = 0; i < w->layerCount; i++) { /* a layer's tiles line up with its own origin, not the world's */
@@ -594,6 +619,7 @@ static void wide_row(const struct WideWorld* w, const uint32_t* pal, int32_t wy,
             out += m;
             n -= m;
         }
+        if (w->squares.count > 0) squares_row(&w->squares, wy, x0, all, start);
         return;
     }
     while (n > 0) {

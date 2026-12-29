@@ -14,6 +14,7 @@
 #define WIDE_FRAME_H 160
 #define WIDE_MAX_LAYERS 3
 #define WIDE_MAX_MARKERS 64
+#define WIDE_MAX_SQUARES 512
 
 /** What a margin marker stands for (also the colour it is drawn in). */
 enum {
@@ -87,6 +88,18 @@ struct WideOverlay {
 };
 
 /**
+ * 16x16 squares a game lays over cells of its map (Fire Emblem's movement range), drawn over a layered world's ground
+ * and under the markers. A square is four tiles in a row (TL, TR, BL, BR) from a tile entry on.
+ */
+struct WideSquares {
+    int count;                  /* 0: none */
+    uint32_t tiles;             /* 4bpp tile data, 32 bytes a tile */
+    uint32_t palette;           /* 16 banks x 16 BGR555 */
+    int background;             /* 1..4: blended into the ground as the game does with background (background - 1) now; 0: not blended */
+    struct { int32_t x, y; uint16_t entry; } at[WIDE_MAX_SQUARES]; /* top-left world pixel, first tile's entry */
+};
+
+/**
  * A tile-and-metatile world (the Gen 3 Pokémon overworld). Every address is on the GBA bus.
  * A grid cell is one 16x16 px metatile; a metatile is 8 u16 tile entries: bottom layer
  * TL, TR, BL, BR, then top layer TL, TR, BL, BR (tile entry bits: 0-9 tile, 10 h-flip,
@@ -116,6 +129,7 @@ struct WideWorld {
     int backdrop;               /* 1..4: background (backdrop - 1) of the GBA itself, a text one of 16 colours, shows wherever the layers are clear, at its own scroll and repeating as it does (a parallax picture behind the map); 0: none. Layered worlds only */
     int foreground;             /* 1..4: the same for a background in front of the layers; 0: none */
     int lineSky;                /* 1: the backdrop's colour changes from line to line (a sky's gradient): the margins take each line's from the frame */
+    struct WideSquares squares; /* layered worlds only */
     struct WideOverlay overlay; /* painted over the margins' ground, under the markers */
     int markerCount;            /* 0..WIDE_MAX_MARKERS */
     struct WideMarker markers[WIDE_MAX_MARKERS]; /* painted by wide_paint over the margins, never over the frame */

@@ -2275,6 +2275,42 @@ static bool read_overlay(lua_State* L, struct WideWorld* w) {
     return ok;
 }
 
+/* The optional `squares` table of the world table on top of the stack into [w]: { tiles =, palette =, background =, and { x =, y =, entry = } each }. */
+static bool read_squares(lua_State* L, struct WideWorld* w) {
+    lua_getfield(L, -1, "squares");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (!lua_istable(L, -1) || lua_rawlen(L, -1) > WIDE_MAX_SQUARES) {
+        lua_pop(L, 1);
+        set_error("field 'squares' must be a list of at most 512 entries");
+        return false;
+    }
+    lua_Integer v, x = 0, y = 0;
+    int n = (int) lua_rawlen(L, -1);
+    bool ok = world_field(L, "tiles", 0, UINT32_MAX, &v);
+    if (ok) { w->squares.tiles = (uint32_t) v; ok = world_field(L, "palette", 0, UINT32_MAX, &v); }
+    if (ok) { w->squares.palette = (uint32_t) v; ok = world_field_or(L, "background", 0, 4, 0, &v); }
+    if (ok) w->squares.background = (int) v;
+    for (int i = 0; i < n && ok; i++) {
+        lua_rawgeti(L, -1, i + 1);
+        ok = lua_istable(L, -1) && world_field(L, "x", INT32_MIN / 2, INT32_MAX / 2, &x) &&
+             world_field(L, "y", INT32_MIN / 2, INT32_MAX / 2, &y) && world_field(L, "entry", 0, 0xFFFF, &v);
+        lua_pop(L, 1);
+        if (!ok) {
+            if (!g_script.lastError[0]) set_error("field 'squares' needs { x, y, entry } tables");
+            break;
+        }
+        w->squares.at[i].x = (int32_t) x;
+        w->squares.at[i].y = (int32_t) y;
+        w->squares.at[i].entry = (uint16_t) v;
+    }
+    if (ok) w->squares.count = n;
+    lua_pop(L, 1);
+    return ok;
+}
+
 /* The world table on top of the stack into [out]; false (error set) for a bad field. */
 static bool read_world(lua_State* L, struct WideWorld* out) {
     lua_Integer v;
@@ -2286,6 +2322,7 @@ static bool read_world(lua_State* L, struct WideWorld* out) {
     INT_FIELD("palette", 0, UINT32_MAX, w.palette);
     if (!read_markers(L, &w)) return false;
     if (!read_overlay(L, &w)) return false;
+    if (!read_squares(L, &w)) return false;
     if (!world_field_or(L, "backdrop", 0, 4, 0, &v)) return false;
     w.backdrop = (int) v;
     if (!world_field_or(L, "foreground", 0, 4, 0, &v)) return false;
