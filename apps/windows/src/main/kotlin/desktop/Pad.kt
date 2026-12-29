@@ -231,15 +231,17 @@ enum class LastUsed {
     }
 }
 
-/** Presses a held direction again and again, as a keyboard does. */
+/** Presses a held direction, or one of [more], again and again, as a keyboard does. */
 class PadRepeat(private val press: (Int) -> Unit) {
+    var more = 0
     private var held = 0
     private val timer = Timer(90) { press(held) }.apply { initialDelay = 400 }
 
     /** [new]: just pressed, [now]: everything held. */
     fun follow(new: Int, now: Int) {
-        val direction = now and Pad.DIRECTIONS
-        if (new and Pad.DIRECTIONS != 0) { held = direction; timer.restart() }
+        val all = Pad.DIRECTIONS or more
+        val direction = now and all
+        if (new and all != 0) { held = direction; timer.restart() }
         else if (direction and held != held || direction == 0) stop()
     }
 

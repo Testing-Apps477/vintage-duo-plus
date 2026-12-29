@@ -2,16 +2,10 @@ package desktop
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -82,7 +76,7 @@ private fun Player(session: Session) {
             }
             else -> GamePicture(session, Modifier.fillMaxSize())
         }
-        session.guide?.Overlay()
+        if (session.rewinding == null) session.guide?.Overlay()
         session.note?.let {
             Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
                 size = 13.sp, color = Look.theme.onInk)
@@ -91,7 +85,6 @@ private fun Player(session: Session) {
             Label(it, Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xaa000000)).padding(8.dp, 4.dp), size = 12.sp, color = 0xFFFFFFFF.toInt(), bold = true)
         }
         session.popups.complete?.let { SetComplete(it, session.played) { session.popups.close() } }
-        session.rewinding?.let { RewindScreen(session, it) }
         if (bar && session.fullscreen && session.menu == null && session.rewinding == null) {
             CompositionLocalProvider(LocalDensity provides Density(density.density * menuScale, density.fontScale)) {
                 Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,13 +129,13 @@ private fun gameAspect(session: Session): Float = if (session.wideShown || sessi
     ?: (Console.current.frameWidth.toFloat() / Console.current.frameHeight)
 
 /** The same for a Wide view picture, [widened] times as wide as the console's own: it is the world that fills the screen, so nothing is stretched. */
-private fun wideAspect(session: Session, widened: Float, picture: Float): Float {
+internal fun wideAspect(session: Session, widened: Float, picture: Float): Float {
     val tv = Console.current.displayAspect ?: return picture
     return widened * if (session.aspect == AspectRatio.SQUARE_PIXELS) AspectRatio.SQUARE_PIXELS.ratio!! else tv
 }
 
 /** [gameAspect] of what is left of the picture without its black border, so the game keeps its proportions. */
-private fun shownAspect(session: Session): Float {
+internal fun shownAspect(session: Session): Float {
     val frame = session.frame
     return when {
         frame != null && frame.widened > 1f -> wideAspect(session, frame.widened, frame.aspect)
@@ -155,14 +148,14 @@ private fun shownAspect(session: Session): Float {
 private class Placed(val picture: Picture, val at: Rect, val touch: Boolean)
 
 /** The console's own pixels: drawn sharp. Anything finer (a 3D console at several times its resolution) is drawn smooth. */
-private fun sampling(picture: Picture, at: Rect): SamplingMode = when {
+internal fun sampling(picture: Picture, at: Rect): SamplingMode = when {
     picture.width == at.width.toInt() -> SamplingMode.DEFAULT // a shader drew it for this size
     picture.width > at.width -> FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
     picture.width > Console.current.frameWidth * 2 || Console.current.drawnByGpu -> SamplingMode.LINEAR
     else -> SamplingMode.DEFAULT
 }
 
-private fun fit(room: Size, aspect: Float): Size {
+internal fun fit(room: Size, aspect: Float): Size {
     val width = minOf(room.width, room.height * aspect)
     return Size(width, width / aspect)
 }
@@ -213,6 +206,7 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
 @Composable
 private fun GamePicture(session: Session, modifier: Modifier) = Box(modifier) {
     GamePicture(session)
+    session.rewinding?.let { RewindScreen(session, it) }
     AchievementOverlay(session.popups)
 }
 
@@ -254,44 +248,6 @@ private fun GamePicture(session: Session) {
             else canvas.nativeCanvas.drawImageRect(it.picture.image,
                 org.jetbrains.skia.Rect.makeWH(it.picture.width.toFloat(), it.picture.height.toFloat()),
                 org.jetbrains.skia.Rect.makeLTRB(it.at.left, it.at.top, it.at.right, it.at.bottom), sampling(it.picture, it.at), null, true)
-        }
-    }
-}
-
-/** The game runs on from the moment picked here; nothing changes until then. */
-@Composable
-private fun RewindScreen(session: Session, choice: RewindChoice) {
-    val shot = choice.shots[choice.at]
-    Column(Modifier.fillMaxSize().background(Color(0xE6101014)).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val ago = choice.secondsAgo(choice.at)
-        Label(if (choice.at == choice.shots.lastIndex) "Now" else "%.0f seconds ago".format(ago), size = 18.sp, bold = true, display = true, color = Look.theme.onInk)
-        Canvas(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) {
-            val screens = shot.picture.screens
-            val room = Size(size.width, size.height / screens.size)
-            val widened = screens[0].width.toFloat() / Console.current.frameWidth
-            val each = fit(room, if (widened > 1f && Console.current in listOf(Console.GBA, Console.SNES, Console.NES)) wideAspect(session, widened, screens[0].width.toFloat() / screens[0].height) else gameAspect(session))
-            drawIntoCanvas { canvas -> screens.forEachIndexed { i, screen ->
-                val left = (room.width - each.width) / 2
-                val top = (size.height - each.height * screens.size) / 2 + each.height * i
-                canvas.nativeCanvas.drawImageRect(screen.image, org.jetbrains.skia.Rect.makeWH(screen.width.toFloat(), screen.height.toFloat()),
-                    org.jetbrains.skia.Rect.makeXYWH(left, top, each.width, each.height), SamplingMode.DEFAULT, null, true)
-            } }
-        }
-        val strip = rememberLazyListState(choice.at)
-        LaunchedEffect(choice.at) { strip.animateScrollToItem((choice.at - 2).coerceAtLeast(0)) }
-        LazyRow(Modifier.fillMaxWidth(), strip, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            itemsIndexed(choice.shots) { i, it ->
-                val screen = it.picture.screens.first()
-                Canvas(Modifier.size(96.dp, 72.dp).border(if (i == choice.at) 4.dp else 1.dp, Color(if (i == choice.at) Look.theme.yellow else Look.theme.onInkSoft)).clickable { choice.at = i }) {
-                    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawImageRect(screen.image, org.jetbrains.skia.Rect.makeWH(size.width, size.height)) }
-                }
-            }
-        }
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PixelButton("Earlier") { choice.move(-1) }
-            PixelButton("Later") { choice.move(1) }
-            PixelButton("Play from here", fill = Look.theme.yellow) { session.playFromRewind() }
-            PixelButton("Cancel") { session.closeRewind() }
         }
     }
 }
