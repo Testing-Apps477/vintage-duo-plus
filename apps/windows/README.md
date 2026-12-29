@@ -124,6 +124,12 @@ projected something. Movies, 2D games and rooms painted on the disc stay 4:3, an
 scene does. A flat sky behind a scene isn't stretched: it goes on at both sides as in a mirror. Things a game leaves out
 because a 4:3 screen wouldn't show them can still appear late at the sides.
 
+## Achievement rules
+
+Export rules on a game's RetroAchievements page (Delete, X on a controller, or a click) saves what each achievement checks to
+`achievement rules` in the app's folder, and opens it. It is what RetroAchievements sent as the game started, so it asks
+them nothing more, and nothing about the account goes in.
+
 ## Achievement sounds
 
 Settings > RetroAchievements takes an .mp3, .wav, .aiff or .au file for each. The .mp3 files are read by

@@ -102,6 +102,8 @@ object RetroAchievements {
      * starts): put back once they have, so a run carries on across sessions as if the game never closed.
      */
     @Volatile private var pendingProgress: ByteArray? = null
+    /** The server's answer with the running game's achievements, kept in memory for [achievementRules]. */
+    @Volatile private var definitions: String? = null
     private val pendingResponses = ConcurrentLinkedQueue<Triple<Long, ByteArray?, Int>>()
     private var lastIdleAt = 0L
 
@@ -160,6 +162,7 @@ object RetroAchievements {
         synchronized(nativeLock) {
             gameActive = true
             gameReady = false
+            definitions = null
             dropPendingProgress()
             loadRequested = s is State.LoggedIn || s is State.LoggingIn
             if (loadRequested) RaNative.loadGame()
@@ -193,6 +196,7 @@ object RetroAchievements {
             RaNative.unloadGame()
             gameActive = false
             gameReady = false
+            definitions = null
             dropPendingProgress()
             loadRequested = false
             deliverPending()
@@ -263,6 +267,9 @@ object RetroAchievements {
         }
     }
 
+    /** What the running game's achievements check, to keep as a file; null until they have come from the server. */
+    fun achievementRules(): String? = definitions?.let(AchievementRules::export)
+
     // ---- called from achievements.c ---------------------------------------------
 
     @JvmStatic
@@ -302,7 +309,9 @@ object RetroAchievements {
                 }
             }.onFailure { status = -2 /* No request, token or response content enters logs. */ }
             connection?.disconnect()
+            val rules = body?.takeIf { status == 200 && AchievementRules.asksForThem(postData) }?.toString(Charsets.UTF_8)
             synchronized(nativeLock) {
+                if (rules != null && gameActive) definitions = rules
                 if (gameActive) pendingResponses += Triple(handle, body, status)
                 else { RaNative.serverResponse(handle, body, status); body?.fill(0) }
             }

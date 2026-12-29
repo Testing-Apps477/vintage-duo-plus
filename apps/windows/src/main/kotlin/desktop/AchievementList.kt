@@ -45,7 +45,9 @@ class AchievementPage private constructor(
     val opened: SnapshotStateMap<Int, Boolean>,
     private val show: (Int) -> Unit,
     back: () -> Unit,
-) : MenuPage("RetroAchievements", List(sections.sumOf { it.second.size }) { row -> "" to { opened[row] = opened[row] != true } }, back = back) {
+    /** Saves what the achievements check as a file; null when there is nothing to save. */
+    val export: (() -> Unit)?,
+) : MenuPage("RetroAchievements", List(sections.sumOf { it.second.size }) { row -> "" to { opened[row] = opened[row] != true } }, back = back, clear = export?.let { { _ -> it() } }) {
     val set get() = data?.sets?.getOrNull(index)
 
     /** The row the mouse went to: the list doesn't move under it. */
@@ -75,11 +77,11 @@ class AchievementPage private constructor(
     }
 
     companion object {
-        fun of(data: AchievementSets?, emptyText: String, open: (MenuPage) -> Unit, back: () -> Unit, index: Int = 0): AchievementPage {
+        fun of(data: AchievementSets?, emptyText: String, open: (MenuPage) -> Unit, back: () -> Unit, index: Int = 0, export: (() -> Unit)? = null): AchievementPage {
             val set = data?.sets?.getOrNull(index)
             val sections = listOf("Almost there" to set?.almostThere, "Locked" to set?.locked, "Unlocked" to set?.earned)
                 .mapNotNull { (name, list) -> list?.takeIf { it.isNotEmpty() }?.let { name to it } }
-            return AchievementPage(data, index, emptyText, sections, mutableStateMapOf(), { open(of(data, emptyText, open, back, it)) }, back)
+            return AchievementPage(data, index, emptyText, sections, mutableStateMapOf(), { open(of(data, emptyText, open, back, it, export)) }, back, export.takeIf { sections.isNotEmpty() })
         }
     }
 }
@@ -99,6 +101,7 @@ fun AchievementList(page: AchievementPage, onOutside: () -> Unit) {
             Rows(page, Modifier.weight(1f, fill = false).padding(top = 8.dp))
             Row(Modifier.padding(top = 10.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
                 Hint(if (sets.size > 1) "Left / Right: set" else "")
+                page.export?.let { Hint(if (LastUsed.now == LastUsed.CONTROLLER) "${Pad.short(Pad.X)}: export rules" else "Delete: export rules", Modifier.clickable(onClick = it)) }
                 Hint(if (page.rows.isEmpty()) "B: close" else "A: more   B: close")
             }
         }
@@ -106,7 +109,7 @@ fun AchievementList(page: AchievementPage, onOutside: () -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String) = Label(text.uppercase(), size = 9.sp, display = true, bold = true, color = Look.theme.onInkSoft, maxLines = 1, spacing = 0.08.em)
+private fun Hint(text: String, modifier: Modifier = Modifier) = Label(text.uppercase(), modifier, size = 9.sp, display = true, bold = true, color = Look.theme.onInkSoft, maxLines = 1, spacing = 0.08.em)
 
 /** The set's picture, name, bar and totals. */
 @Composable

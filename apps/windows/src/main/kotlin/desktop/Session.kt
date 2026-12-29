@@ -695,8 +695,20 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, ::openMain) { openMain() })
         RetroAchievements.achievements { sets, summary ->
             if (menu == null) return@achievements
-            open(AchievementPage.of(sets, summary, ::open, ::openMain))
+            open(AchievementPage.of(sets, summary, ::open, ::openMain, export = ::exportRules))
         }
+    }
+
+    /** What the game's achievements check, as a file, and its folder opened. */
+    private fun exportRules() {
+        runCatching {
+            val rules = RetroAchievements.achievementRules() ?: return say("The achievements aren't here yet. Try again in a moment.")
+            val name = game.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim(' ', '.').ifEmpty { "game" }
+            val file = java.io.File(AppFiles.achievementRules.apply { mkdirs() }, "$name.json")
+            file.writeText(rules)
+            say("Saved ${file.name}")
+        }.onFailure { return say(it.message ?: "That didn't work.") }
+        runCatching { java.awt.Desktop.getDesktop().open(AppFiles.achievementRules) }
     }
 
     fun choose(next: CompanionPlace) {
