@@ -40,6 +40,7 @@ fun main(args: Array<String>) {
     System.setProperty("skiko.gpu.priority", "discrete")
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
+    AppFiles.showRewindPictures()
     val rom = args.firstOrNull { !it.startsWith("--") }
     if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library()
 }

@@ -181,8 +181,10 @@ class Emulator(
         done(readState(path))
     }
 
-    /** The moments that can be gone back to; null when there are none yet. */
-    fun rewindShots(done: (List<RewindShot<RewindPicture>>?) -> Unit) = request { done(timeline?.shots()) }
+    /** The moments that can be gone back to, null when there are none yet, and how many frames a second the game has. */
+    fun rewindShots(done: (List<RewindShot<RewindPicture>>?, rate: Double) -> Unit) = request {
+        done(timeline?.shots(), NativeCore.frameRate().takeIf { it in 30.0..120.0 } ?: 60.0)
+    }
     fun rewindTo(shot: RewindShot<RewindPicture>, done: (Boolean) -> Unit) = request {
         val ok = timeline?.goTo(shot) == true
         if (ok) { retained.clear(); snapshotWanted = true }
@@ -482,7 +484,10 @@ class Emulator(
         val pixels = NativeCore.videoBuffer() ?: return null
         if (console == Console.PSX) return Picture.of(pixels, width, height)?.let { Frame(it, wide = NativeCore.psxPictureWide()) }
         if (console != Console.N64) return Picture.of(pixels, width, height)?.let { Frame(it, widened = if (canWiden) NativeCore.videoWidth().toFloat() / console.frameWidth else 1f) }
-        return Picture.of(pixels, width, height, border)?.let { Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height) }
+        var kept = BorderTrim.Part(0, 0, width, height)
+        return Picture.of(pixels, width, height, border) { kept = it }?.let {
+            Frame(it, keptWidth = it.width.toFloat() / width, keptHeight = it.height.toFloat() / height, keptLeft = kept.x.toFloat() / width, keptTop = kept.y.toFloat() / height)
+        }
     }
 
     /** Another pack for the running game. */

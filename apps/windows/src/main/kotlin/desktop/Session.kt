@@ -27,7 +27,6 @@ import com.khumam.gbaduo.emu.NativeLibs
 import com.khumam.gbaduo.emu.PerfMeter
 import com.khumam.gbaduo.emu.PerfOverlay
 import com.khumam.gbaduo.emu.PerfOverlaySettings
-import com.khumam.gbaduo.emu.RewindPicture
 import com.khumam.gbaduo.emu.RewindSettings
 import com.khumam.gbaduo.emu.RewindShot
 import com.khumam.gbaduo.emu.ScaleSettings
@@ -60,13 +59,6 @@ enum class CompanionPlace(val label: String) {
 
 /** Which of the DS's screens are shown. */
 enum class DsLayout(val label: String) { BOTH("Both"), TOP("Top only"), BOTTOM("Bottom only") }
-
-/** The rewind screen: pictures of the last moments, and the one looked at. */
-class RewindChoice(val shots: List<RewindShot<RewindPicture>>) {
-    var at by mutableStateOf(shots.lastIndex)
-    fun move(by: Int) { at = (at + by).coerceIn(shots.indices) }
-    fun secondsAgo(index: Int) = (shots.last().frame - shots[index].frame) / 60f
-}
 
 /** A running game: what its windows show and what their keys do. UI thread, except where the emulator calls back. */
 class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
@@ -549,17 +541,36 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     private fun openRewind() {
         if (rewinding != null) return
         emulator.paused = true
-        emulator.rewindShots { shots -> SwingUtilities.invokeLater {
+        emulator.rewindShots { shots, rate -> SwingUtilities.invokeLater {
             if (shots == null) { say("Nothing to rewind to yet."); if (menu == null) emulator.paused = false }
-            else { held.clear(); presses.forget(); padSpent = pad.pressed; publish(); rewinding = RewindChoice(shots) }
+            else { held.clear(); presses.forget(); padSpent = pad.pressed; publish(); repeat.stop(); repeat.more = Pad.LEFT_BUTTON or Pad.RIGHT_BUTTON; rewinding = RewindChoice(shots, rate) }
         } }
     }
 
-    fun closeRewind() { rewinding = null; padSpent = padSpent or pad.pressed; if (menu == null) emulator.paused = false; publish() }
+    /** Back to the game as it was. */
+    fun cancelRewind() { if (rewinding?.leaving == false) closeRewind() }
+
+    private fun closeRewind() {
+        rewinding = null
+        repeat.stop()
+        repeat.more = 0
+        padSpent = padSpent or pad.pressed
+        if (menu == null) emulator.paused = false
+        publish()
+    }
 
     fun playFromRewind() {
-        val shot = rewinding?.run { shots[at] } ?: return
-        emulator.rewindTo(shot) { ok -> SwingUtilities.invokeLater { if (!ok) say("Couldn't go back to that moment."); closeRewind() } }
+        val choice = rewinding ?: return
+        if (choice.leaving) return
+        val shot = choice.shots[choice.at]
+        if (shot.point == RewindShot.NOW) return closeRewind()
+        choice.leaving = true
+        emulator.rewindTo(shot) { ok -> SwingUtilities.invokeLater {
+            if (!ok) { say("Couldn't go back to that moment."); return@invokeLater closeRewind() }
+            // The game runs under the picked picture for a moment, so the one it left doesn't flash up.
+            if (menu == null) emulator.paused = false
+            Timer(REWIND_SETTLE_MS) { closeRewind() }.apply { isRepeats = false }.start()
+        } }
     }
 
     private fun openSave(): Unit = open(MenuPage("Save state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { save(slot) } }, back = ::openMain))
@@ -764,8 +775,10 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
                 !down -> Unit
                 code == KeyEvent.VK_LEFT -> choice.move(-1)
                 code == KeyEvent.VK_RIGHT -> choice.move(1)
+                code == KeyEvent.VK_PAGE_UP || controls.forKey(code)?.id == "l" -> choice.jump(-1)
+                code == KeyEvent.VK_PAGE_DOWN || controls.forKey(code)?.id == "r" -> choice.jump(1)
                 code == KeyEvent.VK_ENTER || controls.forKey(code)?.id == "a" -> if (first) playFromRewind()
-                code == KeyEvent.VK_ESCAPE || controls.forKey(code)?.id in listOf("b", "rewind") -> if (first) closeRewind()
+                code == KeyEvent.VK_ESCAPE || controls.forKey(code)?.id in listOf("b", "rewind") -> if (first) cancelRewind()
             }
             return true
         }
@@ -827,10 +840,10 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (choice != null) when {
             new and Pad.LEFT != 0 -> choice.move(-1)
             new and Pad.RIGHT != 0 -> choice.move(1)
-            new and Pad.LEFT_BUTTON != 0 -> choice.move(-5)
-            new and Pad.RIGHT_BUTTON != 0 -> choice.move(5)
+            new and Pad.LEFT_BUTTON != 0 -> choice.jump(-1)
+            new and Pad.RIGHT_BUTTON != 0 -> choice.jump(1)
             new and Pad.A != 0 -> playFromRewind()
-            new and Pad.B != 0 -> closeRewind()
+            new and Pad.B != 0 || controls.forPad(new).any { it == Input.REWIND } -> cancelRewind()
         } else if (page != null) {
             val closes = page.typing == null && (new and Pad.START != 0 || controls.forPad(new).any { it == Input.MENU })
             if (closes) close() else page.onPad(new)
@@ -892,6 +905,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
 
     companion object {
         private const val SLOTS = 9
+        private const val REWIND_SETTLE_MS = 100
         /** Ocarina of Time's frame rates. */
         private val OCARINA = linkedMapOf(0 to "Off (20, as on the N64)", 30 to "30 fps", 60 to "60 fps")
 
