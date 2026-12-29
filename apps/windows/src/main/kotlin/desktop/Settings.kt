@@ -41,7 +41,6 @@ import com.khumam.gbaduo.n64.N64Textures
 import com.khumam.gbaduo.player.AutoState
 import com.khumam.gbaduo.player.FastForwardSpeed
 import com.khumam.gbaduo.player.GameSpeed
-import com.khumam.gbaduo.player.QuickMenuItem
 import com.khumam.gbaduo.player.QuickMenuItems
 import com.khumam.gbaduo.psp.PspSettings
 import java.awt.Desktop
@@ -274,18 +273,14 @@ class Settings(
         SettingRow("Controller and hotkeys", Pad.device?.let { "Connected: ${Pads.name(it.id)}" } ?: "Buttons and hotkeys, for all consoles or each one") {
             ControlsMenu(null, open, ::changed, capture).show()
         },
-        SettingRow("Quick menu", "${QuickMenuItems.hidden(context).size.let { if (it == 0) "Shows everything" else "$it rows hidden" }}") { quickMenu() },
+        SettingRow("Quick menu", Console.entries.filter { hiddenRows(it) > 0 }.let { some -> if (some.isEmpty()) "Shows everything. Each console has its own" else "Rows hidden for ${some.joinToString { it.label }}" }) { quickMenu() },
         choice("Game speed", GameSpeed.SPEEDS, GameSpeed.get(context), GameSpeed::label) { GameSpeed.set(context, it) },
         choice("Fast-forward speed", FastForwardSpeed.SPEEDS, FastForwardSpeed.get(context), { "${it}x" }) { FastForwardSpeed.set(context, it) },
     ))
 
-    private fun quickMenu(row: Int = 0) {
-        val items = QuickMenuItem.entries - QuickMenuItem.SMOOTHING
-        open(MenuPage("Quick menu", items.mapIndexed { i, item ->
-            val shown = QuickMenuItems.shown(context, item)
-            "${if (shown) "Shown" else "Hidden"}: ${item.label}" to { QuickMenuItems.setShown(context, item, !shown); quickMenu(i) }
-        } + listOf("Show everything" to { QuickMenuItems.reset(context); quickMenu() }, "Done" to ::changed), row, ::changed, "What the menu in a game shows."))
-    }
+    private fun quickMenu(row: Int = 0): Unit = open(MenuPage("Quick menu", Console.entries.mapIndexed { i, console ->
+        "${QuickMenuItems.name(console)}: ${hiddenRows(console).let { if (it == 0) "shows everything" else "$it hidden" }}" to { quickMenuPage(console, open, { quickMenu(i) }) }
+    } + ("Done" to ::changed), row, ::changed, "What the menu in a game shows. Each console has its own choice, with the rows its games can have."))
 
     // ---- companion
 

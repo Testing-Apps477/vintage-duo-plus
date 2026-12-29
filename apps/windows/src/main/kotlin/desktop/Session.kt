@@ -466,45 +466,46 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     var onQuit = {}
 
     fun openMain(): Unit = open(MenuPage(title, buildList {
-        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
+        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, console, item)
         val free = !emulator.hardcore
         add("Resume" to ::close)
         val guide = guide
         if (hasPack && show(QuickMenuItem.COMPANION)) {
             val choices = Packs.matching(game)
             if (choices.size > 1) add("Companion or guide: ${if (guide != null) "guide" else "companion"}" to { openPacks(choices) })
-            add("Second display: ${secondState()}" to { openSecondDisplay(::openMain) })
         }
+        if (hasPack && show(QuickMenuItem.SECOND_DISPLAY)) add("Second display: ${secondState()}" to { openSecondDisplay(::openMain) })
         if (guide != null && show(QuickMenuItem.COMPANION)) add("Guide: ${if (!guide.shown) "hidden" else if (second.display != null) "on the second display" else guide.place.label.lowercase()}" to { openGuide(guide) })
         else if (hasPack && show(QuickMenuItem.COMPANION)) {
             add((if (companionShown) "Game only" else "Show companion") to ::toggleCompanion)
             add("Companion: ${(placedByHand ?: place).label.lowercase()}" to ::openPlace)
         }
-        if (device != null && (companionShown || isDs)) add("Point with the controller" to ::point)
+        if (device != null && (companionShown || isDs) && show(QuickMenuItem.POINT)) add("Point with the controller" to ::point)
         if (free && show(QuickMenuItem.SAVE_STATE)) add("Save state" to ::openSave)
         if (free && show(QuickMenuItem.LOAD_STATE)) add("Load state" to ::openLoad)
-        if (free && rewindSettings.enabled && rewindSettings.screen) add("Rewind" to { close(); openRewind() })
+        if (free && rewindSettings.enabled && rewindSettings.screen && show(QuickMenuItem.REWIND)) add("Rewind" to { close(); openRewind() })
         if (isDs && show(QuickMenuItem.SCREEN_LAYOUT)) add("DS screens: ${dsLayout.label.lowercase()}" to ::openScreens)
         if (show(QuickMenuItem.PERFORMANCE)) when (console) {
-            Console.NDS -> add("DS picture" to { DsSettings.showMenu(context, ::openMain) })
-            Console.PSX -> add("PS1 picture and emulator" to { PsxSettings.showMenu(context, ::openMain) })
-            Console.N64 -> add("N64 graphics" to { N64Settings.showMenu(context, ::openMain) })
-            Console.PSP -> add("PSP picture and performance" to { PspSettings.showMenu(context, ::openMain) })
+            Console.NDS -> add(performanceRow(console) to { DsSettings.showMenu(context, ::openMain) })
+            Console.PSX -> add(performanceRow(console) to { PsxSettings.showMenu(context, ::openMain) })
+            Console.N64 -> add(performanceRow(console) to { N64Settings.showMenu(context, ::openMain) })
+            Console.PSP -> add(performanceRow(console) to { PspSettings.showMenu(context, ::openMain) })
             else -> Unit
         }
-        add("Picture and shader" to { openPicture() })
-        if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
-        else if (console == Console.N64) {
-            add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
+        if (show(QuickMenuItem.PICTURE)) add("Picture and shader" to { openPicture() })
+        if (show(QuickMenuItem.WIDESCREEN)) {
+            if (emulator.hasWidescreen) add("Widescreen: ${if (wideCode) "on" else "off"}" to ::toggleWideCode)
+            else if (console == Console.N64) add("Widescreen: ${if (wideShape) "16:9" else "off"}" to ::openWideShape)
         }
-        if (emulator.canWiden) add("Wide view: ${if (emulator.wideMode == WideMode.OFF) "off" else "on"}" to ::openWideView)
+        if (emulator.canWiden && show(QuickMenuItem.WIDE_VIEW)) add("Wide view: ${if (emulator.wideMode == WideMode.OFF) "off" else "on"}" to ::openWideView)
         if (console == Console.N64 && free && show(QuickMenuItem.SIXTY_FPS)) add("60 fps" to ::openSixty)
         if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
         if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { openCheats(::openMain) })
         if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
-        add("Controller and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
-        add("Window and full screen" to { openWindow() })
+        if (show(QuickMenuItem.CONTROLS)) add("Controller and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
+        if (show(QuickMenuItem.WINDOW)) add("Window and full screen" to { openWindow() })
+        if (show(QuickMenuItem.CUSTOMIZE)) add("Choose what this menu shows" to { quickMenuPage(console, ::open, ::openMain) })
         if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
         add("Exit game" to { onQuit() })
     }, back = ::close))
@@ -526,7 +527,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         "Back" to ::openMain), 0, ::openMain, "Drag the window's edges for any other size: it is kept. F11 or Alt+Enter goes in and out of full screen."))
 
     private fun openPicture(row: Int = 0) {
-        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, item)
+        fun show(item: QuickMenuItem) = QuickMenuItems.shown(context, console, item)
         var at = row
         val settings = Settings(::open, { readPicture(); emulator.skipRepeats = RepeatSettings.skip(context); openPicture(at) }, ::say)
         val hidden = listOfNotNull("Tilt-shift blur".takeIf { !show(QuickMenuItem.TILT) }, "Integer scaling".takeIf { !show(QuickMenuItem.SCALING) })
@@ -577,9 +578,9 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
 
     private fun openLoad(): Unit = open(MenuPage("Load state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { load("$slot", "slot $slot") } } +
         listOf(Emulator.UNDO_LOAD to "Undo the last load", Emulator.AUTO to "Where you last left it", Emulator.BEFORE_PACK to "Before pack changes")
-            .filter { it.first != Emulator.UNDO_LOAD || QuickMenuItems.shown(context, QuickMenuItem.UNDO_LOAD) }
+            .filter { it.first != Emulator.UNDO_LOAD || QuickMenuItems.shown(context, console, QuickMenuItem.UNDO_LOAD) }
             .filter { emulator.stateTime(it.first) > 0 }.map { (slot, label) -> slotLabel(label, slot) to { load(slot, label.lowercase()) } } +
-        listOfNotNull(lastSaved?.takeIf { QuickMenuItems.shown(context, QuickMenuItem.UNDO_SAVE) && emulator.stateTime(Emulator.UNDO_SAVE) > 0 }?.let { slot ->
+        listOfNotNull(lastSaved?.takeIf { QuickMenuItems.shown(context, console, QuickMenuItem.UNDO_SAVE) && emulator.stateTime(Emulator.UNDO_SAVE) > 0 }?.let { slot ->
             "Undo the last save (slot $slot)" to { emulator.undoSave("$slot"); say("Slot $slot is as it was before."); close() }
         }), back = ::openMain))
 
