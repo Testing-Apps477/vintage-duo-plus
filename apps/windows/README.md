@@ -89,11 +89,12 @@ the companion is beside or below the game, and can be turned off for a game with
 places without a world, the picture is the game's own.
 
 - GBA: no companion pack is needed. Fire Emblem (The Binding Blade, The Blazing Blade, The Sacred Stones), Metroid: Zero
-  Mission, Final Fantasy VI Advance, Harvest Moon (both Mineral Town games) and Pokémon hacks built from the Emerald or FireRed
-  source code have a script in `src/main/resources/wide`. For the other games, the script of a companion pack that describes
+  Mission, Final Fantasy VI Advance, Harvest Moon (both Mineral Town games), Yoshi's Island, A Link to the Past (outdoors) and
+  Pokémon hacks built from the Emerald or FireRed source code have a script in `src/main/resources/wide`. For the other games, the script of a companion pack that describes
   its game's world (`wide()` in `game.lua`) is used, from an installed pack or else from the web (`WideScripts.kt`): Pokémon
   FireRed, LeafGreen, Emerald, Ruby, Sapphire, Unbound, Light Platinum and Monomyth, The Minish Cap, both Golden Suns, and more.
-- SNES: Super Mario World, Super Metroid, A Link to the Past and Secret of Mana. The console's own drawing code draws the sides
+- SNES: Super Mario World, Super Metroid, A Link to the Past, Secret of Mana, Final Fantasy III, EarthBound, Donkey Kong
+  Country, Illusion of Gaia and Chrono Trigger (only its overworld). The console's own drawing code draws the sides
   (`apps/vintage/app/src/main/cpp/snes/wide_gfx.cpp`), and `wide_games.cpp` knows each game's map. The game never notices, so it
   works in hardcore mode too. Another game needs an entry in `wide_games.cpp`.
 - NES: Super Mario Bros. and Zelda II, except its overworld (`apps/vintage/app/src/main/cpp/nes/wide_ppu.c`). The console
