@@ -41,8 +41,13 @@
     <string name="credits_khumam_note">Also show some support for khumam: Vintage Duo Plus could not have been done without his idea to begin with.</string>
     <string name="hint_platform">Platform</string>
     <string name="quick_menu_settings_title">Quick menu</string>
-    <string name="quick_menu_settings_summary">Choose what the in-game menu shows</string>
-    <string name="quick_menu_settings_note">Tap a row to show or hide it in the in-game quick menu. Resume and Quit always show.</string>
+    <string name="quick_menu_settings_summary">Choose what the in-game menu shows, for each console</string>
+    <string name="quick_menu_settings_note">Tap a row to show or hide it in this console\'s games. Resume and Quit always show.</string>
+    <string name="quick_menu_settings_consoles_note">Each console has its own choice, with the rows its games can have.</string>
+    <string name="quick_menu_settings_for">Quick menu: %1$s</string>
+    <string name="quick_menu_settings_all">Shows everything</string>
+    <string name="quick_menu_settings_count">Hidden: %1$d</string>
+    <string name="quick_menu_settings_done">Done</string>
     <string name="quick_menu_settings_reset">Show everything</string>
     <string name="quick_menu_item_shown">Shown</string>
     <string name="quick_menu_item_hidden">Hidden</string>

@@ -57,7 +57,7 @@ class QuickMenu(
     fun show() {
         emu.paused = true
         // Hardcore mode leaves out save state, load state, game speed, fast-forward and cheats.
-        val hidden = QuickMenuItems.hidden(context)
+        val hidden = QuickMenuItems.hidden(context, com.khumam.gbaduo.emu.Console.current)
         fun on(item: QuickMenuItem) = item.id !in hidden
         val entries = buildList<Pair<String, () -> Unit>> {
             add(context.getString(R.string.resume) to { emu.paused = false })
@@ -120,6 +120,7 @@ class QuickMenu(
                 })
             }
             if (on(QuickMenuItem.RESTART)) add(context.getString(R.string.restart_game) to ::confirmRestart)
+            if (on(QuickMenuItem.CUSTOMIZE)) add(QuickMenuItem.CUSTOMIZE.label to { showCustomize() })
             add(context.getString(R.string.quit) to onQuit)
         }
 
@@ -146,6 +147,24 @@ class QuickMenu(
             toast(context.getString(if (ok) R.string.undo_load_done else R.string.undo_load_failed))
         }
         emu.paused = false
+    }
+
+    /** Shows or hides rows of this menu, for the console that is played; Done opens the menu as it is then. */
+    private fun showCustomize(focus: Int = 0) {
+        val console = com.khumam.gbaduo.emu.Console.current
+        val rows = QuickMenuItem.of(console).mapIndexed<QuickMenuItem, Pair<String, () -> Unit>> { index, item ->
+            val shown = QuickMenuItems.shown(context, console, item)
+            context.getString(if (shown) R.string.quick_menu_item_shown else R.string.quick_menu_item_hidden) + ": ${item.label}" to {
+                QuickMenuItems.setShown(context, console, listOf(item), !shown)
+                showCustomize(index)
+            }
+        } + listOf<Pair<String, () -> Unit>>(
+            context.getString(R.string.quick_menu_settings_reset) to { QuickMenuItems.reset(context, console); showCustomize() },
+            context.getString(R.string.quick_menu_settings_done) to ::show,
+        )
+        dialog = PixelMenuDialog(context, context.getString(R.string.quick_menu_settings_for, QuickMenuItems.name(console)), rows, focusIndex = focus)
+            .apply { setOnCancelListener { this@QuickMenu.show() } }
+            .also { it.show() }
     }
 
     /** Asks first, with the cursor on Cancel, so a stray press can't throw away unsaved progress. */

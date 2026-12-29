@@ -54,6 +54,11 @@ The library and every menu work with a controller alone, with a keyboard on the 
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
 
+## The menu's rows
+
+Settings, Controls, Quick menu has a page for each console with the rows its games can have, to show or hide them. "Choose what
+this menu shows" in a game's menu opens the same page. Resume and Exit always show.
+
 ## Second display
 
 Second display in the menu puts the companion or the guide full screen on a display the game isn't on whenever there is one,
