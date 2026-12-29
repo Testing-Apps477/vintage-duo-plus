@@ -50,12 +50,15 @@ struct WideLayer {
     int stride, gridW, gridH;
     int cellBytes;              /* 2 (a u16 cell, the default), 4 (a u32 cell; its id is masked and shifted the same way) or 1 */
     int tileCells;              /* 1: a cell is one 8x8 tile's u16 entry itself, without metatiles (Harvest Moon) */
+    int screens;                /* 1: the cells are kept as the GBA's own maps: screens of 32x32, four to each 64x64, those one after the other */
     uint32_t planar;            /* 0: a metatile's four entries together; otherwise four tables, one a corner, this many bytes apart (Final Fantasy VI) */
     uint32_t fog;               /* u8 a cell, [fogStride] a row: a cell with 0 takes the colours [fogBank] banks on (Fire Emblem's fog of war); 0: none */
     int fogStride, fogBank;
     uint16_t idMask;            /* metatile id = (cell & idMask) >> idShift, after the special lookup */
     int idShift;                /* 0 (the default) to 4, for cells holding a scaled id (FE6: metatile * 4, shift 2) */
     uint32_t special;           /* u16 table for cells >= 0x4000 (id = table[cell - 0x4000]); 0: none; u16 cells only */
+    uint32_t pages;             /* 0, or a u8 for every 16x16 cells of the world, 16 across and 8 down: which such page of [grid] is there, 0x80 and up for none (Yoshi's Island) */
+    uint32_t blockTables;       /* 0, or u32 bus addresses instead of [metatiles]: a table of 256 metatiles for each high byte of the id */
     uint32_t metatiles;         /* metatiles + id * 8 */
     uint32_t tiles;             /* 4bpp tile data, 32 bytes a tile */
     /* A chunked 8bpp tilemap layer instead (tileMode 1, e.g. Webfoot's DBZ games): the map is chunkW x chunkH chunks of
@@ -111,6 +114,8 @@ struct WideWorld {
     int layerCount;             /* 0: the single grid above; 1..3: [layers] instead, bottom first (the rest above is ignored) */
     struct WideLayer layers[WIDE_MAX_LAYERS]; /* the top layer wins where its pixel is not colour 0; outside the grids it is black */
     int backdrop;               /* 1..4: background (backdrop - 1) of the GBA itself, a text one of 16 colours, shows wherever the layers are clear, at its own scroll and repeating as it does (a parallax picture behind the map); 0: none. Layered worlds only */
+    int foreground;             /* 1..4: the same for a background in front of the layers; 0: none */
+    int lineSky;                /* 1: the backdrop's colour changes from line to line (a sky's gradient): the margins take each line's from the frame */
     struct WideOverlay overlay; /* painted over the margins' ground, under the markers */
     int markerCount;            /* 0..WIDE_MAX_MARKERS */
     struct WideMarker markers[WIDE_MAX_MARKERS]; /* painted by wide_paint over the margins, never over the frame */

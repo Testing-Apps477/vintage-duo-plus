@@ -32,6 +32,7 @@ object WideScripts {
     private val OWN = mapOf(
         "AFE" to "fire-emblem", "AE7" to "fire-emblem", "BE8" to "fire-emblem", "BMX" to "metroid-zero-mission",
         "BZ6" to "final-fantasy-6", "A4N" to "harvest-moon", "BFG" to "harvest-moon",
+        "A3A" to "yoshis-island", "AZL" to "link-to-the-past",
     )
     /**
      * Pokémon games a hack was built from again, by the CRC of the code after the ROM's header: with any other than the

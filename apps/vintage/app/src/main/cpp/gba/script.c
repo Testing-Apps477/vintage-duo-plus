@@ -2177,6 +2177,9 @@ static bool read_layers(lua_State* L, struct WideWorld* w) {
         l->idShift = (int) v;
 #define LAYER_FIELD_OR(name, lo, hi, or, dst) if (!world_field_or(L, name, lo, hi, or, &v)) { lua_pop(L, 1); return false; } dst = v
         LAYER_FIELD_OR("tileCells", 0, 1, 0, l->tileCells);
+        LAYER_FIELD_OR("pages", 0, UINT32_MAX, 0, l->pages);
+        LAYER_FIELD_OR("blockTables", 0, UINT32_MAX, 0, l->blockTables);
+        LAYER_FIELD_OR("screens", 0, 1, 0, l->screens);
         LAYER_FIELD_OR("planar", 0, 0x10000, 0, l->planar);
         LAYER_FIELD_OR("fog", 0, UINT32_MAX, 0, l->fog);
         LAYER_FIELD_OR("fogStride", 0, 1024, 0, l->fogStride);
@@ -2285,6 +2288,10 @@ static bool read_world(lua_State* L, struct WideWorld* out) {
     if (!read_overlay(L, &w)) return false;
     if (!world_field_or(L, "backdrop", 0, 4, 0, &v)) return false;
     w.backdrop = (int) v;
+    if (!world_field_or(L, "foreground", 0, 4, 0, &v)) return false;
+    w.foreground = (int) v;
+    if (!world_field_or(L, "lineSky", 0, 1, 0, &v)) return false;
+    w.lineSky = (int) v;
     lua_getfield(L, -1, "bounds");
     if (!lua_isnil(L, -1)) {
         lua_Integer bx, by, bw, bh;

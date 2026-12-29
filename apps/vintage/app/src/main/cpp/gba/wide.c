@@ -293,8 +293,26 @@ static bool layer_entry(const struct WideLayer* l, int32_t wx, int32_t wy, uint1
     if (cx < 0 || cx >= l->gridW || cy < 0 || cy >= l->gridH) return false;
     int px = (int) (wx - cx * size);
     int py = (int) (wy - cy * size);
-    uint32_t cell = l->grid + ((uint32_t) cy * (uint32_t) l->stride + (uint32_t) cx) * (l->cellBytes ? (uint32_t) l->cellBytes : 2u);
+    uint32_t page = 0;
+    if (l->pages) {
+        if (cx >= 256 || cy >= 128) return false;
+        page = gbaduo_bus_read8(l->pages + (uint32_t) (cy >> 4) * 16u + (uint32_t) (cx >> 4));
+        if (page >= 0x80u) {
+            *entry = 0;
+            *tx = *ty = -1;
+            return true;
+        }
+        cx &= 15;
+        cy &= 15;
+        page *= 256u * (l->cellBytes ? (uint32_t) l->cellBytes : 2u);
+    }
+    uint32_t cell = l->grid + page + ((uint32_t) cy * (l->pages ? 16u : (uint32_t) l->stride) + (uint32_t) cx) * (l->cellBytes ? (uint32_t) l->cellBytes : 2u);
     uint32_t id;
+    if (l->screens) {
+        uint32_t x = (uint32_t) cx, y = (uint32_t) cy;
+        uint32_t at = ((y >> 6) * ((uint32_t) l->stride >> 6) + (x >> 6)) * 4096u + (y >> 5 & 1u) * 2048u + (x >> 5 & 1u) * 1024u + (y & 31u) * 32u + (x & 31u);
+        cell = l->grid + at * (l->cellBytes ? (uint32_t) l->cellBytes : 2u);
+    }
     if (l->tileCells) {
         *entry = gbaduo_bus_read16(cell);
         *tx = px;
@@ -311,7 +329,12 @@ static bool layer_entry(const struct WideLayer* l, int32_t wx, int32_t wy, uint1
     }
     id = (id & l->idMask) >> l->idShift;
     uint32_t corner = (uint32_t) ((py >> 3) * 2 + (px >> 3));
-    *entry = gbaduo_bus_read16(l->planar ? l->metatiles + corner * l->planar + id * 2u : l->metatiles + id * 8u + corner * 2u);
+    uint32_t metatiles = l->metatiles;
+    if (l->blockTables) {
+        metatiles = gbaduo_bus_read32(l->blockTables + (id >> 8) * 4u);
+        id &= 0xFFu;
+    }
+    *entry = gbaduo_bus_read16(l->planar ? metatiles + corner * l->planar + id * 2u : metatiles + id * 8u + corner * 2u);
     if (l->fog && gbaduo_bus_read8(l->fog + (uint32_t) cy * (uint32_t) l->fogStride + (uint32_t) cx) == 0) {
         *entry = (uint16_t) (*entry + (l->fogBank << 12));
     }
@@ -335,6 +358,7 @@ static uint32_t layered_pixel(const struct WideWorld* w, const uint32_t pal[256]
         }
         if (!layer_entry(l, wx, wy, &entry, &tx, &ty)) continue;
         inside = true;
+        if (tx < 0) continue;
         int x = (entry & 0x400) ? 7 - tx : tx;
         int y = (entry & 0x800) ? 7 - ty : ty;
         uint8_t b = gbaduo_bus_read8(l->tiles + (uint32_t) (entry & 0x3FF) * 32u + (uint32_t) y * 4u + (uint32_t) (x >> 1));
@@ -453,10 +477,13 @@ static void span(const struct WideWorld* w, const uint32_t* pal, int32_t wy, int
     }
 }
 
-/* The colour the world's backdrop shows at screen pixel ([sx], [sy]), or [clear] where it has none there. */
-static uint32_t backdrop_pixel(const struct WideWorld* w, const uint32_t* pal, int sx, int sy, uint32_t clear) {
-    if (w->backdrop < 1 || w->backdrop > 4) return clear;
-    uint32_t bg = (uint32_t) w->backdrop - 1u;
+/* Stands for the backdrop's colour while a world's changes from line to line. */
+#define SKY 0xFF000000u
+
+/* The colour background [number] - 1 of the GBA shows at screen pixel ([sx], [sy]), or [clear] where it has none there. */
+static uint32_t background_pixel(int number, const uint32_t* pal, int sx, int sy, uint32_t clear) {
+    if (number < 1 || number > 4) return clear;
+    uint32_t bg = (uint32_t) number - 1u;
     if (!(gbaduo_bus_read16(0x04000000u) >> (8 + bg) & 1)) return clear;
     uint16_t cnt = gbaduo_bus_read16(0x04000008u + bg * 2u);
     bool wide = cnt >> 14 & 1, tall = cnt >> 15 & 1;
@@ -471,6 +498,23 @@ static uint32_t backdrop_pixel(const struct WideWorld* w, const uint32_t* pal, i
     uint8_t b = gbaduo_bus_read8(0x06000000u + (uint32_t) (cnt >> 2 & 3) * 0x4000u + (uint32_t) (entry & 0x3FF) * 32u + (uint32_t) ty * 4u + (uint32_t) (tx >> 1));
     int index = (tx & 1) ? b >> 4 : b & 0x0F;
     return index ? pal[(entry >> 12) * 16 + index] : clear;
+}
+
+/* The same for a background over [ground], which the game may blend into what is behind it. */
+static uint32_t foreground_pixel(int number, const uint32_t* pal, int sx, int sy, uint32_t ground) {
+    uint32_t over = background_pixel(number, pal, sx, sy, SKY);
+    if (over == SKY) return ground;
+    uint16_t blend = gbaduo_bus_read16(0x04000050u);
+    if (number < 1 || (blend >> 6 & 3) != 1 || !(blend >> (number - 1) & 1) || ground == SKY) return over;
+    uint16_t alpha = gbaduo_bus_read16(0x04000052u);
+    uint32_t eva = alpha & 31, evb = alpha >> 8 & 31, res = 0;
+    if (eva > 16) eva = 16;
+    if (evb > 16) evb = 16;
+    for (int shift = 0; shift < 24; shift += 8) {
+        uint32_t v = ((over >> shift & 0xFF) * eva + (ground >> shift & 0xFF) * evb) / 16u;
+        res |= (v > 255u ? 255u : v) << shift;
+    }
+    return res;
 }
 
 /* [n] (1..8) pixels of a layered world, inside one 8-pixel tile column of every layer (wide_row splits the spans there):
@@ -500,14 +544,15 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
             continue;
         }
         if (!layer_entry(l, wx, wy, &entries[i], &tx, &ty)) continue;
-        has[i] = true;
         inside = true;
+        if (tx < 0) continue;
+        has[i] = true;
         tx0[i] = tx;
         int y = (entries[i] & 0x800) ? 7 - ty : ty;
         rows[i] = gbaduo_bus_read32(l->tiles + (uint32_t) (entries[i] & 0x3FF) * 32u + (uint32_t) y * 4u);
     }
     for (int k = 0; k < n; k++) {
-        uint32_t color = inside ? pal[0] : 0;
+        uint32_t color = !inside ? 0 : w->lineSky ? SKY : pal[0];
         bool drawn = false;
         for (int i = w->layerCount - 1; i >= 0; i--) {
             if (!has[i]) continue;
@@ -528,7 +573,8 @@ static void layered_span(const struct WideWorld* w, const uint32_t* pal, int32_t
                 break;
             }
         }
-        if (!drawn && inside && w->backdrop) color = backdrop_pixel(w, pal, (int) (wx + k - w->x), (int) (wy - w->y), color);
+        if (!drawn && inside && w->backdrop) color = background_pixel(w->backdrop, pal, (int) (wx + k - w->x), (int) (wy - w->y), color);
+        if (inside && w->foreground) color = foreground_pixel(w->foreground, pal, (int) (wx + k - w->x), (int) (wy - w->y), color);
         out[k] = color;
     }
 }
@@ -652,6 +698,24 @@ static void overlay_row(const struct WideWorld* w, const uint32_t* pal, int sx, 
     }
 }
 
+/* The backdrop's colour on a line of the frame: what most of the first pixels have that nothing of the world covers. */
+static uint32_t line_sky(const struct WideWorld* w, const uint32_t* pal, int32_t wy, const uint32_t* frame) {
+    uint32_t want[WIDE_FRAME_W];
+    wide_row(w, pal, wy, w->x, WIDE_FRAME_W, want, false);
+    uint32_t best = pal[0];
+    int votes = 0;
+    for (int i = 0; i < WIDE_FRAME_W; i++) {
+        if (want[i] != SKY) continue;
+        if (votes == 0) best = frame[i];
+        votes += frame[i] == best ? 1 : -1;
+    }
+    return best;
+}
+
+static void fill_sky(uint32_t* line, int n, uint32_t sky) {
+    for (int i = 0; i < n; i++) if (line[i] == SKY) line[i] = sky;
+}
+
 void wide_paint(const struct WideWorld* w, uint32_t* buf, int stride, int left, int right, int top, int bottom) {
     bool valid = wide_world_valid(w);
     uint32_t pal[256];
@@ -673,12 +737,18 @@ void wide_paint(const struct WideWorld* w, uint32_t* buf, int stride, int left, 
         if (inFrame) {
             wide_row(w, pal, wy, w->x - left, left, line, true);
             wide_row(w, pal, wy, w->x + WIDE_FRAME_W, right, line + left + WIDE_FRAME_W, true);
+            if (w->lineSky && w->layerCount) {
+                uint32_t sky = line_sky(w, pal, wy, line + left);
+                fill_sky(line, left, sky);
+                fill_sky(line + left + WIDE_FRAME_W, right, sky);
+            }
             if (w->overlay.present) {
                 overlay_row(w, pal, -left, row - top, left, line);
                 overlay_row(w, pal, WIDE_FRAME_W, row - top, right, line + left + WIDE_FRAME_W);
             }
         } else {
             wide_row(w, pal, wy, w->x - left, total, line, true);
+            fill_sky(line, total, pal[0]);
             if (w->overlay.present) overlay_row(w, pal, -left, row - top, total, line);
         }
     }
@@ -698,6 +768,7 @@ void wide_render(const struct WideWorld* w, uint32_t* out, int width, int height
         for (int col = 0; col < width; col++) {
             uint32_t c;
             wide_row(w, pal, wy, w->x + col * scale + scale / 2, 1, &c, true);
+            if (c == SKY) c = pal[0];
             /* wide_color is 0x00BBGGRR; black is 0 too, so a black pixel reads as outside: fine for a map */
             out[(size_t) row * (size_t) width + (size_t) col] =
                 c == 0 ? 0u : 0xFF000000u | (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF);
@@ -717,11 +788,11 @@ float wide_seam_match(const struct WideWorld* w, const uint32_t* buf, int stride
         int32_t wy = w->y + row;
         wide_row(w, pal, wy, w->x, SEAM_COLUMNS, want, false);
         for (int k = 0; k < SEAM_COLUMNS; k++) {
-            if (close_enough(line[k], want[k])) same++;
+            if (want[k] == SKY || close_enough(line[k], want[k])) same++;
         }
         wide_row(w, pal, wy, w->x + WIDE_FRAME_W - SEAM_COLUMNS, SEAM_COLUMNS, want, false);
         for (int k = 0; k < SEAM_COLUMNS; k++) {
-            if (close_enough(line[WIDE_FRAME_W - SEAM_COLUMNS + k], want[k])) same++;
+            if (want[k] == SKY || close_enough(line[WIDE_FRAME_W - SEAM_COLUMNS + k], want[k])) same++;
         }
         checked += 2 * SEAM_COLUMNS;
     }
@@ -736,7 +807,7 @@ float wide_seam_match(const struct WideWorld* w, const uint32_t* buf, int stride
             const uint32_t* line = buf + (size_t) (top + row) * (size_t) stride + left + SEAM_COLUMNS;
             wide_row(w, pal, w->y + row, w->x + SEAM_COLUMNS, span, want, false);
             for (int c = 0; c < span; c++) {
-                if (close_enough(line[c], want[c])) same++;
+                if (want[c] == SKY || close_enough(line[c], want[c])) same++;
             }
             checked += span;
         }

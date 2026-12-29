@@ -93,6 +93,9 @@ bottom first). Each layer has its own grid, its own metatile table and its own t
 | `idShift` (optional, 0) | 0 to 4: the id is `(cell & idMask) >> idShift`, for maps whose cells hold a scaled id (FE6 stores metatile × 4: `idShift = 2`) |
 | `special` (optional, 0) | a u16 table: a u16 cell >= `0x4000` reads its id from `special[cell - 0x4000]`, then `idMask` and `idShift` apply |
 | `metatiles` | 4 u16 tile entries (TL, TR, BL, BR) per id, 8 bytes each |
+| `pages` (optional, 0) | the world is 16x8 pages of 16x16 cells, and this a u8 for each: which page of `grid` is there (0x80 and up: none) |
+| `blockTables` (optional, 0) | u32 addresses, one for each high byte of the id, of tables of 256 metatiles, read instead of `metatiles` |
+| `screens` (optional, 0) | 1: the cells are kept as the GBA's own maps, in screens of 32x32: four to each 64x64, and those one after the other |
 | `planar` (optional, 0) | the four entries of a metatile are in four tables, one a corner, this many bytes apart, 2 bytes per id |
 | `tileCells` (optional, 0) | 1: a cell is one 8x8 tile's u16 entry itself; `metatiles` is not read |
 | `dx`, `dy` (optional, 0) | the layer's pixel is the world's plus these |
@@ -101,7 +104,8 @@ bottom first). Each layer has its own grid, its own metatile table and its own t
 
 The top layer's pixel wins unless it is colour 0, then the bottom layer's, else the backdrop
 (`palette` colour 0). With `backdrop = n` (1 to 4) beside `layers`, the GBA's own background n - 1 shows there instead, at its own scroll:
-a far picture behind the map (Metroid). Beyond the grids the margins are black. `x`, `y` are relative to the grids' origin.
+a far picture behind the map (Metroid); `foreground = n` does the same in front of the map. `lineSky = 1` takes the backdrop's colour for each line from the frame, for a sky that
+changes down the screen (Yoshi's Island). Beyond the grids the margins are black. `x`, `y` are relative to the grids' origin.
 
 The app checks your answer against the game: the 16 columns on the frame's edges (and, in XL, the 16 rows
 on its top and bottom edges) are predicted and compared with what the emulator drew (a colour within about 40 per channel counts as
