@@ -143,3 +143,8 @@ purpose: Lossless Scaling does that.
 
 A game at 20 fps shows 20 pictures a second: the ones that repeat the last are skipped, so Lossless Scaling only sees real
 frames. Skip repeated pictures in the picture settings turns that off.
+
+On a screen in HDR mode Windows shows the app with its Auto HDR, as it does RetroArch, if Auto HDR is on in Windows. The app
+asks for it with two of this user's registry values, both only about this program: its line in
+`Software\Microsoft\DirectX\UserGpuPreferences` (the switch in Windows' own Settings, Display, Graphics) and
+`Software\Microsoft\Direct3D\VintageDuoPlus`. Auto HDR in the picture settings turns it off, from the next start.

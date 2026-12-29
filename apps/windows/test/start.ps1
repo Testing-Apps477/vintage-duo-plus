@@ -4,6 +4,12 @@ param([string] $Program, [string] $Rom, [string] $Picture)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
+# Auto HDR: the program adds its choice to the ones Windows has for it.
+$choices = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+$Program = (Resolve-Path $Program).Path
+if (-not (Test-Path $choices)) { $null = New-Item $choices -Force }
+Set-ItemProperty $choices $Program 'GpuPreference=2;'
+
 $game = Start-Process $Program -ArgumentList '--fullscreen', "`"$Rom`"" -PassThru
 $window = $null
 foreach ($i in 1..60) {
@@ -26,6 +32,11 @@ if ($middle.G -lt 120 -or $middle.R -gt $middle.G -or $middle.B -gt $middle.G) {
 $null = $window.CloseMainWindow()
 if (-not $game.WaitForExit(15000)) { throw 'The program kept running after its window closed' }
 Write-Host 'The program ended with the game'
+$choice = (Get-Item $choices).GetValue($Program)
+$own = Get-ItemProperty 'HKCU:\Software\Microsoft\Direct3D\VintageDuoPlus'
+if ($choice -ne 'GpuPreference=2;AutoHDREnable=2097;' -or $own.Name -ne 'Vintage Duo Plus.exe' -or $own.D3DBehaviors -ne 'BufferUpgradeOverride=1') { throw "Auto HDR isn't set: $choice, $own" }
+# Turned off in Windows' own settings, it stays off.
+Set-ItemProperty $choices $Program 'GpuPreference=2;AutoHDREnable=2096;'
 
 # The library opening in full screen: no frame, and as big as the screen. Then Alt+F4, and the same again.
 Add-Type 'using System; using System.Runtime.InteropServices; public class Win { public struct Box { public int Left, Top, Right, Bottom; }
@@ -48,3 +59,6 @@ foreach ($time in 'first', 'second') {
     if (-not $library.WaitForExit(15000)) { throw 'The library kept running after Alt+F4' }
 }
 Write-Host 'The library opens in full screen every time'
+$choice = (Get-Item $choices).GetValue($Program)
+if ($choice -ne 'GpuPreference=2;AutoHDREnable=2096;' -or (Get-ItemProperty 'HKCU:\Software\Microsoft\Direct3D\VintageDuoPlus').D3DBehaviors) { throw "Auto HDR came back on: $choice" }
+Write-Host 'Auto HDR follows the choice in Windows'

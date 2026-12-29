@@ -157,7 +157,10 @@ class Settings(
     // ---- picture
 
     /** Also a page of the menu in a game. */
-    fun pictureRows() = listOf(
+    fun pictureRows() = listOfNotNull(
+        if (!AutoHdr.available) null else toggle("Auto HDR", AutoHdr.on, if (AutoHdr.allowed) "On: on an HDR screen, Windows shows it as it shows RetroArch" else "On, but Auto HDR is off in Windows' own display settings", "Off: plain colors at Windows' SDR brightness") {
+            AutoHdr.set(it); say("Auto HDR is ${if (it) "on" else "off"} from the next start.")
+        },
         choice("Color correction", ColorCorrection.entries, ColorSettings.default(context), { it.displayName }, "Makes colors look as they did on the console's own screen.") { ColorSettings.setDefault(context, it) },
         choice("Aspect ratio", AspectRatio.entries, AspectSettings.default(context), { it.displayName }) { AspectSettings.setDefault(context, it) },
         toggle("Integer scaling", ScaleSettings.integer(context), "On: exact whole pixels, with bars", "Off: as big as fits") { ScaleSettings.setInteger(context, it) },
