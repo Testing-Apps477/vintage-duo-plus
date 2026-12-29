@@ -34,6 +34,8 @@ namespace
 	// Whether the picture being drawn, and the one before it, has 3D in it.
 	bool wideSeen3D = false, wideHad3D = false;
 	bool wideClearing = false;
+	// A shape closing over the picture (Super Mario 64's star between levels) is being drawn: it has to reach the sides.
+	bool wideClosing = false;
 
 	// The picture the game shows, or another as large that it works on; not a depth buffer or a small texture of its own.
 	bool wideOnScreen()
@@ -50,7 +52,7 @@ namespace
 			if (picture != gDP.colorImage.address) {
 				picture = gDP.colorImage.address;
 				wideHad3D = wideSeen3D;
-				wideSeen3D = false;
+				wideSeen3D = wideClosing = false;
 			}
 		}
 		return true;
@@ -166,12 +168,17 @@ namespace
 			}
 			if (!flat) {
 				wideSeen3D = true;
+				wideClosing = false;
 				return;
 			}
 			// Kept as they are: a sky behind the 3D view, and a fade or shade over all of it.
 			const CombinerProgram * pCombiner = currentCombiner();
 			const bool solid = gSP.texture.on == 0 || (pCombiner != nullptr && !pCombiner->usesTexture());
-			if ((wideHad3D && !wideSeen3D) || (wideAcross(left, right) && (solid || wideSeen3D || wideFromPicture())))
+			// The black around the shape, which is drawn first and goes on far outside the picture.
+			const f32 width = static_cast<f32>(gDP.colorImage.width);
+			if (wideSeen3D && solid && left < -width && right > width * 2.0f)
+				wideClosing = true;
+			if (wideClosing || (wideHad3D && !wideSeen3D) || (wideAcross(left, right) && (solid || wideSeen3D || wideFromPicture())))
 				return;
 			for (u32 i = 0; i < _count; ++i) {
 				const u32 index = at(i);

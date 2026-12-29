@@ -47,6 +47,8 @@ uint32_t colorAddress, colorWidth, colorSize, zAddress, textureAddress;
 
 // Whether the picture being drawn, and the one before it, has 3D in it.
 bool seen3D, had3D;
+// A shape closing over the picture (Super Mario 64's star between levels) is being drawn: it has to reach the sides.
+bool closing;
 bool taskStart = true;
 uint32_t pictureAddress = ~0u;
 bool wasOn;
@@ -103,41 +105,49 @@ bool onScreen(const Machine &m) { return colorAddress != zAddress && wholePictur
 // for something that turns among the flat things (Ocarina of Time's A button). Only for the microcodes known to keep it here.
 enum Projection { UNKNOWN, FLAT, PERSPECTIVE, SMALL };
 
-bool knownMicrocode(const Machine &m)
+// Where a microcode keeps its projection and its viewport.
+struct Layout { uint32_t projection, viewport; };
+const Layout F3DEX2 = { 0x40, 0xE0 }, FAST3D = { 0x3A0, 0x320 };
+
+const Layout *knownMicrocode(const Machine &m)
 {
 	static uint32_t last = ~0u, age;
-	static bool known;
+	static const Layout *known;
 	uint32_t task[2]; // its type, and where its data is
 	memcpy(&task[0], m.dmem + 0xFC0, 4);
 	memcpy(&task[1], m.dmem + 0xFC0 + 0x18, 4);
 	const uint32_t data = task[1] & 0xFFFFFF;
-	if (task[0] != 1 || data + 0x800 > m.rdramSize) return false;
+	if (task[0] != 1 || data + 0x800 > m.rdramSize) return nullptr;
 	if (data == last && ++age < 4096) return known;
 	last = data;
 	age = 0;
-	known = false;
+	known = nullptr;
 	// "RSP Gfx ucode F3DEX       fifo 2.08  Yoshitaka Yasumoto 1999 Nintendo."
 	char text[0x800];
 	for (uint32_t i = 0; i < sizeof(text); i++) text[i] = char(m.rdram[(data + i) ^ 3]);
+	// Super Mario 64 and other early games: "RSP SW Version: 2.0D, 04-01-96".
+	static const char early[] = "RSP SW Version: 2.0";
+	if (std::search(text, text + sizeof(text), early, early + sizeof(early) - 1) != text + sizeof(text)) return known = &FAST3D;
 	static const char name[] = "RSP Gfx ucode F3D";
 	auto at = std::search(text, text + sizeof(text), name, name + sizeof(name) - 1);
-	if (text + sizeof(text) - at < 40) return false;
+	if (text + sizeof(text) - at < 40) return nullptr;
 	static const char version[] = " 2.";
-	return known = std::search(at, at + 40, version, version + 3) != at + 40;
+	return known = std::search(at, at + 40, version, version + 3) != at + 40 ? &F3DEX2 : nullptr;
 }
 
 Projection projectionNow(const Machine &m)
 {
-	if (!knownMicrocode(m)) return UNKNOWN;
+	const Layout *layout = knownMicrocode(m);
+	if (!layout) return UNKNOWN;
 	uint32_t matrix[16];
-	memcpy(matrix, m.dmem + 0x40, sizeof(matrix));
+	memcpy(matrix, m.dmem + layout->projection, sizeof(matrix));
 	for (int row = 0; row < 4; row++)
 	{
 		const int32_t w = int32_t((matrix[row * 2 + 1] << 16) | (matrix[row * 2 + 9] & 0xFFFF));
 		if (w == (row == 3 ? 0x10000 : 0)) continue;
 		// Half the width of the view, in quarters of a pixel.
 		uint32_t view;
-		memcpy(&view, m.dmem + 0xE0, 4);
+		memcpy(&view, m.dmem + layout->viewport, 4);
 		const int32_t half = int32_t(view) >> 16;
 		return half > 0 && half * 5 < int32_t(colorWidth) * 4 ? SMALL : PERSPECTIVE;
 	}
@@ -219,6 +229,7 @@ void changeCoefficients(uint32_t *c)
 struct Triangle
 {
 	bool flat, solid, across;
+	int edges; // of the picture, that it touches: the RSP cuts off what is outside
 };
 
 Triangle look(const Machine &m, const uint32_t *w)
@@ -241,6 +252,8 @@ Triangle look(const Machine &m, const uint32_t *w)
 	else if (perspective && varies) t.flat = false;
 	else if (!perspective && textured) t.flat = true;
 	else if (now != UNKNOWN && now == before) t.flat = now == FLAT;
+	// The early games' 3D always has depth, so this is the first piece of a text box, just after it.
+	else if (knownMicrocode(m) == &FAST3D) t.flat = now == FLAT || before == FLAT;
 	else t.flat = textured || !perspective;
 	before = now;
 
@@ -249,16 +262,21 @@ Triangle look(const Machine &m, const uint32_t *w)
 	const double points[] = { x(4, 0), x(4, yl - yh), x(4, ym - yh), x(6, ym - yh), x(2, 0) };
 	const double left = *std::min_element(points, points + 5), right = *std::max_element(points, points + 5);
 	t.across = acrossAll(int32_t(std::max(left, -4096.0) * 4), int32_t(std::min(right, 4096.0) * 4));
+	t.edges = (left <= 0) + (right >= colorWidth) + (yh <= 0) + (yl >= colorWidth * 3 / 4);
 	return t;
 }
 
 void triangle(const Machine &m, unsigned words, const uint32_t *w, Output &out)
 {
 	const Triangle t = look(m, w);
-	if (!t.flat) seen3D = true;
+	if (!t.flat) { seen3D = true; closing = false; }
+	// Of something larger than the picture: a shade over it, or a shape closing over it, with the black around it drawn first.
+	const bool piece = t.flat && seen3D && t.edges > (t.solid ? 0 : 1);
+	const bool seeThrough = game.modes.w1 & 0x4000;
+	if (piece && !t.across && t.solid && !seeThrough) closing = true;
 	// Kept as they are: the 3D view, a sky behind it, and a fade or shade over all of it.
 	const bool behind = had3D && !seen3D;
-	if (!t.flat || behind || (t.across && (t.solid || seen3D || textureIsPicture())))
+	if (!t.flat || behind || closing || piece || (t.across && (t.solid || seen3D || textureIsPicture())))
 	{
 		restore(out);
 		out.enqueue(words, w);
@@ -393,7 +411,7 @@ void command(const Machine &m, unsigned words, const uint32_t *w, Output &out)
 		{
 			pictureAddress = colorAddress;
 			had3D = seen3D;
-			seen3D = false;
+			seen3D = closing = false;
 		}
 		taskStart = false;
 		break;
