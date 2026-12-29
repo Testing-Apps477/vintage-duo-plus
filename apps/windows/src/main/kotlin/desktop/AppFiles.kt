@@ -32,8 +32,16 @@ object AppFiles {
         "appearance" to mapOf("layout" to "grid"),
         // A pack that wants to change a game asks first, once for each game.
         "companion" to mapOf("allow_memory_writes" to true),
-        "player" to mapOf("rewind" to true, "rewind_buffer_mb" to 256, "rewind_screen" to false, "ff_speed" to 10),
+        "player" to mapOf("rewind" to true, "rewind_buffer_mb" to 256, "ff_speed" to 10),
     ))
+
+    /** Holding the button to rewind was what a PC started with, so it was saved with any other rewind setting: once, it becomes the pictures. */
+    fun showRewindPictures() {
+        val player = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+        if (player.contains("rewind_pictures_first")) return
+        player.edit().remove("rewind_screen").putBoolean("rewind_pictures_first", true).apply()
+    }
+
     val packsDir = File(home, "packs")
     val packs = PackStore(packsDir)
     val assignments = PackAssignments(File(home, "pack_assignments.json"))

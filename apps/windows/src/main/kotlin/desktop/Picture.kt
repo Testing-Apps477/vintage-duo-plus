@@ -50,10 +50,11 @@ class Picture private constructor(val width: Int, val height: Int, private val b
         }
 
         /** The same without the black border [trim] finds. */
-        fun of(pixels: ByteBuffer, width: Int, height: Int, trim: BorderTrim): Picture? {
+        fun of(pixels: ByteBuffer, width: Int, height: Int, trim: BorderTrim, kept: (BorderTrim.Part) -> Unit = {}): Picture? {
             if (width <= 0 || height <= 0 || pixels.capacity() < width.toLong() * height * 4) return null
             val from = unsafe.getLong(pixels, addressOffset)
             val part = trim.next(width, height) { x, y -> unsafe.getInt(from + (y.toLong() * width + x) * 4) }
+            kept(part)
             return drawn(part.width, part.height) { target ->
                 val row = part.width * 4L
                 for (y in 0 until part.height) unsafe.copyMemory(from + ((part.y + y).toLong() * width + part.x) * 4, target + y * row, row)
@@ -76,11 +77,12 @@ class Picture private constructor(val width: Int, val height: Int, private val b
 
 /**
  * What the game shows now: its picture, and for the DS the bottom screen's too. [keptWidth] and [keptHeight]: how much of
- * the console's whole picture [main] is, less than 1 where a black border was cut off. [widened]: how many times as wide
+ * the console's whole picture [main] is, less than 1 where a black border was cut off; it starts at [keptLeft] and [keptTop]. [widened]: how many times as wide
  * as the console's own picture it is, with Wide view. [wide]: a PS1 scene drawn for 16:9.
  */
 class Frame(val main: Picture, val bottom: Picture? = null, val aspect: Float = main.width.toFloat() / main.height,
-            val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f, val wide: Boolean = false) {
+            val keptWidth: Float = 1f, val keptHeight: Float = 1f, val widened: Float = 1f, val wide: Boolean = false,
+            val keptLeft: Float = 0f, val keptTop: Float = 0f) {
     /** When the emulator showed it ([System.nanoTime]); 0 once the window has drawn it. */
     @Volatile var shownAt = 0L
 
