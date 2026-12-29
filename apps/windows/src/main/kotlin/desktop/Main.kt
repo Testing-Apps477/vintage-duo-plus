@@ -41,6 +41,7 @@ fun main(args: Array<String>) {
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
     val told = AutoHdr.prepare()
+    AppFiles.showRewindPictures()
     val rom = args.firstOrNull { !it.startsWith("--") }
     if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library(told)
 }

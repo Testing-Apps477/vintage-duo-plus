@@ -29,15 +29,15 @@ The "Windows build" workflow makes the program itself, with its own Java, and it
 
 Arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter = Start, Backspace = Select.
 Tab fast-forwards, Esc or a click on the game opens the menu, F5 saves and F8 loads, F3 and F4 pick the slot for that, F10 shows
-or hides the companion, F7 puts it beside the game and F9 below it (again for the game alone), F11 is full screen. Holding
-R rewinds. All but F11 can be changed under Controller and hotkeys, in the menu of a game or in Settings, Controls: for every
+or hides the companion, F7 puts it beside the game and F9 below it (again for the game alone), F11 is full screen. R opens
+the rewind screen. All but F11 can be changed under Controller and hotkeys, in the menu of a game or in Settings, Controls: for every
 console, or for one console alone.
 
 ## Controllers
 
 Xbox, PlayStation, Nintendo, 8BitDo and most other controllers work, by SDL (`native/pad`), also when they are swapped while a
-game runs: the one pressed last is played with. They have the phone app's layout: L2 opens the menu, R2 fast-forwards, holding
-the left stick in rewinds, and pressing the right stick shows or hides the companion. On the PS1 and N64, which use those
+game runs: the one pressed last is played with. They have the phone app's layout: L2 opens the menu, R2 fast-forwards, clicking
+the left stick opens the rewind screen, and pressing the right stick shows or hides the companion. On the PS1 and N64, which use those
 buttons, the menu is on the left stick's click. In N64 games Back puts the companion below the game. The Home button opens
 the menu too.
 
@@ -53,6 +53,13 @@ every controller looks like the one Apollo presents.
 The library and every menu work with a controller alone, with a keyboard on the screen to type and our own file window. In
 the library A plays, X has the rest about a game, Y searches, LB and RB change console and Start is the menu. For a companion
 or the DS's lower screen, "Point with the controller" in the game's menu moves the mouse with the left stick.
+
+## Rewind
+
+The rewind button pauses the game and shows pictures of the last moments, as in the phone app and Nintendo's classic game apps
+(`RewindScreen.kt`). The arrows or the D-pad go from one to the next, Page Up and Page Down or LB and RB jump 5 seconds, and the
+mouse clicks a picture, drags the strip or turns its wheel. The game goes on from the one picked, or as it was with Cancel.
+Settings > Saves and rewind has the other style: the game runs backwards while the button is held.
 
 ## Second display
 
