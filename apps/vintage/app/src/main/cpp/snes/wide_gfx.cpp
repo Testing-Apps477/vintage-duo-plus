@@ -7,6 +7,7 @@
 //
 // Nothing here changes the emulated console: the registers and the video memory are put back after every pass.
 
+#include <stddef.h>
 #include "snes9x.h"
 #include "memmap.h"
 #include "ppu.h"
@@ -37,7 +38,43 @@ uint16* pictures[SIDES];
 uint8 scale[MAX_SNES_HEIGHT];   // how many columns of the picture a console column was on this row
 Sprites sprites[SIDES], own;
 bool unsorted = true;
+bool waiting;                   // this picture has not been looked at yet
 WideGame game;
+WideView coming;                // [view] for the next picture, where a game is looked at below the first line
+
+/** How the layers are set on a line, all that a side's picture depends on: for the lines where a game puts a window over them. */
+struct Setup {
+    bool known;
+    decltype(SPPU::BG) bg;
+    uint16 across[4], down[4];
+    uint8 registers[0x2134 - 0x2123];
+    uint8 clip[offsetof(SPPU, ForcedBlanking) - offsetof(SPPU, ClipCounts)];
+    uint8 windows[4], red, green, blue;
+    uint32 fixed;
+};
+Setup world;
+
+Setup setup_now(uint32 line) {
+    Setup now;
+    now.known = true;
+    memcpy(now.bg, PPU.BG, sizeof(now.bg));
+    for (int bg = 0; bg < 4; bg++) { now.across[bg] = LineData[line].BG[bg].HOffset; now.down[bg] = LineData[line].BG[bg].VOffset; }
+    memcpy(now.registers, Memory.FillRAM + 0x2123, sizeof(now.registers));
+    memcpy(now.clip, (const uint8*) &PPU + offsetof(SPPU, ClipCounts), sizeof(now.clip));
+    now.windows[0] = PPU.Window1Left; now.windows[1] = PPU.Window1Right; now.windows[2] = PPU.Window2Left; now.windows[3] = PPU.Window2Right;
+    now.red = PPU.FixedColourRed; now.green = PPU.FixedColourGreen; now.blue = PPU.FixedColourBlue;
+    now.fixed = GFX.FixedColour;
+    return now;
+}
+
+void set_up(const Setup& as) {
+    memcpy(PPU.BG, as.bg, sizeof(as.bg));
+    memcpy(Memory.FillRAM + 0x2123, as.registers, sizeof(as.registers));
+    memcpy((uint8*) &PPU + offsetof(SPPU, ClipCounts), as.clip, sizeof(as.clip));
+    PPU.Window1Left = as.windows[0]; PPU.Window1Right = as.windows[1]; PPU.Window2Left = as.windows[2]; PPU.Window2Right = as.windows[3];
+    PPU.FixedColourRed = as.red; PPU.FixedColourGreen = as.green; PPU.FixedColourBlue = as.blue;
+    GFX.FixedColour = as.fixed;
+}
 
 void take(Sprites& to) {
     memcpy(to.widths, GFX.OBJWidths, sizeof(to.widths));
@@ -80,7 +117,8 @@ void sort_sprites() {
 /** A window that reaches the edge of the screen reaches on past it. */
 void move_window(uint8& left, uint8& right, int by) {
     if (left > right) return;
-    int from = left == 0 ? 0 : left - by, to = right == 255 ? 255 : right - by;
+    const int rim = game.rim();
+    int from = left <= rim ? 0 : left - by, to = right >= 255 - rim ? 255 : right - by;
     if (from < 0) from = 0;
     if (to > 255) to = 255;
     if (from > to) { left = 1; right = 0; return; }
@@ -120,8 +158,9 @@ void draw_side(int side, uint32 from, uint32 to) {
     place_sprites(sprites[side]);
     put(sprites[side]);
     // As the screen's own columns are now: 0 is the first one of this side's picture.
-    if (side == 0) game.begin(from, to, 0, view.left - 1);
-    else game.begin(from, to, SNES_WIDTH - view.right, SNES_WIDTH - 1);
+    const int rim = game.rim();
+    if (side == 0) game.begin(from, to, 0, view.left + rim - 1);
+    else game.begin(from, to, SNES_WIDTH - view.right - rim, SNES_WIDTH - 1);
 
     uint8 hidden[SNES_HEIGHT_EXTENDED];
     for (uint32 y = from; y <= to; y++) hidden[y] = game.hidden(y, by);
@@ -152,6 +191,13 @@ void draw_side(int side, uint32 from, uint32 to) {
     const int times = IPPU.RenderedScreenWidth / SNES_WIDTH, blank = (side == 0 ? view.blankLeft : view.blankRight) * times;
     const int start = side == 0 ? 0 : IPPU.RenderedScreenWidth - blank;
     if (blank) for (uint32 y = from; y <= to; y++) memset(pictures[side] + row_of(y) * GFX.RealPPL + start, 0, blank * sizeof(uint16));
+
+    // The columns the game keeps black at the screen's own edges would stand as bars between the screen and its sides.
+    if (rim) for (uint32 y = from; y <= to; y++) {
+        const size_t row = row_of(y) * GFX.RealPPL;
+        const int at = (side == 0 ? 0 : SNES_WIDTH - rim) * times;
+        memcpy(GFX.Screen + row + at, pictures[side] + row + at - by * times, rim * times * sizeof(uint16));
+    }
 }
 
 }
@@ -163,7 +209,17 @@ extern "C" void S9xUpdateScreen(void) {
     if (!extra || GFX.StartY != first || GFX.EndY < GFX.StartY) return;
     const uint32 from = GFX.StartY, to = GFX.EndY;
     const int left = view.left;
-    if (first == 0) view = game.frame(extra);
+    if (first == 0) {
+        if (waiting) coming = game.frame(extra);
+        waiting = true;
+        view = coming;
+    }
+    if (waiting && to >= game.settled() && !game.window()) {
+        coming = game.frame(extra);
+        waiting = false;
+        if (first == 0) view = coming;
+    }
+    if (!waiting && game.settled() && !game.window() && !PPU.ForcedBlanking) world = setup_now(to);
     const bool draw = view.shown && !PPU.ForcedBlanking;
     for (uint32 y = from; y <= to; y++) {
         const size_t row = row_of(y);
@@ -173,7 +229,24 @@ extern "C" void S9xUpdateScreen(void) {
     if (!draw) { unsorted = true; return; }
     if (moved || unsorted || view.left != left) sort_sprites();
     unsorted = false;
+    // Beside a window that is over the world the world goes on, as it was where there was no window.
+    const bool over = game.window() && world.known;
+    if (game.window() && !over) return;
+    static decltype(SLineData::BG) scrolled[SNES_HEIGHT_EXTENDED];
+    Setup covered;
+    if (over) {
+        covered = setup_now(from);
+        set_up(world);
+        for (uint32 y = from; y <= to; y++) {
+            memcpy(scrolled[y], LineData[y].BG, sizeof(scrolled[y]));
+            for (int bg = 0; bg < 4; bg++) { LineData[y].BG[bg].HOffset = world.across[bg]; LineData[y].BG[bg].VOffset = world.down[bg]; }
+        }
+    }
     for (int side = 0; side < SIDES; side++) if (shift_of(side)) draw_side(side, from, to);
+    if (over) {
+        set_up(covered);
+        for (uint32 y = from; y <= to; y++) memcpy(LineData[y].BG, scrolled[y], sizeof(scrolled[y]));
+    }
 }
 
 #ifdef _WIN32
@@ -192,7 +265,9 @@ SHARED int retro_vdp_wide_set(int columns) {
     }
     memset(scale, 0, sizeof(scale));
     unsorted = true;
-    view = { false, columns / 2, columns - columns / 2, 0, 0 };
+    waiting = false;
+    world.known = false;
+    coming = view = { false, columns / 2, columns - columns / 2, 0, 0 };
     extra = columns;
     return extra;
 }
