@@ -88,7 +88,11 @@ Shows more of the game's world on both sides instead of stretching the picture. 
 the companion is beside or below the game, and can be turned off for a game with Wide view in the menu. In menus and other
 places without a world, the picture is the game's own.
 
-- GBA: games whose companion pack describes its world (`wide()` in `game.lua`), as on the phone.
+- GBA: no companion pack is needed. Fire Emblem (The Binding Blade, The Blazing Blade, The Sacred Stones), Metroid: Zero
+  Mission, Final Fantasy VI Advance, Harvest Moon (both Mineral Town games) and Pokémon hacks built from the Emerald or FireRed
+  source code have a script in `src/main/resources/wide`. For the other games, the script of a companion pack that describes
+  its game's world (`wide()` in `game.lua`) is used, from an installed pack or else from the web (`WideScripts.kt`): Pokémon
+  FireRed, LeafGreen, Emerald, Ruby, Sapphire, Unbound, Light Platinum and Monomyth, The Minish Cap, both Golden Suns, and more.
 - SNES: Super Mario World, Super Metroid, A Link to the Past and Secret of Mana. The console's own drawing code draws the sides
   (`apps/vintage/app/src/main/cpp/snes/wide_gfx.cpp`), and `wide_games.cpp` knows each game's map. The game never notices, so it
   works in hardcore mode too. Another game needs an entry in `wide_games.cpp`.

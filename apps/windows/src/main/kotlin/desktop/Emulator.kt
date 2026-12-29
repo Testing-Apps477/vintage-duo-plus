@@ -54,6 +54,7 @@ import com.khumam.gbaduo.psp.PspSystem
 import com.khumam.gbaduo.storage.GameSettings
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.concurrent.thread
 
 /**
  * Runs the game and its pack's scripts on a thread of its own: every NativeCore call that touches the core happens there,
@@ -131,6 +132,7 @@ class Emulator(
 
     private var frameHook = false
     private var wideHook = false
+    private var ownWide: String? = null
     private val wideFallback = WideFallback()
     private var wideShown = WideView.OFF
     private var wideProbed = WideView.OFF
@@ -254,7 +256,10 @@ class Emulator(
             startRewind()
             cheats.request(cheatStore.load().active())
             loadScripts()
-            canWiden = wideHook || (console == Console.SNES || console == Console.NES) && NativeCore.setWide(WideView.TV_MAX_WIDTH, console.frameHeight) > console.frameWidth
+            if (console == Console.SNES || console == Console.NES) canWiden = NativeCore.setWide(WideView.TV_MAX_WIDTH, console.frameHeight) > console.frameWidth
+            if (console == Console.GBA && ownWide == null) thread(isDaemon = true) {
+                runCatching { WideScripts.fetch(game) }.getOrNull()?.let { request { useWideScript(it) } }
+            }
             play(speaker)
             if (AutoState.save(context) && !hardcore) writeState(statePath(AUTO))
         } finally {
@@ -508,7 +513,39 @@ class Emulator(
     }
 
     private fun loadScripts() {
-        val pack = pack ?: return
+        if (console == Console.GBA) ownWide = WideScripts.own(NativeCore.gameCode()) { NativeCore.rawRead8(0x08000000L + it) }
+        val packDir = loadPackScripts()
+        if (console != Console.GBA) return
+        ownWide?.let { own ->
+            // After the pack's own game script, if it has one: a function of its own, so that neither sees the other's locals.
+            val dir = packDir?.second.orEmpty()
+            val whole = "${packDir?.first.orEmpty()}\ndo\n$own\nend\n"
+            if (NativeCore.loadGameScript(whole, dir)) wideHook = true
+            else {
+                System.err.println("wide view: ${NativeCore.lastGameError()}")
+                if (packDir != null) NativeCore.loadGameScript(packDir.first, dir)
+            }
+        }
+        canWiden = wideHook
+        if (ownWide == null) WideScripts.find(game)?.let(::useWideScript)
+        if (!canWiden && wideShown != WideView.OFF) {
+            wideShown = WideView.OFF
+            NativeCore.setWide(wideShown.width, wideShown.height)
+        }
+    }
+
+    /** The wide view of another pack for this game, when the one that is used has no game script of its own. */
+    private fun useWideScript(script: WideScripts.Script) {
+        if (wideHook || frameHook || pack?.gameScriptFile != null) return
+        if (!NativeCore.loadGameScript(script.source, script.dir.absolutePath.replace('\\', '/'))) return System.err.println("${script.dir.name}: ${NativeCore.lastGameError()}")
+        wideHook = NativeCore.gameHas("wide")
+        canWiden = wideHook
+        snapshotWanted = true
+    }
+
+    /** The pack's page and game script; the game script that runs now, if it has one, with the pack's folder. */
+    private fun loadPackScripts(): Pair<String, String>? {
+        val pack = pack ?: return null
         val packDir = File(AppFiles.packsDir, pack.id)
         val code = NativeCore.gameCode()
         val variant = if (pack.variants.isEmpty()) null
@@ -522,15 +559,19 @@ class Emulator(
             if (!scriptActive) System.err.println("${pack.id}: ${LuaScript.lastError()}")
             else {
                 unsupported = LuaScript.probe()
-                if (unsupported != null) { scriptActive = false; LuaScript.unload(); return }
+                if (unsupported != null) { scriptActive = false; LuaScript.unload(); return null }
                 LuaScript.setUi(ui)
                 uiChanged = false
             }
         }
-        val gameScript = pack.gameScriptFile?.let { runCatching { File(packDir, it).readText() }.getOrNull() } ?: return
-        if (!NativeCore.loadGameScript(gameScript, dir)) return System.err.println("${pack.id}: ${NativeCore.lastGameError()}")
+        val gameScript = pack.gameScriptFile?.let { runCatching { File(packDir, it).readText() }.getOrNull() } ?: return null
+        if (!NativeCore.loadGameScript(gameScript, dir)) {
+            System.err.println("${pack.id}: ${NativeCore.lastGameError()}")
+            return null
+        }
         frameHook = NativeCore.gameHas("frame")
         wideHook = NativeCore.gameHas("wide")
+        return gameScript to dir
     }
 
     private fun mayWrite(access: WriteAccess) = GameScriptAccess.mayWrite(access) {

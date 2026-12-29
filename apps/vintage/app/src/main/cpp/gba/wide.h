@@ -37,6 +37,7 @@ struct WideMarker {
     int w, h;                   /* a sprite's size in pixels */
     int hflip;                  /* 1: a sprite mirrored left to right */
     int vflip;                  /* 1: mirrored top to bottom */
+    int rowTiles;               /* tiles from one row of the sprite to the next; 0: [w] / 8, the 1D order (32: the GBA's 2D order) */
     int bpp8;                   /* 1: 8bpp tiles (64 bytes each, in 1D order) and [palette] holds 256 colours; 0: 4bpp */
 };
 
@@ -47,7 +48,11 @@ struct WideMarker {
 struct WideLayer {
     uint32_t grid;              /* cells, row-major, [stride] cells a row, gridW x gridH of them in use */
     int stride, gridW, gridH;
-    int cellBytes;              /* 2 (a u16 cell, the default) or 4 (a u32 cell; its id is masked and shifted the same way) */
+    int cellBytes;              /* 2 (a u16 cell, the default), 4 (a u32 cell; its id is masked and shifted the same way) or 1 */
+    int tileCells;              /* 1: a cell is one 8x8 tile's u16 entry itself, without metatiles (Harvest Moon) */
+    uint32_t planar;            /* 0: a metatile's four entries together; otherwise four tables, one a corner, this many bytes apart (Final Fantasy VI) */
+    uint32_t fog;               /* u8 a cell, [fogStride] a row: a cell with 0 takes the colours [fogBank] banks on (Fire Emblem's fog of war); 0: none */
+    int fogStride, fogBank;
     uint16_t idMask;            /* metatile id = (cell & idMask) >> idShift, after the special lookup */
     int idShift;                /* 0 (the default) to 4, for cells holding a scaled id (FE6: metatile * 4, shift 2) */
     uint32_t special;           /* u16 table for cells >= 0x4000 (id = table[cell - 0x4000]); 0: none; u16 cells only */
@@ -61,7 +66,7 @@ struct WideLayer {
     uint32_t chunks;            /* bus address of the u32 chunk pointers */
     int chunkW, chunkH;         /* chunks across and down: 1..64 */
     int chunkCodec;             /* 0: a chunk is 2048 raw bytes at its pointer; 1: Webfoot's packed chunk (u32 kind, u32 size, data), decoded once and kept */
-    int dx, dy;                 /* layer pixel = world pixel + (dx, dy) */
+    int dx, dy;                 /* layer pixel = world pixel + (dx, dy), for grids too */
     int trimBounds;             /* 1 (on the bottom layer): the map is the bounding box of this layer's non-empty tiles (tile 0 is empty), not its chunk grid. A room smaller than the picture then stays centred with black around it */
 };
 
@@ -105,6 +110,7 @@ struct WideWorld {
     int32_t bx0, by0, bx1, by1;
     int layerCount;             /* 0: the single grid above; 1..3: [layers] instead, bottom first (the rest above is ignored) */
     struct WideLayer layers[WIDE_MAX_LAYERS]; /* the top layer wins where its pixel is not colour 0; outside the grids it is black */
+    int backdrop;               /* 1..4: background (backdrop - 1) of the GBA itself, a text one of 16 colours, shows wherever the layers are clear, at its own scroll and repeating as it does (a parallax picture behind the map); 0: none. Layered worlds only */
     struct WideOverlay overlay; /* painted over the margins' ground, under the markers */
     int markerCount;            /* 0..WIDE_MAX_MARKERS */
     struct WideMarker markers[WIDE_MAX_MARKERS]; /* painted by wide_paint over the margins, never over the frame */

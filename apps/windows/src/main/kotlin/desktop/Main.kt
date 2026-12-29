@@ -38,6 +38,8 @@ import kotlinx.coroutines.withContext
 fun main(args: Array<String>) {
     // On a PC with two graphics cards, draw with the strong one.
     System.setProperty("skiko.gpu.priority", "discrete")
+    // Before the window and the game's own thread both ask for it: the second would go on while the first still loads it.
+    org.jetbrains.skiko.Library.load()
     runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) } // Windows' own file windows
     Appearance.load(AppFiles.context)
     val told = AutoHdr.prepare()

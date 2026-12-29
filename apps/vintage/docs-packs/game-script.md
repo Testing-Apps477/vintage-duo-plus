@@ -73,7 +73,7 @@ table, every field an integer (bus addresses are plain numbers):
 | `tiles` | 4bpp tile data, 32 bytes a tile (normally VRAM `0x06000000`) |
 | `palette` | 16 banks of 16 BGR555 colours (normally `0x05000000`) |
 | `bounds` (optional) | `{ x, y, w, h }`: the map is this rectangle of world pixels, whatever the grids hold. The picture stops scrolling at its edge and the frame slides toward it, as with `finite` (and it replaces the grids' own extent, which can be bigger than the map: DBZ's chunk grid has half-empty edge chunks) |
-| `markers` (optional) | up to 64 icons painted over the margins, never over the game's own frame: `{ x, y, kind }` with `x`, `y` a world pixel (same space as the world's `x`, `y`) and `kind` 1 NPC (white), 2 trainer or enemy (red), 3 item (yellow) or 4 door/warp (cyan), drawn as a diamond centred on `x`, `y`. Add `tiles`, `palette`, `w`, `h` (and optionally `hflip`) to draw a sprite instead: `tiles` and `palette` are bus addresses of 4bpp tile data in the GBA's 1D order and of 16 BGR555 colours (index 0 clear), `w` x `h` the size in pixels (multiples of 8, 8 to 64), and `x`, `y` the sprite's top-left. `bpp = 8` makes the tiles 8bpp (64 bytes a tile, same 1D order) and `palette` 256 colours (the OBJ palette is `0x05000200`; index 0 still clear), and `vflip` mirrors top to bottom. A sprite made of several OAM pieces is several markers. Works for single-grid and layered worlds. A bad entry or more than 64 is an error like any other bad field |
+| `markers` (optional) | up to 64 icons painted over the margins, never over the game's own frame: `{ x, y, kind }` with `x`, `y` a world pixel (same space as the world's `x`, `y`) and `kind` 1 NPC (white), 2 trainer or enemy (red), 3 item (yellow) or 4 door/warp (cyan), drawn as a diamond centred on `x`, `y`. Add `tiles`, `palette`, `w`, `h` (and optionally `hflip`, and `rowTiles = 32` for tiles in the 2D order) to draw a sprite instead: `tiles` and `palette` are bus addresses of 4bpp tile data in the GBA's 1D order and of 16 BGR555 colours (index 0 clear), `w` x `h` the size in pixels (multiples of 8, 8 to 64), and `x`, `y` the sprite's top-left. `bpp = 8` makes the tiles 8bpp (64 bytes a tile, same 1D order) and `palette` 256 colours (the OBJ palette is `0x05000200`; index 0 still clear), and `vflip` mirrors top to bottom. A sprite made of several OAM pieces is several markers. Works for single-grid and layered worlds. A bad entry or more than 64 is an error like any other bad field |
 
 A metatile is 8 u16 tile entries: bottom layer TL, TR, BL, BR, then top layer TL, TR, BL, BR.
 A tile entry: bits 0-9 tile, 10 h-flip, 11 v-flip, 12-15 palette bank. A pixel is the top
@@ -88,15 +88,20 @@ bottom first). Each layer has its own grid, its own metatile table and its own t
 | Layer field | Meaning |
 |---|---|
 | `grid`, `stride`, `gridW`, `gridH` | cells, row-major, `stride` cells a row, `gridW` x `gridH` of them in use |
-| `cellBytes` (optional, 2) | 2 for u16 cells, 4 for u32 cells (the id is the cell's low bits, see `idMask`) |
+| `cellBytes` (optional, 2) | 1 for u8 cells, 2 for u16 cells, 4 for u32 cells (the id is the cell's low bits, see `idMask`) |
 | `idMask` | metatile id = cell & `idMask` (then shifted, see `idShift`) |
 | `idShift` (optional, 0) | 0 to 4: the id is `(cell & idMask) >> idShift`, for maps whose cells hold a scaled id (FE6 stores metatile × 4: `idShift = 2`) |
 | `special` (optional, 0) | a u16 table: a u16 cell >= `0x4000` reads its id from `special[cell - 0x4000]`, then `idMask` and `idShift` apply |
 | `metatiles` | 4 u16 tile entries (TL, TR, BL, BR) per id, 8 bytes each |
+| `planar` (optional, 0) | the four entries of a metatile are in four tables, one a corner, this many bytes apart, 2 bytes per id |
+| `tileCells` (optional, 0) | 1: a cell is one 8x8 tile's u16 entry itself; `metatiles` is not read |
+| `dx`, `dy` (optional, 0) | the layer's pixel is the world's plus these |
+| `fog`, `fogStride`, `fogBank` (optional) | a u8 for every cell: where it is 0, the entry's palette bank is `fogBank` further on (Fire Emblem's fog of war) |
 | `tiles` | 4bpp tile data for this layer (its BG's character base) |
 
 The top layer's pixel wins unless it is colour 0, then the bottom layer's, else the backdrop
-(`palette` colour 0). Beyond the grids the margins are black. `x`, `y` are relative to the grids' origin.
+(`palette` colour 0). With `backdrop = n` (1 to 4) beside `layers`, the GBA's own background n - 1 shows there instead, at its own scroll:
+a far picture behind the map (Metroid). Beyond the grids the margins are black. `x`, `y` are relative to the grids' origin.
 
 The app checks your answer against the game: the 16 columns on the frame's edges (and, in XL, the 16 rows
 on its top and bottom edges) are predicted and compared with what the emulator drew (a colour within about 40 per channel counts as
