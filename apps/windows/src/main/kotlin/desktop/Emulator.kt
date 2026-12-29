@@ -320,7 +320,7 @@ class Emulator(
                 // A PC without Vulkan: the safe settings draw with OpenGL.
                 val started = start() || !safe && N64Settings.beginStart(context) && run { N64Settings.apply(context); start() }
                 started.also { ok ->
-                    if (ok && !hardcore) hasWidescreen = Widescreen.codeFor(header)?.let(WidescreenNative::set) == true
+                    if (ok && !hardcore) hasWidescreen = Widescreen.codeFor(rom, header)?.let(WidescreenNative::set) == true
                     if (ok) sixtyFps = SixtyFpsSession(SixtyFps.saved(context, game.crc32), { SixtyFps.save(context, game.crc32, it) }).apply {
                         fastProcessor = N64Settings.fastProcessor(context)
                         ocarina = if (hardcore) 0 else SixtyFps.ocarina(context)
