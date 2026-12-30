@@ -72,6 +72,11 @@ The rewind button pauses the game and shows pictures of the last moments, as in 
 mouse clicks a picture, drags the strip or turns its wheel. The game goes on from the one picked, or as it was with Cancel.
 Settings > Saves and rewind has the other style: the game runs backwards while the button is held.
 
+## Room for save states
+
+Save states, at the top of the library and in its Start menu, lists the room each game's save states take, the biggest first,
+and deletes one game's (`StateStorage.kt`). More on a game has the same for that game. The game's own save stays.
+
 ## Second display
 
 Second display in the menu puts the companion or the guide full screen on a display the game isn't on whenever there is one,

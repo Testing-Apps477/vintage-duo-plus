@@ -48,6 +48,8 @@ class LibraryActions(
     val addFolder: () -> Unit,
     val packs: () -> Unit,
     val settings: () -> Unit,
+    /** The room save states take. */
+    val states: () -> Unit,
     val fullscreen: () -> Unit,
     val exit: () -> Unit,
     /** Everything else about one game: its pack, its cover, its saves. */
@@ -81,7 +83,7 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
         },
         menu = {
             open(MenuPage("Vintage Duo Plus", listOf("Settings" to { open(null); actions.settings() }, "Companion packs" to { open(null); actions.packs() },
-                "Add games" to { open(null); actions.addFolder() }, (if (isFullscreen) "Leave full screen" else "Full screen") to { open(null); actions.fullscreen() },
+                "Save states" to { open(null); actions.states() }, "Add games" to { open(null); actions.addFolder() }, (if (isFullscreen) "Leave full screen" else "Full screen") to { open(null); actions.fullscreen() },
                 "Exit" to actions.exit), back = { open(null) }))
         })
     BoxWithConstraints(Modifier.fillMaxSize().graphPaper()) {
@@ -89,11 +91,11 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
         val wide = maxWidth >= 860.dp
         Column(Modifier.fillMaxSize()) {
             FlowRow(Modifier.fillMaxWidth().padding(24.dp, 18.dp, 24.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.padding(end = 6.dp).align(Alignment.CenterVertically)) {
+                Row(Modifier.align(Alignment.CenterVertically)) {
                     Label("Vintage ", size = 24.sp, bold = true, display = true, color = Look.theme.purple, maxLines = 1)
                     Label("Duo Plus", size = 24.sp, bold = true, display = true, maxLines = 1)
                 }
-                Box(Modifier.width(200.dp).background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(12.dp, 10.dp)) {
+                Box(Modifier.width(130.dp).background(Color(Look.theme.whiteSoft)).border(3.dp, Color(Look.theme.ink)).padding(12.dp, 10.dp)) {
                     if (query.isEmpty()) Label("Search games", size = 13.sp, color = Look.theme.inkSoft)
                     // A controller searches with Y.
                     BasicTextField(query, { query = it }, Modifier.fillMaxWidth().focusProperties { canFocus = LastUsed.now != LastUsed.CONTROLLER }, singleLine = true,
@@ -101,6 +103,7 @@ fun LibraryScreen(games: List<Game>?, packs: Map<Game, PackManifest>, message: S
                 }
                 PixelButton("Add games", at = firstButton, onClick = actions.addFolder)
                 PixelButton("Companion packs", onClick = actions.packs)
+                PixelButton("Save states", onClick = actions.states)
                 PixelButton("Settings", onClick = actions.settings)
                 PixelButton(if (isFullscreen) "Leave full screen" else "Full screen", onClick = actions.fullscreen)
                 PixelButton("Exit", fill = Look.theme.coral, onClick = actions.exit)

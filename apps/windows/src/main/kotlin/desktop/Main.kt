@@ -104,7 +104,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
         Settings(::open, { open(null) }, { message = it }, { games.orEmpty() }, { scope.launch { refresh() } },
             { open(null); page = LibraryPage.PACKS }, { capture = it }, popups, ::exitApplication)
     }
-    val choices = remember { GameOptions(::open, { message = it }, { scope.launch { match() } }) }
+    val choices = remember { GameOptions(::open, { message = it }, { scope.launch { match() } }, { games.orEmpty() }) }
     remember {
         android.widget.Toast.show = { message = it }
         com.khumam.gbaduo.player.PixelMenuDialog.open = ::open
@@ -171,6 +171,7 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
                 addFolder = settings::addFolder,
                 packs = { page = LibraryPage.PACKS },
                 settings = { page = LibraryPage.SETTINGS },
+                states = choices::allStates,
                 fullscreen = { kept.fullscreen = !kept.fullscreen },
                 exit = ::exitApplication,
                 options = choices::show,
