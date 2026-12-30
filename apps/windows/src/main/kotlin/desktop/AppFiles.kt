@@ -16,6 +16,7 @@ import com.khumam.gbaduo.psp.PspDisc
 import java.io.File
 import java.io.RandomAccessFile
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** Where the app keeps its things: %APPDATA%\Vintage Duo Plus. */
 object AppFiles {
@@ -100,6 +101,17 @@ object Library {
         DiscCheck.save()
         return games.filter { it.platform in PLATFORMS }.sortedBy { it.title.lowercase() }
     }
+
+    /** What the library remembers of cartridge games it has read, also of files that are gone, by the name of their save folder. */
+    fun pastTitles(): Map<String, String> = runCatching {
+        val known = JSONObject(File(AppFiles.home, "rom_index.json").readText())
+        known.keys().asSequence().mapNotNull { path ->
+            val entry = known.getJSONObject(path)
+            val crc = entry.optLong("crc32", -1).takeIf { it >= 0 } ?: return@mapNotNull null
+            val platform = Platform.byId(entry.optString("platform")) ?: return@mapNotNull null
+            AppFiles.saveFolder(crc).name to titleOf(path.substringAfterLast('\\').substringAfterLast('/'), entry.optString("title"), platform)
+        }.toMap()
+    }.getOrDefault(emptyMap())
 
     /** DS and GBA dumps are often named with their release number in front ("0479 - "). */
     private fun titleOf(fileName: String, headerTitle: String, platform: Platform) = GameTitle.display(
