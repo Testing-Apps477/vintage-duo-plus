@@ -1,0 +1,19 @@
+{
+  "id": "super-mario-64-guide",
+  "name": "Super Mario 64 guide",
+  "version": "1.0.0",
+  "author": "BlazeRunner2019",
+  "formatVersion": 3,
+  "match": {
+    "gameCode": ["NSME"]
+  },
+  "tickHz": 4,
+  "layout": "screen.json",
+  "screen": { "width": 1000, "height": 625 },
+  "styles": ["style.css"],
+  "script": "main.lua",
+  "guide": {
+    "corner": { "layout": "corner.json", "width": 392, "height": 404 },
+    "warning": { "layout": "warning.json", "width": 392, "height": 104 }
+  }
+}
