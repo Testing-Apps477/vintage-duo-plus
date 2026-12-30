@@ -1,11 +1,13 @@
 -- The names, letters and icons are drawn from the player's own cartridge. Addresses (US version) are from the
 -- game's disassembly (github.com/n64decomp/sm64).
 local D = pack.require("data")
+local M = pack.require("map")
 local u8, u16, s16, u32 = mem.u8, mem.u16, mem.s16, mem.u32
 local bit = function(v, n) return v >> n & 1 == 1 end
 
 local FILE, LEVEL, COURSE, ACT, AREA = 0x8032DDF4, 0x8032DDF8, 0x8033BAC6, 0x8033BAC8, 0x8033BACA
 local SEG2, SAVES, COINS = 0x8033B408, 0x80207700, 0x8033B218
+local NONE = { src = "", w = "0px", h = "0px" }
 local HUD_X, HUD_COIN, HUD_STAR, FONT, WIDTHS = 0x4200, 0x4400, 0x4800, 0x77E8, 0x80331370
 local COURSES, ACTS = 0x10F68, 0x1192C
 local MISSABLE = "Submarine Jumps for Red Coins"
@@ -32,7 +34,7 @@ local function picture(id, cost, make)
   return p
 end
 local function sized(p, scale)
-  if not p then return { src = "", w = "0px", h = "0px" } end
+  if not p then return NONE end
   return { src = p.key, w = string.format("%.1fpx", p.w * scale), h = string.format("%.1fpx", p.h * scale) }
 end
 
@@ -157,6 +159,8 @@ local function readSave()
   v.key1, v.key2 = bit(v.flags, 4) or bit(v.flags, 6), bit(v.flags, 5) or bit(v.flags, 7)
   v.course, v.level, v.act, v.area = s16(COURSE), s16(LEVEL), s16(ACT), s16(AREA)
   v.coins = math.max(0, s16(COINS))
+  v.redDone = false
+  for i, t in ipairs(D.redStars[v.course] or {}) do v.redDone = bit(v.stars[v.course], t) end
   return v
 end
 local function has(v, c, i) return bit(v.stars[c], i - 1) end
@@ -302,17 +306,88 @@ local function castlePage(v)
   local out = { rows = {}, head = hud("CASTLE"), total = hud("*x" .. v.total), goal = say(nextGoal(v), "white", 1.25, 356), next = say("Next", "gold", 1.25) }
   local list, at, of = part(todo(v), 4)
   for i, x in ipairs(list) do
-    out.rows[i] = { name = courseName(x.c, x.why and "dim" or "white", 1.35), count = x.why and { src = "", w = "0px", h = "0px" } or say(count(v, x.c) .. " of 7", "gold", 1.25),
+    out.rows[i] = { name = courseName(x.c, x.why and "dim" or "white", 1.35), count = x.why and NONE or say(count(v, x.c) .. " of 7", "gold", 1.25),
       where = say(x.why or x.where .. ".", x.why and "red" or "soft", 1.25, 356) }
   end
-  if #list == 0 then out.rows[1] = { name = say("All courses are done!", "green", 1.35), count = { src = "", w = "0px", h = "0px" }, where = { src = "", w = "0px", h = "0px" } } end
+  if #list == 0 then out.rows[1] = { name = say("All courses are done!", "green", 1.35), count = NONE, where = NONE } end
   return out, at, of
 end
 
-local CHIP = { done = "green", lost = "dim", open = "gold", later = "soft" }
-local function missView(v, earned, room)
-  local m = missable(v, earned)
-  return { name = say(m.name, m.state == "lost" and "dim" or "white", 1.25), chip = say(m.chip, CHIP[m.state], 1.25), text = say(m.text, "soft", 1.25, room) }
+local NUMBER = { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven" }
+-- What the achievements still ask for in this place, besides what the stars say.
+local function todoList(v, earned)
+  local have, list, all = "\n" .. (earned or "") .. "\n", {}, D.todo[v.course] or {}
+  for _, x in ipairs(all) do
+    local text, chip, color, done = x[2], nil, "gold", have:find("\n" .. x[1] .. "\n", 1, true) ~= nil
+    if x.up then
+      text = (x.up == 1 and "Get the 1-up here" or "Get " .. NUMBER[x.up] .. " 1-ups in one visit") .. (x[2] and ", " .. x[2] or ".") .. " See the map."
+    elseif x.red then text = "Get all eight red coins and their star without taking damage. See the map."
+    elseif x.warp then
+      text = (x.warp == 1 and "Use the warp here" or "Use both warps here in one visit") .. ": stand still on a purple ring on the map until you are gone."
+    elseif x.all then
+      local n = count(v, v.course)
+      text, chip, done = "Get all seven stars.", n .. " of 7", done or n == 7
+    elseif x.secrets then
+      local n = 0
+      for _, k in ipairs(D.secrets) do if bit(v.stars[k.c], k.b) then n = n + 1 end end
+      chip, done = n .. " of 15", done or n == 15
+    elseif x.cannons then
+      local n = 0
+      for c = 1, 23 do if u8(SAVES + 0x70 * (s16(FILE) - 1) + 0x0C + c) & 0x80 ~= 0 then n = n + 1 end end
+      chip = n .. " of 11"
+    elseif x.sub then
+      local m = missable(v, earned)
+      text, chip, color = m.text, m.chip, m.state == "lost" and "red" or m.state == "later" and "soft" or "gold"
+      done = m.state == "done"
+    elseif x.gone and not v.key2 then chip, color = "Later", "soft"
+    elseif x.cap then done = done or bit(v.flags, D.caps[x.cap].bit) end
+    if not done then list[#list + 1] = { title = x[1], text = text, chip = chip, color = color } end
+  end
+  return list, #all
+end
+local function todoRows(list, scale, room)
+  local rows = {}
+  for i, x in ipairs(list) do
+    rows[i] = { name = say(x.title, "white", scale), chip = x.chip and say(x.chip, x.color, scale) or NONE, text = say(x.text, "soft", scale, room) }
+  end
+  return rows
+end
+local function todoPage(v, earned)
+  local list, all = todoList(v, earned)
+  local out = { title = v.course > 0 and courseName(v.course, "white", 1.6) or hud("CASTLE"), count = all > 0 and say(#list .. " left", "gold", 1.4) or NONE }
+  local some, at, of = part(list, 4)
+  out.rows = todoRows(some, 1.25, 356)
+  out.none = #list == 0 and say(all > 0 and "Nothing more to do here! You have every achievement of this place." or "Nothing more to do here.", "green", 1.35, 356) or NONE
+  return out, at, of
+end
+
+local function warpsLeft(v, earned)
+  for _, x in ipairs(todoList(v, earned)) do
+    for _, k in ipairs(D.todo[v.course]) do if k.warp and k[1] == x.title then return true end end
+  end
+  return false
+end
+local function mapPage(v, earned, w, h, scale)
+  local m = M.view(v, w, h, state.mark, tick, star(true).src, warpsLeft(v, earned))
+  local out = { map = m, title = v.course > 0 and courseName(v.course, "white", w < 500 and 1.3 or 2) or hud("CASTLE"), ready = m ~= nil }
+  if not m then out.text = say("Drawing the map...", "dim", scale) return out end
+  out.hasRed = m.red > 0
+  out.redIcon, out.upIcon = M.icon("red"), M.icon("up")
+  out.redN, out.upN = hud("x" .. m.red, 1.25), hud("x" .. m.up, 1.25)
+  out.text = say(m.text or "No red coins or 1-ups left in this part.", m.text and "white" or "green", scale, w - 8)
+  -- the other parts of the course, which the game loads on their own
+  local parts, more = D.parts[v.course], {}
+  if parts then for i, x in ipairs(parts) do
+    if i ~= v.area then
+      local has_ = {}
+      if x[3] > 0 then has_[1] = x[3] .. " red coins" end
+      if x[2] > 0 then has_[#has_ + 1] = x[2] .. (x[2] == 1 and " 1-up" or " 1-ups") end
+      if #has_ > 0 then more[#more + 1] = x[1] .. ": " .. table.concat(has_, " and ") end
+    end
+  end end
+  out.more = #more > 0 and say("Also in " .. table.concat(more, ", and in ") .. ".", "soft", scale, w - 8) or NONE
+  out.hasMore = #more > 0
+  return out
 end
 local function secretPage(v, earned)
   local open, closed, n = {}, {}, 0
@@ -325,33 +400,38 @@ local function secretPage(v, earned)
     end
   end
   for _, x in ipairs(closed) do open[#open + 1] = x end
-  local out = { rows = {}, head = hud("SECRETS"), count = say(n .. " of 15", "gold", 1.4), miss = missView(v, earned, 356) }
-  local list, at, of = part(open, 3)
+  local out = { rows = {}, head = hud("SECRETS"), count = say(n .. " of 15", "gold", 1.4) }
+  local list, at, of = part(open, 4)
   for i, r in ipairs(list) do
     out.rows[i] = { name = say(r.x.name, r.why and "dim" or "white", 1.35), hint = say((r.why and r.why .. ". " or "") .. r.x[1], r.why and "dim" or "soft", 1.25, 356) }
   end
-  if #list == 0 then out.rows[1] = { name = say("You found every secret star!", "green", 1.35), hint = { src = "", w = "0px", h = "0px" } } end
+  if #list == 0 then out.rows[1] = { name = say("You found every secret star!", "green", 1.35), hint = NONE } end
   return out, at, of
 end
 
-local function pages() return shown.inside and { "here", "castle", "secrets" } or { "castle", "secrets" } end
+local TABS = { here = "Stars", map = "Map", todo = "To do", castle = "Castle", secrets = "Secrets" }
+local function pages() return shown.inside and { "here", "map", "todo", "castle", "secrets" } or { "castle", "map", "todo", "secrets" } end
 local function cornerPage(v, earned)
-  local list, page, n = pages(), nil, 1
-  for i, p in ipairs(list) do if p == state.page then page, n = p, i end end
+  local list, page = pages(), nil
+  for _, p in ipairs(list) do if p == state.page then page = p end end
   page = page or list[1]
   shown.page = page
-  local c, at, of = {}, 1, 1
+  local c, at, of = { tabs = {} }, 1, 1
+  for i, p in ipairs(list) do c.tabs[i] = { i = p, name = say(TABS[p], p == page and "gold" or "soft", 1.25), on = p == page } end
   if page == "here" then c.isHere, c.p = true, coursePage(v)
+  elseif page == "map" then c.isMap, c.p = true, mapPage(v, earned, 372, 236, 1.25)
+  elseif page == "todo" then c.isTodo = true c.p, at, of = todoPage(v, earned)
   elseif page == "castle" then c.isCastle = true c.p, at, of = castlePage(v)
   else c.isSecrets = true c.p, at, of = secretPage(v, earned) end
-  c.foot = say("Page " .. n .. " of " .. #list, "dim", 1.25)
-  c.more = of > 1 and say("List " .. at .. " of " .. of, "dim", 1.25) or { src = "", w = "0px", h = "0px" }
+  c.hasMore = of > 1
+  c.more = of > 1 and say("List " .. at .. " of " .. of, "dim", 1.25) or NONE
   return c
 end
 
 -- ================================================================== a display of its own
 local function screenPage(v, earned, out)
   local pick = state.pick
+  local view = state.view or "stars"
   if not pick then
     pick = v.course >= 1 and v.course <= 15 and v.course or v.course >= 16 and 16 or nil
     if not pick then local t = todo(v)[1] pick = t and t.c or 16 end
@@ -365,7 +445,18 @@ local function screenPage(v, earned, out)
   local found = 0
   for _, x in ipairs(D.secrets) do if bit(v.stars[x.c], x.b) then found = found + 1 end end
   s.list[16] = { i = 16, name = say("Castle Secret Stars", pick == 16 and "gold" or found == 15 and "dim" or "white", 1.35), on = pick == 16, star = star(found == 15), n = say(tostring(found), found == 15 and "green" or "gold", 1.35) }
-  if pick <= 15 then
+  s.tabs = {}
+  for i, t in ipairs({ { "stars", "Stars" }, { "map", "Map" }, { "todo", "To do" } }) do s.tabs[i] = { i = t[1], name = say(t[2], t[1] == view and "gold" or "soft", 1.5), on = t[1] == view } end
+  if view == "map" then
+    s.isMap, s.p = true, mapPage(v, earned, 640, 384, 1.25)
+    s.title, s.count = s.p.title, NONE
+  elseif view == "todo" then
+    local list, all = todoList(v, earned)
+    s.isTodo = true
+    s.title, s.count = v.course > 0 and courseName(v.course, "white", 2) or hud("CASTLE", 1.8), all > 0 and say(#list .. " left", "gold", 1.4) or NONE
+    s.rows = todoRows(list, 1.25, 630)
+    s.none = #list == 0 and say("Nothing more to do here!", "green", 1.5) or NONE
+  elseif pick <= 15 then
     local x, inside = D.courses[pick], v.course == pick
     local why = shut(v, x)
     s.isCourse, s.title, s.rows = true, courseName(pick, "white", 2), {}
@@ -377,7 +468,7 @@ local function screenPage(v, earned, out)
       local name = i < 7 and starName(pick, i, now and "gold" or got and "dim" or "white", 1.4) or say("100 COINS", got and "dim" or "white", 1.4)
       local warn = not got and i < 7 and warnText(v, pick, i, star_, inside)
       s.rows[i] = { star = star(got), name = name, on = now, hint = say(star_[1], got and "dim" or "soft", 1.2, 606),
-        extra = warn and say(warn, "red", 1.1) or i == 7 and say((inside and "Now " .. v.coins or "Most so far: " .. v.best[pick]), "gold", 1.2) or { src = "", w = "0px", h = "0px" } }
+        extra = warn and say(warn, "red", 1.1) or i == 7 and say((inside and "Now " .. v.coins or "Most so far: " .. v.best[pick]), "gold", 1.2) or NONE }
     end
   else
     s.isSecrets, s.title, s.rows = true, hud("SECRETS", 1.8), {}
@@ -387,7 +478,6 @@ local function screenPage(v, earned, out)
       local why = not got and shut(v, x)
       s.rows[i] = { star = star(got), name = say(x.name, (got or why) and "dim" or "white", 1.2), hint = say(why and why .. "." or x[1], (got or why) and "dim" or "soft", 1.05, 292) }
     end
-    s.miss = missView(v, earned, 640)
   end
   out.s = s
 end
@@ -401,7 +491,7 @@ function update(ui)
   local v = readSave()
   -- another place: back to its own page
   if was.course ~= v.course or was.file ~= s16(FILE) then state = { from = 0, touched = -1000 } was = { course = v.course, file = s16(FILE), sub = was.sub, area = was.area } end
-  if tick - state.touched > IDLE then state = { from = 0, touched = -1000 } end
+  if tick - state.touched > IDLE and state.page ~= "map" and state.view ~= "map" then state = { from = 0, touched = -1000 } end
   shown.inside = v.course >= 1 and v.course <= 24
   shown.corner = ui.view ~= "screen"
   local out = { waiting = false, ready = true, warn = { show = false } }
@@ -420,19 +510,27 @@ end
 
 actions = {}
 -- a new number makes the program ask for the values again right away
-local function touch() state.touched = tick return { set = { n = tostring(tick) .. tostring(state.page) .. tostring(state.focus) .. state.from .. tostring(state.pick) } } end
+local function touch() state.touched = tick return { set = { n = tostring(tick) .. tostring(state.page) .. tostring(state.focus) .. state.from .. tostring(state.pick) .. tostring(state.view) .. tostring(state.mark) } } end
 function actions.focus(i) state.focus = tonumber(i) return touch() end
-function actions.pick(i) state.pick = tonumber(i) return touch() end
+function actions.pick(i) state.pick, state.view = tonumber(i), nil return touch() end
+function actions.tab(i)
+  if shown.corner then state.page, state.from, state.focus, state.mark = i, 0, nil, nil else state.view, state.mark = i, nil end
+  return touch()
+end
+function actions.mark(i) state.mark = i return touch() end
 function actions.guideNext()
-  if not shown.corner then state.pick = (shown.pick or 0) % 16 + 1 return touch() end
+  if not shown.corner then
+    local after = { stars = "map", map = "todo", todo = "stars" }
+    return actions.tab(after[state.view or "stars"])
+  end
   local list = pages()
   local n = 1
   for i, p in ipairs(list) do if p == shown.page then n = i end end
-  state.page, state.from, state.focus = list[n % #list + 1], 0, nil
-  return touch()
+  return actions.tab(list[n % #list + 1])
 end
 function actions.guideMore()
-  if not shown.corner then return actions.guideNext() end
+  if shown.page == "map" and shown.corner or not shown.corner and state.view == "map" then state.mark = M.near() return touch() end
+  if not shown.corner then state.pick, state.view = (shown.pick or 0) % 16 + 1, nil return touch() end
   if shown.page == "here" then
     local now = 0
     for i, k in ipairs(shown.stars) do if k == (state.focus or shown.first) then now = i end end

@@ -76,7 +76,8 @@ game. A tablet that streams the PC counts once Windows extends the desktop to it
 
 A guide is a companion pack that lies over the game instead of beside it, so the game keeps the whole window and its
 widescreen. Super Mario 64 has one (`plus/windows/super-mario-64-guide`): the stars of the course you are in with a hint for
-each, what to do next in the castle, and the secret stars. So does Ocarina of Time (`plus/windows/ocarina-of-time-guide`): the map with markers, the quest and the
+each, a map of its red coins and 1-ups, what its achievements still ask for, what to do next in the castle, and the secret
+stars. So does Ocarina of Time (`plus/windows/ocarina-of-time-guide`): the map with markers, the quest and the
 achievements that can be missed. It is what the game starts with; Companion or guide in the menu changes to the companion pack
 and back, also while playing. F10 (the right stick's click) shows and hides it, F9 (Back in N64 games)
 turns the page and F7 goes to the next marker or further down. Guide in the menu has its place, size and opacity.

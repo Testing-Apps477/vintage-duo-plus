@@ -19,6 +19,37 @@
    "class": "dialog",
    "children": [
     {
+     "type": "list",
+     "class": "tabs",
+     "items": "$c.tabs",
+     "template": {
+      "type": "button",
+      "class": "tab",
+      "onClick": [
+       {
+        "call": "tab",
+        "args": [
+         "{i}"
+        ]
+       }
+      ],
+      "children": [
+       {
+        "type": "image",
+        "class": "art ",
+        "src": "$name.src",
+        "bindStyle": {
+         "width": "{name.w}",
+         "height": "{name.h}"
+        }
+       }
+      ],
+      "classIf": {
+       "on": "$on"
+      }
+     }
+    },
+    {
      "type": "box",
      "class": "page",
      "children": [
@@ -284,62 +315,273 @@
          }
         ]
        }
-      },
-      {
-       "type": "box",
-       "class": "miss",
-       "children": [
-        {
-         "type": "box",
-         "class": "line",
-         "children": [
-          {
-           "type": "image",
-           "class": "art ",
-           "src": "$c.p.miss.name.src",
-           "bindStyle": {
-            "width": "{c.p.miss.name.w}",
-            "height": "{c.p.miss.name.h}"
-           }
-          },
-          {
-           "type": "image",
-           "class": "art ",
-           "src": "$c.p.miss.chip.src",
-           "bindStyle": {
-            "width": "{c.p.miss.chip.w}",
-            "height": "{c.p.miss.chip.h}"
-           }
-          }
-         ]
-        },
-        {
-         "type": "image",
-         "class": "art ",
-         "src": "$c.p.miss.text.src",
-         "bindStyle": {
-          "width": "{c.p.miss.text.w}",
-          "height": "{c.p.miss.text.h}"
-         }
-        }
-       ]
       }
      ],
      "visibleIf": "$c.isSecrets"
     },
     {
      "type": "box",
-     "class": "foot",
+     "class": "page",
      "children": [
       {
-       "type": "image",
-       "class": "art ",
-       "src": "$c.foot.src",
-       "bindStyle": {
-        "width": "{c.foot.w}",
-        "height": "{c.foot.h}"
+       "type": "box",
+       "class": "head",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.title.src",
+         "bindStyle": {
+          "width": "{c.p.title.w}",
+          "height": "{c.p.title.h}"
+         }
+        },
+        {
+         "type": "box",
+         "class": "left",
+         "children": [
+          {
+           "type": "box",
+           "class": "left",
+           "children": [
+            {
+             "type": "image",
+             "class": "art ",
+             "src": "$c.p.redIcon.src",
+             "bindStyle": {
+              "width": "{c.p.redIcon.w}",
+              "height": "{c.p.redIcon.h}"
+             }
+            },
+            {
+             "type": "image",
+             "class": "art ",
+             "src": "$c.p.redN.src",
+             "bindStyle": {
+              "width": "{c.p.redN.w}",
+              "height": "{c.p.redN.h}"
+             }
+            },
+            {
+             "type": "box",
+             "class": "small",
+             "children": []
+            }
+           ],
+           "visibleIf": "$c.p.hasRed"
+          },
+          {
+           "type": "image",
+           "class": "art ",
+           "src": "$c.p.upIcon.src",
+           "bindStyle": {
+            "width": "{c.p.upIcon.w}",
+            "height": "{c.p.upIcon.h}"
+           }
+          },
+          {
+           "type": "image",
+           "class": "art ",
+           "src": "$c.p.upN.src",
+           "bindStyle": {
+            "width": "{c.p.upN.w}",
+            "height": "{c.p.upN.h}"
+           }
+          }
+         ],
+         "visibleIf": "$c.p.ready"
+        }
+       ]
+      },
+      {
+       "type": "box",
+       "class": "map",
+       "children": [
+        {
+         "type": "image",
+         "class": "ground",
+         "src": "$c.p.map.src",
+         "bindStyle": {
+          "left": "{c.p.map.l}",
+          "top": "{c.p.map.t}",
+          "width": "{c.p.map.w}",
+          "height": "{c.p.map.h}"
+         }
+        },
+        {
+         "type": "list",
+         "class": "marks",
+         "items": "$c.p.map.marks",
+         "template": {
+          "type": "button",
+          "class": "mark",
+          "onClick": [
+           {
+            "call": "mark",
+            "args": [
+             "{i}"
+            ]
+           }
+          ],
+          "children": [
+           {
+            "type": "image",
+            "class": "mark-i",
+            "src": "$src"
+           },
+           {
+            "type": "image",
+            "class": "level",
+            "src": "$level",
+            "visibleIf": "$hasLevel"
+           }
+          ],
+          "bindStyle": {
+           "left": "{l}",
+           "top": "{t}",
+           "width": "{w}",
+           "height": "{h}"
+          },
+          "classIf": {
+           "sel": "$sel"
+          }
+         }
+        },
+        {
+         "type": "image",
+         "class": "me",
+         "src": "$c.p.map.arrow",
+         "bindStyle": {
+          "left": "{c.p.map.ml}",
+          "top": "{c.p.map.mt}",
+          "transform": "{c.p.map.turn}"
+         }
+        }
+       ],
+       "visibleIf": "$c.p.ready"
+      },
+      {
+       "type": "box",
+       "class": "under",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.text.src",
+         "bindStyle": {
+          "width": "{c.p.text.w}",
+          "height": "{c.p.text.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.more.src",
+         "bindStyle": {
+          "width": "{c.p.more.w}",
+          "height": "{c.p.more.h}"
+         },
+         "visibleIf": "$c.p.hasMore"
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$c.isMap"
+    },
+    {
+     "type": "box",
+     "class": "page",
+     "children": [
+      {
+       "type": "box",
+       "class": "head",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.title.src",
+         "bindStyle": {
+          "width": "{c.p.title.w}",
+          "height": "{c.p.title.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.count.src",
+         "bindStyle": {
+          "width": "{c.p.count.w}",
+          "height": "{c.p.count.h}"
+         }
+        }
+       ]
+      },
+      {
+       "type": "list",
+       "class": "rows",
+       "items": "$c.p.rows",
+       "template": {
+        "type": "box",
+        "class": "row",
+        "children": [
+         {
+          "type": "box",
+          "class": "line",
+          "children": [
+           {
+            "type": "image",
+            "class": "art ",
+            "src": "$name.src",
+            "bindStyle": {
+             "width": "{name.w}",
+             "height": "{name.h}"
+            }
+           },
+           {
+            "type": "image",
+            "class": "art ",
+            "src": "$chip.src",
+            "bindStyle": {
+             "width": "{chip.w}",
+             "height": "{chip.h}"
+            }
+           }
+          ]
+         },
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$text.src",
+          "bindStyle": {
+           "width": "{text.w}",
+           "height": "{text.h}"
+          }
+         }
+        ]
        }
       },
+      {
+       "type": "box",
+       "class": "under",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.none.src",
+         "bindStyle": {
+          "width": "{c.p.none.w}",
+          "height": "{c.p.none.h}"
+         }
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$c.isTodo"
+    },
+    {
+     "type": "box",
+     "class": "foot",
+     "children": [
       {
        "type": "image",
        "class": "art ",
@@ -349,7 +591,8 @@
         "height": "{c.more.h}"
        }
       }
-     ]
+     ],
+     "visibleIf": "$c.hasMore"
     }
    ],
    "visibleIf": "$ready"

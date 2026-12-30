@@ -95,7 +95,7 @@ D.courses = {
     { "Tiny island: touch five little holes in the ground and walls. The star appears on the islet." },
     { "Huge island: go into the cave in the wall and collect the eight coins." },
     { "Tiny island: ground-pound the pool on the peak. Then drop in there on the huge island and stomp Wiggler three times." } },
-    tip = "One painting makes you tiny, the other huge. Pipes change it." },
+    tip = "One painting makes you tiny, the other huge." },
   { where = "Top floor (50 stars), the big clock", need = 50, key = 2, stars = {
     { "The first cage on the way up: ride the turning wheel and jump in." },
     { "Go past the pole above the first cage. The star is behind the two pendulums." },
@@ -134,5 +134,77 @@ D.secrets = {
 
 D.caps = { wing = { bit = 1, name = "Wing Cap", at = "Tower of the Wing Cap (10 stars)" }, metal = { bit = 2, name = "Metal Cap", at = "the cavern under Hazy Maze Cave" },
   vanish = { bit = 3, name = "Vanish Cap", at = "the hole in the drained moat" } }
+
+-- What the achievements ask for in each course, besides its stars: the title on RetroAchievements and what to do.
+-- up: how many 1-ups in one visit. red: the red coin star with something extra. warp: warps to use.
+D.todo = {
+  [0] = { { "Lifesaver Inside", up = 2, "one on the main floor and one in the basement." }, { "Lifesaver Outside", up = 7, "outside, around the castle." },
+    { "It's-a Me, Yoshi", "With 120 stars, take the cannon up to the castle roof and talk to Yoshi." },
+    { "Cannoneer", "Open the cannons of all 11 courses that have one: talk to the pink Bob-ombs.", cannons = true },
+    { "Show Me Your Moves", "Do all 15 combo moves." }, { "Chuckya? Chuckno!", "When King Bob-omb or a Chuckya grabs you, press A or tap the stick 11 times to get free." },
+    { "Full Course Around the Castle", "Get all 15 castle secret stars.", secrets = true }, { "Thanks for Playing", "Beat the last Bowser and see the credits." } },
+  { { "Lifesaver I", up = 3 }, { "Red Challenge on the Battlefield", red = true }, { "Secrets of the Battlefield", warp = 2 },
+    { "Long Walk to the Mountain", "Get to the top of the mountain without the A button and without a warp." },
+    { "Jump to the Island in the Sky", "Get star 3 without a cannon." }, { "Mario Shoots to the Sky", "Get star 5 without the Wing Cap." },
+    { "Mario's Speedrun in the Plains", "Beat Koopa the Quick in 34 seconds, without the Wing Cap." },
+    { "Bob-omb Blaster", "Get to King Bob-omb and beat him without damage and without being grabbed." }, { "Full Course in the Battlefield", all = true } },
+  { { "Lifesaver II", up = 4 }, { "Red Challenge in the Fortress", red = true }, { "Secret of the Fortress", warp = 1 },
+    { "Cannonless into the Wild Blue", "Get star 3 without the cannon." }, { "Jump onto the Caged Island", "Get star 5 without the owl." },
+    { "Whomp Crusher", "Get to King Whomp and beat him without damage." }, { "Full Course in the Fortress", all = true } },
+  { { "Lifesaver III", up = 2 }, { "Jump onto the Stone Cliff", "Get star 5 without the cannon." },
+    { "Swim Through the Jet Stream", "Get star 6 without the Metal Cap." }, { "Full Course in the Bay", all = true } },
+  { { "Lifesaver IV", up = 5 }, { "Red Challenge on the Snowy Mountain", red = true }, { "Secret of the Snowy Mountain", warp = 1 },
+    { "Wall Kicks Will Work, but Flying Too", "Get star 6 without touching the slope with the spinning heart." },
+    { "Out of Shape", "With 120 stars, race the big penguin again and beat him fairly." }, { "Full Course in the Cool Mountain", all = true } },
+  { { "Lifesaver V", up = 2 }, { "Red Challenge in the Horror Mansion", red = true }, { "Secret Way Around the Haunted Books", "Get star 3 without solving the book puzzle." },
+    { "Poltergust 19/96", "Beat two Big Boos in one visit without damage." }, { "Full Course Haunted House", all = true } },
+  { { "Lifesaver VI", up = 4 }, { "A-Maze-Ing Jumps to the Exit", "Get star 4 without breathing in any gas." }, { "Full Course in the Maze Cave", all = true } },
+  { { "Lifesaver VII", up = 8 }, { "Red Challenge of the Molten Area", "Get the red coin star without damage and without the A button." }, { "Secret of the Molten Area", warp = 1 },
+    { "Hot Shell Ride for Golden Coins", "Collect 90 coins while riding a Koopa shell." }, { "Hot Bully", "Get to both Big Bullies and beat them without damage or being pushed." },
+    { "Full Course in the Lava Land", all = true } },
+  { { "Lifesaver VIII", up = 9 }, { "Red Challenge in the Desert", red = true }, { "Secrets of the Desert", warp = 2 },
+    { "Delivery for the Ancient Pharaoh", "Get star 2 while you carry the small crate." },
+    { "Secret Passage to the Temple Treasure", "Get star 3 without going below the top platform inside the pyramid." },
+    { "Hand Breaker", "Get to Eyerok and beat him without damage." }, { "Full Course in the Desert Land", all = true } },
+  { { "Submarine Jumps for Red Coins", sub = true }, { "Pole-Jumping for a Vanished Star", "Get star 1 after the submarine has left.", gone = true }, { "Lifesaver IX", up = 1 },
+    { "Swim Through the Jet Stream II", "Get star 4 without the Metal Cap." }, { "Full Course in the Dire Docks", all = true } },
+  { { "Lifesaver X", up = 4 }, { "Red Challenge Around the Giant Snowman", red = true }, { "Secret of the Giant Snowman", warp = 1 },
+    { "Cool Shell Ride for Golden Coins", "Collect 75 coins while riding a Koopa shell." }, { "Cool Bully", "Get to the Chill Bully and beat it without damage or being pushed." },
+    { "Full Course in the Snowman's Land", all = true } },
+  { { "Lifesaver XI", up = 4 }, { "Secret of the Water Town", warp = 1 },
+    { "Half Empty or Half Full?", "Enter with the water low, halfway and high, without turning the game off." }, { "Full Course in the Wet-Dry World", all = true } },
+  { { "Lifesaver XII", up = 11, "going out to the mountain only once." }, { "Secret of the Rocky Mountain", warp = 1 }, { "Mystery of the Mysterious Mountainside", "Get star 4 without the slide." },
+    { "Friendly Visit to the Lonely Mushroom", "Get star 6 without the cannon." }, { "Full Course in the Tall Mountain", all = true } },
+  { { "Lifesaver XIII", up = 10 }, { "Red Challenge on the Island", red = true }, { "Secret of the Island", warp = 1 }, { "Is There a Secret?", "Read the sign near the log on the tiny island." },
+    { "Mario's Speedrun on the Island", "Beat Koopa the Quick in 20 seconds, without a shell." }, { "Beetle Squasher", "Get to Wiggler and beat him without damage." },
+    { "Full Course in the Tiny-Huge Island", all = true } },
+  { { "Lifesaver XIV", up = 4 }, { "Red Challenge in the Clock", "Get the red coin star while the clock runs fast: enter with the big hand at 9." },
+    { "The Clock Is Ticking", "Enter with the big hand at 3, 6, 9 and 12, without turning the game off." }, { "Full Course in the Tick Tock Clock", all = true } },
+  { { "Lifesaver XV", up = 9 }, { "Secret of the Rainbows", warp = 1 }, { "Board the Cruiser in the Sky", "Get star 1 without any carpet." }, { "Full Course in the Rainbow", all = true } },
+  [16] = { { "Lifesaver Dark", up = 6, "after you have beaten Bowser here and in the Fire Sea: three come only then." }, { "Flawless Victory - Round 1", "Beat Bowser without damage in the whole stage." } },
+  [17] = { { "Lifesaver Fire", up = 7, "after you have beaten Bowser here: two come only then." }, { "Flawless Victory - Round 2", "Beat Bowser without damage in the whole stage." } },
+  [18] = { { "Lifesaver Sky", up = 6 }, { "Flawless Victory - Final Round", "Beat Bowser without damage in the whole stage." }, { "The Power of All 120 Stars", "Beat Bowser here with all 120 stars." } },
+  [19] = { { "Lifesaver Slide", up = 2 }, { "Mario's Speedslide", "Finish the slide in 17 seconds." }, { "Princess's Secret Treasure", "Collect all 80 coins on the slide." } },
+  [20] = { { "Lifesaver Metal", up = 2 }, { "Metal Head", "Press the green switch.", cap = "metal" }, { "Falling Like an Iron Bar", "Get the red coin star with only one Metal Cap." } },
+  [21] = { { "Fly Baby Fly", "Press the red switch.", cap = "wing" } },
+  [22] = { { "Lifesaver Vanish", up = 4 }, { "Invisible", "Press the blue switch.", cap = "vanish" } },
+  [23] = { { "Lifesaver Rainbow", up = 4 } },
+  [24] = { { "Lifesaver Aquarium", up = 1 } },
+}
+
+-- 1-ups and red coins in the parts of a course that are loaded on their own.
+D.parts = {
+  [4] = { { "the mountain", 3, 8 }, { "the slide", 3, 0 } },
+  [7] = { { "the land outside", 7, 8 }, { "the volcano", 1, 0 } },
+  [8] = { { "the desert", 4, 8 }, { "the pyramid", 5, 0 } },
+  [9] = { { "the first bay", 1, 0 }, { "the submarine's cave", 0, 8 } },
+  [10] = { { "the snow outside", 2, 8 }, { "the igloo", 2, 0 } },
+  [11] = { { "the first town", 2, 0 }, { "the town through the tunnel", 2, 8 } },
+  [12] = { { "the mountain", 7, 8 }, { "the slide", 4, 0 } },
+  [13] = { { "the huge island", 7, 0 }, { "the tiny island", 2, 0 }, { "the cave", 1, 8 } },
+}
+
+-- which star of a course is the one of the red coins
+D.redStars = { { 3 }, { 3 }, { 3 }, { 3 }, { 3 }, { 1 }, { 2 }, { 4 }, { 2 }, { 4 }, { 4 }, { 2 }, { 4 }, { 5 }, { 2 }, { 0 }, { 0 }, { 0 }, [20] = { 0 }, [21] = { 0 }, [22] = { 0 }, [23] = { 0 }, [24] = { 0 } }
 
 return D
