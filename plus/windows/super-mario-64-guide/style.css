@@ -1,0 +1,46 @@
+/* The black see-through box the game writes its messages in. The letters are pictures from the cartridge. */
+#corner, #warning, #screen { background: transparent; position: relative; overflow: hidden; color: #fff; }
+#corner { width: 392px; height: 404px; }
+#warning { width: 392px; height: 104px; }
+#screen { width: 1000px; height: 625px; background: #0b1230; }
+.art { flex-shrink: 0; image-rendering: smooth; object-fit: fill; }
+.dialog { background: rgba(0, 0, 0, .74); border-radius: 4px; }
+.wait { padding: 12px 16px; }
+.wait-t { font-size: 15px; }
+
+#corner .dialog { width: 392px; padding: 10px 10px 8px 10px; gap: 5px; }
+.page { gap: 5px; }
+.head { flex-direction: row; align-items: center; justify-content: space-between; height: 28px; padding: 0 8px; }
+.gap { flex: 1; }
+.line { flex-direction: row; align-items: center; justify-content: space-between; }
+.stars { gap: 0; }
+.star { flex-direction: row; align-items: center; gap: 8px; height: 25px; padding: 0 8px; background: transparent; border-radius: 3px; }
+.star.on, .course.on { background: rgba(255, 255, 255, .14); }
+.hint, .goal, .miss { padding: 7px 8px 6px 8px; gap: 3px; border-top: 1px solid rgba(255, 255, 255, .22); align-items: flex-start; }
+.goal { border-top: 0; border-bottom: 1px solid rgba(255, 255, 255, .22); gap: 0; padding-top: 0; }
+.rows { gap: 5px; padding: 0 8px; }
+.row { gap: 0; align-items: flex-start; }
+.row .line, .miss .line { width: 356px; }
+.foot { flex-direction: row; justify-content: space-between; padding: 0 8px; }
+
+.alarm { width: 392px; padding: 8px 16px 9px 16px; gap: 1px; align-items: flex-start; border: 2px solid #ffde3c; }
+
+.live { position: absolute; left: 0; top: 0; width: 1000px; height: 625px; }
+.live .dialog { position: absolute; background: rgba(0, 0, 0, .55); }
+.top { left: 10px; top: 8px; width: 980px; height: 60px; flex-direction: row; align-items: center; gap: 24px; padding: 0 16px; }
+.top-g { gap: 0; align-items: flex-start; }
+.side { left: 10px; top: 76px; width: 300px; height: 541px; padding: 6px; }
+.courses { gap: 1px; }
+.course { flex-direction: row; align-items: center; gap: 8px; height: 32px; padding: 0 8px; background: transparent; border-radius: 3px; }
+.big { left: 318px; top: 76px; width: 672px; height: 541px; padding: 10px 10px; gap: 5px; }
+.big .head { height: 34px; }
+.big .page { padding: 0 6px; align-items: flex-start; }
+.all { gap: 0; margin-top: 4px; }
+.one { flex-direction: row; gap: 10px; width: 640px; height: 64px; padding: 2px 4px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.one-t { gap: 0; align-items: flex-start; }
+.one-t .line { width: 606px; }
+.cells { flex-direction: row; flex-wrap: wrap; gap: 0 12px; }
+.cell { flex-direction: row; gap: 6px; width: 314px; height: 52px; }
+.cell-t { gap: 0; align-items: flex-start; }
+.big .miss { width: 640px; padding: 5px 4px; }
+.big .miss .line { width: 630px; }

@@ -1,0 +1,359 @@
+{
+ "type": "box",
+ "class": "main",
+ "children": [
+  {
+   "type": "box",
+   "class": "dialog wait",
+   "children": [
+    {
+     "type": "text",
+     "class": "wait-t",
+     "text": "Start or continue a game."
+    }
+   ],
+   "visibleIf": "$waiting"
+  },
+  {
+   "type": "box",
+   "class": "dialog",
+   "children": [
+    {
+     "type": "box",
+     "class": "page",
+     "children": [
+      {
+       "type": "box",
+       "class": "head",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.title.src",
+         "bindStyle": {
+          "width": "{c.p.title.w}",
+          "height": "{c.p.title.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.count.src",
+         "bindStyle": {
+          "width": "{c.p.count.w}",
+          "height": "{c.p.count.h}"
+         }
+        }
+       ]
+      },
+      {
+       "type": "list",
+       "class": "stars",
+       "items": "$c.p.rows",
+       "template": {
+        "type": "button",
+        "class": "star",
+        "onClick": [
+         {
+          "call": "focus",
+          "args": [
+           "{i}"
+          ]
+         }
+        ],
+        "children": [
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$star.src",
+          "bindStyle": {
+           "width": "{star.w}",
+           "height": "{star.h}"
+          }
+         },
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$name.src",
+          "bindStyle": {
+           "width": "{name.w}",
+           "height": "{name.h}"
+          }
+         },
+         {
+          "type": "box",
+          "class": "gap",
+          "children": []
+         },
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$extra.src",
+          "bindStyle": {
+           "width": "{extra.w}",
+           "height": "{extra.h}"
+          },
+          "visibleIf": "$hasExtra"
+         }
+        ],
+        "classIf": {
+         "on": "$on"
+        }
+       }
+      },
+      {
+       "type": "box",
+       "class": "hint",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.hint.src",
+         "bindStyle": {
+          "width": "{c.p.hint.w}",
+          "height": "{c.p.hint.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.warn.src",
+         "bindStyle": {
+          "width": "{c.p.warn.w}",
+          "height": "{c.p.warn.h}"
+         },
+         "visibleIf": "$c.p.hasWarn"
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$c.isHere"
+    },
+    {
+     "type": "box",
+     "class": "page",
+     "children": [
+      {
+       "type": "box",
+       "class": "head",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.head.src",
+         "bindStyle": {
+          "width": "{c.p.head.w}",
+          "height": "{c.p.head.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.total.src",
+         "bindStyle": {
+          "width": "{c.p.total.w}",
+          "height": "{c.p.total.h}"
+         }
+        }
+       ]
+      },
+      {
+       "type": "box",
+       "class": "goal",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.next.src",
+         "bindStyle": {
+          "width": "{c.p.next.w}",
+          "height": "{c.p.next.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.goal.src",
+         "bindStyle": {
+          "width": "{c.p.goal.w}",
+          "height": "{c.p.goal.h}"
+         }
+        }
+       ]
+      },
+      {
+       "type": "list",
+       "class": "rows",
+       "items": "$c.p.rows",
+       "template": {
+        "type": "box",
+        "class": "row",
+        "children": [
+         {
+          "type": "box",
+          "class": "line",
+          "children": [
+           {
+            "type": "image",
+            "class": "art ",
+            "src": "$name.src",
+            "bindStyle": {
+             "width": "{name.w}",
+             "height": "{name.h}"
+            }
+           },
+           {
+            "type": "image",
+            "class": "art ",
+            "src": "$count.src",
+            "bindStyle": {
+             "width": "{count.w}",
+             "height": "{count.h}"
+            }
+           }
+          ]
+         },
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$where.src",
+          "bindStyle": {
+           "width": "{where.w}",
+           "height": "{where.h}"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "visibleIf": "$c.isCastle"
+    },
+    {
+     "type": "box",
+     "class": "page",
+     "children": [
+      {
+       "type": "box",
+       "class": "head",
+       "children": [
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.head.src",
+         "bindStyle": {
+          "width": "{c.p.head.w}",
+          "height": "{c.p.head.h}"
+         }
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.count.src",
+         "bindStyle": {
+          "width": "{c.p.count.w}",
+          "height": "{c.p.count.h}"
+         }
+        }
+       ]
+      },
+      {
+       "type": "list",
+       "class": "rows",
+       "items": "$c.p.rows",
+       "template": {
+        "type": "box",
+        "class": "row",
+        "children": [
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$name.src",
+          "bindStyle": {
+           "width": "{name.w}",
+           "height": "{name.h}"
+          }
+         },
+         {
+          "type": "image",
+          "class": "art ",
+          "src": "$hint.src",
+          "bindStyle": {
+           "width": "{hint.w}",
+           "height": "{hint.h}"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "type": "box",
+       "class": "miss",
+       "children": [
+        {
+         "type": "box",
+         "class": "line",
+         "children": [
+          {
+           "type": "image",
+           "class": "art ",
+           "src": "$c.p.miss.name.src",
+           "bindStyle": {
+            "width": "{c.p.miss.name.w}",
+            "height": "{c.p.miss.name.h}"
+           }
+          },
+          {
+           "type": "image",
+           "class": "art ",
+           "src": "$c.p.miss.chip.src",
+           "bindStyle": {
+            "width": "{c.p.miss.chip.w}",
+            "height": "{c.p.miss.chip.h}"
+           }
+          }
+         ]
+        },
+        {
+         "type": "image",
+         "class": "art ",
+         "src": "$c.p.miss.text.src",
+         "bindStyle": {
+          "width": "{c.p.miss.text.w}",
+          "height": "{c.p.miss.text.h}"
+         }
+        }
+       ]
+      }
+     ],
+     "visibleIf": "$c.isSecrets"
+    },
+    {
+     "type": "box",
+     "class": "foot",
+     "children": [
+      {
+       "type": "image",
+       "class": "art ",
+       "src": "$c.foot.src",
+       "bindStyle": {
+        "width": "{c.foot.w}",
+        "height": "{c.foot.h}"
+       }
+      },
+      {
+       "type": "image",
+       "class": "art ",
+       "src": "$c.more.src",
+       "bindStyle": {
+        "width": "{c.more.w}",
+        "height": "{c.more.h}"
+       }
+      }
+     ]
+    }
+   ],
+   "visibleIf": "$ready"
+  }
+ ],
+ "id": "corner"
+}

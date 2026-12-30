@@ -1,0 +1,41 @@
+{
+ "type": "box",
+ "class": "main",
+ "children": [
+  {
+   "type": "box",
+   "class": "dialog alarm",
+   "children": [
+    {
+     "type": "image",
+     "class": "art ",
+     "src": "$warn.title.src",
+     "bindStyle": {
+      "width": "{warn.title.w}",
+      "height": "{warn.title.h}"
+     }
+    },
+    {
+     "type": "image",
+     "class": "art ",
+     "src": "$warn.name.src",
+     "bindStyle": {
+      "width": "{warn.name.w}",
+      "height": "{warn.name.h}"
+     }
+    },
+    {
+     "type": "image",
+     "class": "art ",
+     "src": "$warn.text.src",
+     "bindStyle": {
+      "width": "{warn.text.w}",
+      "height": "{warn.text.h}"
+     }
+    }
+   ],
+   "visibleIf": "$warn.show"
+  }
+ ],
+ "id": "warning"
+}
