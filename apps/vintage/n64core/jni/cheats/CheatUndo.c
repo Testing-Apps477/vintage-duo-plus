@@ -28,3 +28,12 @@ EXPORTED void retro_gbaduo_code_changed(uint32_t address, uint32_t bytes)
 {
     invalidate_r4300_cached_code(&g_dev.r4300, address, bytes);
 }
+
+/*
+ * Whether the console's start-up code is running, after a reset or at power on: it has every kind of interrupt off, which
+ * the game turns on. It adds up the game's first megabyte, and stops for good if anything in it was changed.
+ */
+EXPORTED int retro_gbaduo_starting(void)
+{
+    return (r4300_cp0_regs(&g_dev.r4300.cp0)[CP0_STATUS_REG] & UINT32_C(0xFF00)) == 0;
+}

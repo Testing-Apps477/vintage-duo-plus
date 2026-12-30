@@ -106,7 +106,8 @@ places without a world, the picture is the game's own.
 
 `src/main/resources/widescreen.txt` has codes that make a game draw a wider view, which is then shown at 16:9. A game with one
 starts that way; Widescreen in the menu turns it off for that game. While the companion is beside or below the game, the
-code is out and the game is 4:3; it comes back when the companion is put away. The codes are never in a save state. Hardcore
+code is out and the game is 4:3; it comes back when the companion is put away. The codes are never in a save state, and stay out while the
+console's start-up code runs after a restart: it checks the game and stops if anything was changed. Hardcore
 mode leaves them out. A patch changes the checksums a game is known by; Super Mario 64 (USA) is found with one too, by its own
 instructions where the code goes (`Widescreen.kt`).
 

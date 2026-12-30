@@ -25,5 +25,5 @@ JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_n64_WidescreenNative_service(JNIEnv* env, jobject thiz, jboolean on) {
     size_t size = 0;
     void* ram = gbaduo_can_change_code() ? gbaduo_ram(&size) : NULL;
-    if (ram) widescreen_service(ram, size, on, gbaduo_code_changed);
+    if (ram) widescreen_service(ram, size, on && !gbaduo_starting(), gbaduo_code_changed);
 }
