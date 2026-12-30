@@ -503,6 +503,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
         if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { openCheats(::openMain) })
         if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
+        if (RetroAchievements.isLoggedIn && show(QuickMenuItem.ACHIEVEMENT_RULES)) add("Export achievement rules" to ::exportRules)
         if (show(QuickMenuItem.CONTROLS)) add("Controller and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
         if (show(QuickMenuItem.WINDOW)) add("Window and full screen" to { openWindow() })
         if (show(QuickMenuItem.CUSTOMIZE)) add("Choose what this menu shows" to { quickMenuPage(console, ::open, ::openMain) })
@@ -695,20 +696,22 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, ::openMain) { openMain() })
         RetroAchievements.achievements { sets, summary ->
             if (menu == null) return@achievements
-            open(AchievementPage.of(sets, summary, ::open, ::openMain, export = ::exportRules))
+            open(AchievementPage.of(sets, summary, ::open, ::openMain))
         }
     }
 
-    /** What the game's achievements check, as a file, and its folder opened. */
+    /** Saves what the game's achievements check as a file, and says where it is. */
     private fun exportRules() {
+        fun page(text: String, vararg rows: Pair<String, () -> Unit>) = open(MenuPage("Export achievement rules", rows.toList() + ("Back" to ::openMain), 0, ::openMain, text))
         runCatching {
-            val rules = RetroAchievements.achievementRules() ?: return say("The achievements aren't here yet. Try again in a moment.")
-            val name = game.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim(' ', '.').ifEmpty { "game" }
-            val file = java.io.File(AppFiles.achievementRules.apply { mkdirs() }, "$name.json")
+            val rules = RetroAchievements.achievementRules()
+                ?: return page("There are no achievement rules for this game yet. They come from RetroAchievements a moment after the game starts, if it has achievements.")
+            val folder = AppFiles.achievementRules.apply { mkdirs() }
+            // Without what Windows doesn't take in a file's name.
+            val file = java.io.File(folder, game.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "").trim(' ', '.').ifEmpty { "game" } + ".json")
             file.writeText(rules)
-            say("Saved ${file.name}")
-        }.onFailure { return say(it.message ?: "That didn't work.") }
-        runCatching { java.awt.Desktop.getDesktop().open(AppFiles.achievementRules) }
+            page("Saved to ${file.path}", "Open the folder" to { runCatching { java.awt.Desktop.getDesktop().open(folder) }.onFailure { say("The folder couldn't be opened.") } })
+        }.onFailure { page("It couldn't be saved. ${it.message.orEmpty()}") }
     }
 
     fun choose(next: CompanionPlace) {

@@ -126,8 +126,8 @@ because a 4:3 screen wouldn't show them can still appear late at the sides.
 
 ## Achievement rules
 
-Export rules on a game's RetroAchievements page (Delete, X on a controller, or a click) saves what each achievement checks to
-`achievement rules` in the app's folder, and opens it. It is what RetroAchievements sent as the game started, so it asks
+Export achievement rules in a game's menu, when signed in, saves what each achievement checks to
+`%APPDATA%\Vintage Duo Plus\achievement rules\<game>.json`. It is what RetroAchievements sent as the game started, so it asks
 them nothing more, and nothing about the account goes in.
 
 ## Achievement sounds

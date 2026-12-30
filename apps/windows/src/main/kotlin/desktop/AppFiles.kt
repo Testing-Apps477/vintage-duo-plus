@@ -46,7 +46,7 @@ object AppFiles {
     val packs = PackStore(packsDir)
     val assignments = PackAssignments(File(home, "pack_assignments.json"))
     val downloads = File(home, "downloads")
-    /** What games' achievements check, as saved from the achievements page. */
+    /** What games' achievements check, as saved from the menu. */
     val achievementRules = File(home, "achievement rules")
     /** A game taken out of its zip for a core that reads a file. */
     val unpacked = File(home, "unpacked")

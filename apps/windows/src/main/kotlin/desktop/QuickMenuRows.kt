@@ -31,6 +31,7 @@ private fun quickMenuRows(console: Console): List<QuickMenuRow> = listOf(
     QuickMenuRow("Speed and rewind", GAME_SPEED, FF_SPEED),
     QuickMenuRow("Cheats", CHEATS),
     QuickMenuRow("RetroAchievements", ACHIEVEMENTS),
+    QuickMenuRow("Export achievement rules", ACHIEVEMENT_RULES),
     QuickMenuRow("Controller and hotkeys", CONTROLS),
     QuickMenuRow("Window and full screen", WINDOW),
     QuickMenuRow("Choose what this menu shows", CUSTOMIZE),

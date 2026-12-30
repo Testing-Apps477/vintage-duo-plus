@@ -20,6 +20,7 @@ class QuickMenuItemsTest {
     fun theWindowsVersionsRowsAreNotInThePhonesList() {
         assertTrue(consolesWith(QuickMenuItem.WIDESCREEN).isEmpty())
         assertTrue(consolesWith(QuickMenuItem.WINDOW).isEmpty())
+        assertTrue(consolesWith(QuickMenuItem.ACHIEVEMENT_RULES).isEmpty())
     }
 
     @Test
