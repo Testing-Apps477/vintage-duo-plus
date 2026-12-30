@@ -41,6 +41,7 @@ enum class QuickMenuItem(
     WIDESCREEN("widescreen", "Widescreen", setOf(Console.N64, Console.PSX), phone = false),
     WIDE_VIEW("wide_view", "Wide view", setOf(Console.GBA, Console.SNES, Console.NES), phone = false),
     CONTROLS("controls", "Controller and hotkeys", phone = false),
+    ACHIEVEMENT_RULES("achievement_rules", "Export achievement rules", phone = false),
     WINDOW("window", "Window and full screen", phone = false),
     ;
 
