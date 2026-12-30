@@ -170,17 +170,28 @@ class Emulator(
         snapshotWanted = true
     }
 
-    fun saveState(slot: String, done: (Boolean) -> Unit) = request {
+    /** The slot the last save went to, while that can be undone. */
+    @Volatile private var undoSaveSlot: String? = null
+    val canUndoSave get() = undoSaveSlot != null
+    val canUndoLoad get() = File(statePath(UNDO_LOAD)).isFile
+
+    /** [picture]: what the game looks like, as a .png file. */
+    fun saveState(slot: String, picture: ByteArray?, done: (Boolean) -> Unit) = request {
         val path = statePath(slot)
-        if (File(path).exists()) copyState(path, statePath(UNDO_SAVE))
-        done(writeState(path))
+        undoSaveSlot = null
+        if (File(path).exists()) copyState(path, statePath(UNDO_SAVE)) else deleteState(statePath(UNDO_SAVE))
+        val ok = writeState(path)
+        if (ok) { undoSaveSlot = slot; writePicture(path, picture) }
+        done(ok)
     }
 
     fun loadState(slot: String, done: (Boolean) -> Unit) = request {
         val path = statePath(slot)
         if (!File(path).isFile) return@request done(false)
         if (slot != UNDO_LOAD) writeState(statePath(UNDO_LOAD))
-        done(readState(path))
+        val ok = readState(path)
+        if (ok && slot == UNDO_LOAD) deleteState(path)
+        done(ok)
     }
 
     /** The moments that can be gone back to, null when there are none yet, and how many frames a second the game has. */
@@ -193,8 +204,16 @@ class Emulator(
         done(ok)
     }
 
-    /** Puts back the state the last save replaced. */
-    fun undoSave(slot: String) = request { copyState(statePath(UNDO_SAVE), statePath(slot)); File(statePath(UNDO_SAVE)).delete() }
+    /** Puts back the state the last save replaced, or empties the slot when there was none. Tells which slot that was. */
+    fun undoSave(done: (slot: String?) -> Unit) = request {
+        val slot = undoSaveSlot ?: return@request done(null)
+        val before = statePath(UNDO_SAVE)
+        if (!File(before).exists()) deleteState(statePath(slot))
+        else if (copyState(before, statePath(slot)).isFailure) return@request done(null)
+        undoSaveSlot = null
+        deleteState(before)
+        done(slot)
+    }
 
     fun restart() = request { NativeCore.reset(); RetroAchievements.gameReset(); retained.clear() }
     fun setDisc(index: Int, done: (Boolean) -> Unit) = request { done(NativeCore.setDisc(index)) }
@@ -204,6 +223,16 @@ class Emulator(
     val fastProcessor get() = sixtyFps?.fastProcessor == true
 
     fun stateTime(slot: String): Long = File(statePath(slot)).lastModified()
+    /** Every numbered slot with a state in it, and when it was saved: one look at the folder, not one for each slot. */
+    fun usedSlots(): Map<Int, Long> {
+        val (before, after) = File(statePath("*")).name.split('*')
+        return folder.listFiles().orEmpty().filter { it.name.startsWith(before) && it.name.endsWith(after) }
+            .mapNotNull { file -> file.name.removePrefix(before).removeSuffix(after).toIntOrNull()?.let { it to file.lastModified() } }.toMap()
+    }
+    /** What the game looked like when [slot] was saved. Not there for one saved before pictures were kept. */
+    fun statePicture(slot: String) = File(statePath(slot) + ".png")
+    /** The picture for the state written as the game is left. */
+    @Volatile var lastPicture: ByteArray? = null
 
     private fun request(action: () -> Unit) { requests += action }
 
@@ -228,8 +257,16 @@ class Emulator(
         return ok
     }
 
+    private fun writePicture(path: String, picture: ByteArray?) {
+        val file = File("$path.png")
+        // Better none than the last state's.
+        if (picture == null || runCatching { file.writeBytes(picture) }.isFailure) file.delete()
+    }
+
+    private fun deleteState(path: String) = STATE_FILES.forEach { File(path + it).delete() }
+
     private fun copyState(from: String, to: String) = runCatching {
-        for (end in listOf("", ".ra")) {
+        for (end in STATE_FILES) {
             val source = File(from + end)
             if (source.exists()) source.copyTo(File(to + end), overwrite = true) else File(to + end).delete()
         }
@@ -249,7 +286,7 @@ class Emulator(
         }
         val speaker = Speaker()
         try {
-            listOf(UNDO_SAVE, UNDO_LOAD).forEach { File(statePath(it)).delete(); File(statePath(it) + ".ra").delete() }
+            listOf(UNDO_SAVE, UNDO_LOAD).forEach { deleteState(statePath(it)) }
             RetroAchievements.gameStarted()
             // The N64's and PSP's emulators only take a state once the game is running.
             autoLoadAt = if (AutoState.load(context) && !hardcore && File(statePath(AUTO)).isFile) (if (console == Console.N64 || console == Console.PSP) 30 else 0) else -1
@@ -261,7 +298,7 @@ class Emulator(
                 runCatching { WideScripts.fetch(game) }.getOrNull()?.let { request { useWideScript(it) } }
             }
             play(speaker)
-            if (AutoState.save(context) && !hardcore) writeState(statePath(AUTO))
+            if (AutoState.save(context) && !hardcore && writeState(statePath(AUTO))) writePicture(statePath(AUTO), lastPicture)
         } finally {
             speaker.close()
             LuaScript.unload()
@@ -649,6 +686,9 @@ class Emulator(
         const val BEFORE_PACK = "before-pack"
         /** Where the game was left, with Auto save. */
         const val AUTO = "auto"
+
+        /** A state, its picture and its achievements' progress. */
+        private val STATE_FILES = listOf("", ".png", ".ra")
 
         private const val CATCH_UP_FRAMES = 4
         /** The frames the companion's news waits for a picture to go with. */

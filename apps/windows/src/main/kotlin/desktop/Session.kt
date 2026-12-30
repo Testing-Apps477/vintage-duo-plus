@@ -35,6 +35,7 @@ import com.khumam.gbaduo.emu.TiltShiftSettings
 import com.khumam.gbaduo.emu.WideSize
 import com.khumam.gbaduo.n64.N64Settings
 import com.khumam.gbaduo.n64.SixtyFps
+import com.khumam.gbaduo.player.AutoState
 import com.khumam.gbaduo.player.FastForwardSpeed
 import com.khumam.gbaduo.player.GameSpeed
 import com.khumam.gbaduo.player.PixelMenuDialog
@@ -326,12 +327,17 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     /** Stops the game and waits for its save to be written. */
     fun end() {
         countTime()
+        if (AutoState.save(context)) emulator.lastPicture = picture()
         emulator.ending = true
         emulator.join(8_000)
         shader.end()
     }
 
-    fun say(text: String) { note = text; noteUntil = System.nanoTime() + 2_000_000_000L + text.length * 50_000_000L }
+    /** The slot picture above [note]. */
+    var notePicture by mutableStateOf<SlotPicture?>(null)
+        private set
+    fun say(text: String) = say(text, null)
+    private fun say(text: String, picture: SlotPicture?) { note = text; notePicture = picture; noteUntil = System.nanoTime() + 2_000_000_000L + text.length * 50_000_000L }
 
     private var countedAt = System.nanoTime()
     /** The game's play time, this session included. */
@@ -483,6 +489,9 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (device != null && (companionShown || isDs) && show(QuickMenuItem.POINT)) add("Point with the controller" to ::point)
         if (free && show(QuickMenuItem.SAVE_STATE)) add("Save state" to ::openSave)
         if (free && show(QuickMenuItem.LOAD_STATE)) add("Load state" to ::openLoad)
+        // Only while there is something to undo.
+        if (free && emulator.canUndoSave && show(QuickMenuItem.UNDO_SAVE)) add("Undo save state" to ::undoSave)
+        if (free && emulator.canUndoLoad && show(QuickMenuItem.UNDO_LOAD)) add("Undo load state" to ::undoLoad)
         if (free && rewindSettings.enabled && rewindSettings.screen && show(QuickMenuItem.REWIND)) add("Rewind" to { close(); openRewind() })
         if (isDs && show(QuickMenuItem.SCREEN_LAYOUT)) add("DS screens: ${dsLayout.label.lowercase()}" to ::openScreens)
         if (show(QuickMenuItem.PERFORMANCE)) when (console) {
@@ -575,15 +584,35 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         } }
     }
 
-    private fun openSave(): Unit = open(MenuPage("Save state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { save(slot) } }, back = ::openMain))
+    private fun openSave() {
+        val used = emulator.usedSlots()
+        open(SavesPage("Save state", (1..SLOTS).map { slotLabel("Slot $it", used[it]) to { save(it) } }, slot - 1, ::openMain,
+            (1..SLOTS).map { slotPicture("$it", it in used) }))
+    }
 
-    private fun openLoad(): Unit = open(MenuPage("Load state", (1..SLOTS).map { slot -> slotLabel("Slot $slot", "$slot") to { load("$slot", "slot $slot") } } +
-        listOf(Emulator.UNDO_LOAD to "Undo the last load", Emulator.AUTO to "Where you last left it", Emulator.BEFORE_PACK to "Before pack changes")
-            .filter { it.first != Emulator.UNDO_LOAD || QuickMenuItems.shown(context, console, QuickMenuItem.UNDO_LOAD) }
-            .filter { emulator.stateTime(it.first) > 0 }.map { (slot, label) -> slotLabel(label, slot) to { load(slot, label.lowercase()) } } +
-        listOfNotNull(lastSaved?.takeIf { QuickMenuItems.shown(context, console, QuickMenuItem.UNDO_SAVE) && emulator.stateTime(Emulator.UNDO_SAVE) > 0 }?.let { slot ->
-            "Undo the last save (slot $slot)" to { emulator.undoSave("$slot"); say("Slot $slot is as it was before."); close() }
-        }), back = ::openMain))
+    /** Only what there is to load. */
+    private fun openLoad() {
+        val special = listOf(Emulator.AUTO to "Where you last left it", Emulator.BEFORE_PACK to "Before pack changes").filter { emulator.stateTime(it.first) > 0 }
+        val used = emulator.usedSlots().filterKeys { it in 1..SLOTS }.toSortedMap()
+        val slots = special.map { (id, label) -> Triple(id, slotLabel(label, emulator.stateTime(id)), label.lowercase()) } +
+            used.map { (slot, time) -> Triple("$slot", slotLabel("Slot $slot", time), "slot $slot") }
+        if (slots.isEmpty()) return open(MenuPage("Load state", listOf("Back" to ::openMain), back = ::openMain, text = "There are no save states yet."))
+        open(SavesPage("Load state", slots.map { (id, label, name) -> label to { load(id, name) } }, slots.indexOfFirst { it.first == "$slot" }.coerceAtLeast(0), ::openMain,
+            slots.map { slotPicture(it.first, true) }))
+    }
+
+    private fun slotPicture(slot: String, used: Boolean) =
+        SlotPicture(if (used) emulator.statePicture(slot) else null, if (used) "No picture: saved before pictures were kept" else "Empty")
+
+    private fun undoSave() {
+        emulator.undoSave { slot -> SwingUtilities.invokeLater { say(if (slot != null) "Slot $slot is as it was before the last save" else "Couldn't undo the save") } }
+        close()
+    }
+
+    private fun undoLoad() {
+        emulator.loadState(Emulator.UNDO_LOAD) { ok -> SwingUtilities.invokeLater { say(if (ok) "Back to before the last load" else "Couldn't undo the load") } }
+        close()
+    }
 
     private fun openScreens(): Unit = open(MenuPage("DS screens", DsLayout.entries.map { it.label to {
         dsLayout = it
@@ -722,10 +751,11 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         close()
     }
 
-    private var lastSaved: Int? = null
+    /** What the game looks like now, for a save state. */
+    private fun picture(): ByteArray? = frame?.let { StatePictures.of(it, shownAspect(this)) }
 
     private fun save(slot: Int) {
-        emulator.saveState("$slot") { ok -> SwingUtilities.invokeLater { say(if (ok) "Saved to slot $slot" else "Couldn't save"); if (ok) lastSaved = slot } }
+        emulator.saveState("$slot", picture()) { ok -> SwingUtilities.invokeLater { if (ok) say("Saved to slot $slot", slotPicture("$slot", true)) else say("Couldn't save") } }
         close()
     }
 
@@ -742,10 +772,11 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     private fun moveSlot(by: Int) {
         if (emulator.hardcore) return say("No save states in hardcore mode.")
         slot = (slot - 1 + by).mod(SLOTS) + 1
-        say(slotLabel("Slot $slot", "$slot"))
+        val time = emulator.stateTime("$slot")
+        say(slotLabel("Slot $slot", time), slotPicture("$slot", time > 0))
     }
 
-    private fun slotLabel(name: String, slot: String): String = emulator.stateTime(slot).takeIf { it > 0 }
+    private fun slotLabel(name: String, time: Long?): String = time?.takeIf { it > 0 }
         ?.let { "$name   " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "$name   empty"
 
     // ---- keys, buttons, sticks and the stylus
@@ -920,7 +951,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     fun touch(x: Int, y: Int, down: Boolean) { if (NativeLibs.loaded == Console.NDS) NativeCore.setTouch(x.coerceIn(0, 255), y.coerceIn(0, 191), down) }
 
     companion object {
-        private const val SLOTS = 9
+        private const val SLOTS = 999
         private const val REWIND_SETTLE_MS = 100
         /** Ocarina of Time's frame rates. */
         private val OCARINA = linkedMapOf(0 to "Off (20, as on the N64)", 30 to "30 fps", 60 to "60 fps")
