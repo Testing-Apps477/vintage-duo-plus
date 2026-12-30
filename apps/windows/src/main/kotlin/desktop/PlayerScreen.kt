@@ -78,8 +78,10 @@ private fun Player(session: Session) {
         }
         if (session.rewinding == null) session.guide?.Overlay()
         session.note?.let {
-            Label(it, Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(Look.theme.ink)).padding(14.dp, 9.dp),
-                size = 13.sp, color = Look.theme.onInk)
+            val at = Modifier.align(Alignment.BottomStart).padding(16.dp)
+            val picture = session.notePicture
+            if (picture != null) SlotNote(it, picture, at)
+            else Label(it, at.background(Color(Look.theme.ink)).padding(14.dp, 9.dp), size = 13.sp, color = Look.theme.onInk)
         }
         session.performance?.let {
             Label(it, Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xaa000000)).padding(8.dp, 4.dp), size = 12.sp, color = 0xFFFFFFFF.toInt(), bold = true)

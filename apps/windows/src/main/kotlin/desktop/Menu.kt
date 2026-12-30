@@ -110,7 +110,8 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x99000000))
         .clickable(remember { MutableInteractionSource() }, null, onClick = onOutside), contentAlignment = Alignment.Center) {
         // A click between the rows is not a click beside the menu.
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth(0.94f).heightIn(max = maxHeight * 0.94f).pointerInput(Unit) { detectTapGestures { } }
+        val beside = page is SavesPage && maxWidth >= 760.dp
+        Column(Modifier.widthIn(max = if (beside) 800.dp else 460.dp).fillMaxWidth(0.94f).heightIn(max = maxHeight * 0.94f).pointerInput(Unit) { detectTapGestures { } }
             .background(Color(Look.theme.lavender)).border(3.dp, Color(Look.theme.ink)).padding(18.dp)) {
             Label(page.title, Modifier.padding(bottom = 12.dp), size = 16.sp, bold = true, display = true, maxLines = 2)
             page.text?.let { Label(it, Modifier.padding(bottom = 12.dp), size = 13.sp) }
@@ -133,12 +134,21 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
                 val fits = shown.any { it.index == page.row && it.offset >= 0 && it.offset + it.size <= state.layoutInfo.viewportEndOffset }
                 if (!fits) state.scrollToItem(if (page.row <= shown.first().index) page.row else (page.row - shown.size + 2).coerceAtLeast(0))
             }
-            LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val rows: @Composable (Modifier) -> Unit = { modifier -> LazyColumn(modifier, state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(page.rows) { i, (text, action) ->
                     // Windows draws ▶ as a colored picture.
                     PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { if (LastUsed.now == LastUsed.MOUSE) page.row = i }, lightUp = false,
                         fill = if (i == page.row) Look.theme.yellow else Look.theme.whiteSoft, align = Alignment.CenterStart, onClick = action)
                 }
+            } }
+            val picture = (page as? SavesPage)?.pictures?.getOrNull(page.row)
+            when {
+                picture == null -> rows(Modifier)
+                beside -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    rows(Modifier.weight(1f))
+                    SlotPictureBox(picture, Modifier.size(360.dp, 270.dp))
+                }
+                else -> { SlotPictureBox(picture, Modifier.fillMaxWidth().height(200.dp)); Spacer(Modifier.height(12.dp)); rows(Modifier) }
             }
         }
     }
