@@ -1118,16 +1118,6 @@ local function warning(out, board)
   return w
 end
 
--- 20 seconds without a tap on another page: back to UNIT (the main screen), on the page it was last left on.
-local IDLE_TICKS = 20 * 4   -- tickHz is 4
-local idle, lastUiKey = 0, nil
-local function uiKey(ui)
-  local keys = {}
-  for k, v in pairs(ui) do keys[#keys + 1] = k .. "=" .. tostring(v) end
-  table.sort(keys)
-  return table.concat(keys, "|")
-end
-
 -- ---------------------------------------------------------------- update
 function init()
   ROOT = mem.u32(HROOTP)
@@ -1241,15 +1231,6 @@ function update(ui)
   local qsub = QSUBPAGES[ui.qsub] and ui.qsub or "quest"
   if QSUBPAGES[page] then qsub = page end
   out.qsub = qsub
-
-  -- idle return (the game's cursor moving UNIT on counts as a change, not as idle)
-  local key = uiKey(ui)
-  if key ~= lastUiKey then idle, lastUiKey = 0, key else idle = idle + 1 end
-  if idle >= IDLE_TICKS and not SUBPAGES[page] then
-    idle = 0
-    out.ui = out.ui or {}
-    out.ui.navigate = usub
-  end
 
   local on = toast ~= nil and tick < toast.untilTick and (tonumber(ui.toastHide) or -1) ~= toast.id
   out.toastOn = on

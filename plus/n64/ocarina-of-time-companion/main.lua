@@ -1120,11 +1120,7 @@ local function warning(v, at, list)
 end
 
 -- ================================================================== update
-local IDLE_TICKS = 20 * 4 -- 20 seconds without a touch: back to the map
-local idle, lastUi = 0, nil
-local UI_KEYS = { "page", "pin", "mapView", "lv", "floor", "dpick", "mapZoom", "cTab", "iTab", "slot", "pick", "qTab", "step", "song", "hint", "alt1", "alt2", "alt3", "touched" }
 local PANEL = { map = "map", compass = "equip", items = "item", quest = "quest", hints = "hints" }
-local touches = 0
 
 local function playing() return u32(PL + 4) == 0x8009CAC8 and u32(S + 0x135C) == 0 and mem.read(S + 0x1C, 6) == "ZELDAZ" end
 
@@ -1192,15 +1188,6 @@ function update(ui)
     end
   end
   out.bg = keys.bg or ""
-  -- 20 seconds without a touch: back to MAP
-  local t = { tostring(touches) }
-  for _, k in ipairs(UI_KEYS) do t[#t + 1] = tostring(ui[k]) end
-  local now = join(t, "|")
-  if now ~= lastUi then idle, lastUi = 0, now else idle = idle + 1 end
-  if idle >= IDLE_TICKS and page ~= "map" then
-    idle = 0
-    out.ui = { set = { pick = "", hint = "", slot = "" }, navigate = "map" }
-  end
   return out
 end
 
@@ -1251,7 +1238,6 @@ end
 
 -- Tap a C button: swap its two items. Without a second one, pick it.
 function actions.cTap(i, alt)
-  touches = touches + 1
   i, alt = tonumber(i), tonumber(alt)
   if not i then return end
   local v = readSave()
@@ -1264,13 +1250,11 @@ function actions.cTap(i, alt)
 end
 
 function actions.cHold(i)
-  touches = touches + 1
   return { set = { pick = tonumber(i) - 1, iTab = "items", slot = "" }, navigate = "items" }
 end
 
 -- An item on the item page: for the button being picked, or select it.
 function actions.item(s, pick, cur)
-  touches = touches + 1
   s, pick = tonumber(s), tonumber(pick)
   if not s then return end
   if pick then
@@ -1283,7 +1267,6 @@ function actions.item(s, pick, cur)
 end
 
 function actions.putOn(i, slot)
-  touches = touches + 1
   i, slot = tonumber(i), tonumber(slot)
   if not i or not slot then say("Tap an item first", true) return end
   local old = slotOfButton(readSave(), i)
@@ -1318,47 +1301,38 @@ local function wearTunic(n) -- 1 Kokiri, 2 Goron, 3 Zora
   say(({ "Kokiri Tunic", "Goron Tunic", "Zora Tunic" })[n] .. " on")
 end
 function actions.boots()
-  touches = touches + 1
   local v = readSave()
   local now = v.worn >> 12 & 15
   local iron, hover = v.own & 0x2000 ~= 0, v.own & 0x4000 ~= 0
   wearBoots(now == 1 and (iron and 2 or 3) or 1)
 end
 function actions.hover()
-  touches = touches + 1
   wearBoots(readSave().worn >> 12 & 15 == 3 and 1 or 3)
 end
 function actions.gear(id)
-  touches = touches + 1
   local r, i = tostring(id):match("^(%d)(%d)$")
   if r == "3" then wearTunic(tonumber(i)) elseif r == "4" then wearBoots(tonumber(i)) else say("Change this in the game's menu") end
 end
 function actions.wear(which, id)
-  touches = touches + 1
   wearTunic(which == "k" and 1 or 3)
   dismissed[tostring(id)] = true
 end
 
 -- ---- the map
 function actions.pin(id, cur)
-  touches = touches + 1
   return { set = { pin = id == cur and "" or id } }
 end
 function actions.show(id)
-  touches = touches + 1
   if not id or id == "" then return end
   return { set = { pin = id, mapView = "world", dpick = "" }, navigate = "map" }
 end
 function actions.clear()
-  touches = touches + 1
   return { set = { pin = "", dpick = "" } }
 end
 function actions.dpick(i, sel)
-  touches = touches + 1
   return { set = { dpick = (sel == true or sel == "true") and "" or i } }
 end
 function actions.level(step, cur)
-  touches = touches + 1
   local n = 1
   local name = cur ~= "" and cur or (LV_SCENE[u16(PL + 0xA4)] or D.levels[1]).id
   for i, l in ipairs(D.levels) do if l.id == name then n = i end end
@@ -1366,7 +1340,5 @@ function actions.level(step, cur)
   return { set = { lv = D.levels[n].id, floor = "", dpick = "" } }
 end
 function actions.dismiss(id)
-  touches = touches + 1
   dismissed[tostring(id)] = true
 end
-function actions.touch() touches = touches + 1 end

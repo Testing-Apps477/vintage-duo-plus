@@ -14,8 +14,8 @@ and Varela Round (SIL Open Font License 1.1, `assets/fonts/`).
 | ISLAND | Every world's levels cleared, bonuses and DK coins, and Klubba's toll (15 Kremkoins a Lost World level). Tapping a world opens it on WORLD. |
 | MISSABLE | The one missable achievement in the RetroAchievements set (game 466): Cautious Castle Cargo, "Enter the first Bonus Room in Castle Crush without transforming into Rambi", which the set says can't be earned in Hard Mode. The page opens by itself when Castle Crush is entered. |
 
-No Quest tab: the game goes level to level. After 20 seconds without a tap the pack returns to WORLD and follows
-the level being played again (`IDLE_TICKS` in `main.lua`).
+No Quest tab: the game goes level to level. The pack stays on the page you left open; WORLD and
+GUIDE follow the level being played again when the game moves to another level.
 
 Hints (`hints.lua`) are written for this pack from the Super Mario Wiki's level pages (mariowiki.com, CC BY-SA 3.0).
 The bonus numbers follow the order `levels.lua` lists each level's bonus flags, taken to be the order you reach
@@ -25,7 +25,7 @@ Not tracked: whether the file is in Hard Mode and whether you turned into Rambi.
 (the Action Replay list has a "Cheat Modifier" at `$060B` and a "Character Modifier" at `$08A4`, but no values),
 so the MISSABLE card gives the advice without a live status. Castle Crush being entered is read from `$00D3`.
 
-Checked: `main.lua` was run against made-up RAM (title, mid-game, Castle Crush, idle) with Lua 5.4, and the pages
+Checked: `main.lua` was run against made-up RAM (title, mid-game, Castle Crush) with Lua 5.4, and the pages
 were looked at in a browser stand-in for the layout. Not yet run with the real engine or on a device.
 
 ## Memory

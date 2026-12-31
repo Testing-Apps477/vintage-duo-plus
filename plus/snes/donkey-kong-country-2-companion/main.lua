@@ -3,7 +3,7 @@
 -- Tabs: WORLD (the main screen: counters, the level you're in with its KONG letters, the world's levels with
 -- bonus Kremkoins and DK coin), GUIDE (where each level's KONG letters, bonus barrels and DK coin are, each hint
 -- hidden in a barrel until tapped), ISLAND (every world's totals and Klubba's toll) and MISSABLE (the one
--- missable achievement in the RetroAchievements set). After 20 seconds without a tap the pack goes back to WORLD.
+-- missable achievement in the RetroAchievements set).
 --
 -- Reads work RAM only (bank $7E). Counters: the libretro database's Action Replay codes for this game
 -- (lives, banana/Kremkoin/DK coin counts, the level being played). Progress flags and KONG letters: the
@@ -24,7 +24,6 @@ local BONUS_FLAGS, DK_COIN_FLAGS, CLEAR_FLAGS = 0x59B2, 0x59D2, 0x59F2 -- 32 byt
 
 local CASTLE_CRUSH = 0x62
 local KLUBBA_TOLL = 15
-local IDLE_TICKS = 20 * 4 -- tickHz is 4
 
 local function flag(base, id) return u8(base + (id >> 3)) & (1 << (id & 7)) ~= 0 end
 local function asset(name) return "asset:ui/" .. name .. ".png" end
@@ -43,18 +42,12 @@ local LETTERS = { K = 1, O = 2, N = 3, G = 4 }
 
 -- ---- Taps ------------------------------------------------------------------------------------------------
 actions = actions or {}
-local idle, lastUi = 0, nil
 local revealed, revealedFor = {}, nil
 
 function actions.reveal(key)
   key = tostring(key)
   revealed[key] = not revealed[key] or nil
-  idle = 0
   return nil
-end
-
-local function uiKey(ui)
-  return table.concat({ tostring(ui.page), tostring(ui.world), tostring(ui.guide) }, "|")
 end
 
 -- ---- Pieces ----------------------------------------------------------------------------------------------
@@ -100,8 +93,6 @@ function update(ui)
   end
 
   local page = ui.page or "world"
-  local key = uiKey(ui)
-  if key ~= lastUi then idle, lastUi = 0, key else idle = idle + 1 end
 
   local loaded = u8(LOADED_LEVEL)
   local here = BY_ID[loaded]
@@ -238,14 +229,9 @@ function update(ui)
       local act = { set = { world = "", guide = "" } }
       if inCastle then act.navigate = "missable" end
       out.ui = act
-      idle = 0
       return out
     end
   end
 
-  if idle >= IDLE_TICKS and (page ~= "world" or (ui.world ~= nil and ui.world ~= "") or (ui.guide ~= nil and ui.guide ~= "")) then
-    idle = 0
-    out.ui = { set = { world = "", guide = "" }, navigate = "world" }
-  end
   return out
 end
