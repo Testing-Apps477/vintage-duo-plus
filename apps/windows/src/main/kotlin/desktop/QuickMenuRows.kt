@@ -17,6 +17,7 @@ private fun quickMenuRows(console: Console): List<QuickMenuRow> = listOf(
     QuickMenuRow("Load state", LOAD_STATE),
     QuickMenuRow("Undo save state", UNDO_SAVE),
     QuickMenuRow("Undo load state", UNDO_LOAD),
+    QuickMenuRow("Transfer saves", TRANSFER),
     QuickMenuRow("Rewind", REWIND),
     QuickMenuRow("DS screens", SCREEN_LAYOUT),
     QuickMenuRow(performanceRow(console), PERFORMANCE),

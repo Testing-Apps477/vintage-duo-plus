@@ -133,6 +133,10 @@ class SettingsActivity : PixelPage() {
             getString(R.string.save_folder_title), getString(R.string.save_folder_summary_none)) {
             startActivity(Intent(this, SaveFolderActivity::class.java))
         }.second
+        menuCard(R.drawable.ic_save, Pixel.YELLOW, "Transfer saves",
+            "Copy a game's saves and save states straight to or from your PC or another device") {
+            startActivity(com.khumam.gbaduo.transfer.TransferActivity.intent(this))
+        }
         autoSaveSummary = menuCard(R.drawable.ic_save, Pixel.MINT,
             getString(R.string.auto_save_title), getString(R.string.auto_save_off)) { chooseAutoSave() }.second
         autoLoadSummary = menuCard(R.drawable.ic_save, Pixel.YELLOW,

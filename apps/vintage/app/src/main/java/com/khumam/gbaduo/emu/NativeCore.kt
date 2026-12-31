@@ -205,6 +205,10 @@ object NativeCore {
 
     /** Restarts the loaded game, like the console's reset button. The save file is kept. */
     external fun reset()
+
+    /** Emu thread: the save file has everything the game saved after this, also what it saved just now. */
+    external fun flushSave()
+
     external fun saveState(path: String): Boolean
     external fun loadState(path: String): Boolean
     external fun gameCode(): String

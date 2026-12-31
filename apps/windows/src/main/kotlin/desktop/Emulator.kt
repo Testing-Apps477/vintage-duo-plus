@@ -52,6 +52,9 @@ import com.khumam.gbaduo.psp.PspSaves
 import com.khumam.gbaduo.psp.PspSettings
 import com.khumam.gbaduo.psp.PspSystem
 import com.khumam.gbaduo.storage.GameSettings
+import com.khumam.gbaduo.transfer.DesktopLayout
+import com.khumam.gbaduo.transfer.SaveFiles
+import com.khumam.gbaduo.transfer.TransferNames
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
@@ -215,6 +218,28 @@ class Emulator(
         done(slot)
     }
 
+    /** The game's save and save states, for a transfer to another device. */
+    val saveFiles = SaveFiles(folder, DesktopLayout(console == Console.PSX))
+    /** On the PS1, the emulator whose save states this game loads now. */
+    val stateEmulator: String? get() = if (console != Console.PSX) null else if (PsxEmulator.of(settings) == PsxEmulator.PCSX) TransferNames.PCSX else TransferNames.SWAN
+
+    /** Brings [saveFiles] up to date with the game, also while it is paused: its save and, with Auto save, the state it can go on from. */
+    fun writeSaves(picture: ByteArray?, done: () -> Unit) = request {
+        NativeCore.flushSave()
+        if (AutoState.save(context) && !hardcore && writeState(statePath(AUTO))) writePicture(statePath(AUTO), picture)
+        pspSaves?.let { runCatching { it.pack() } }
+        done()
+    }
+
+    /** Ends the game without Auto save's state, as its files are about to be replaced. Blocking; false when it doesn't end. */
+    fun endUnsaved(): Boolean {
+        unsaved = true
+        ending = true
+        join(20_000)
+        return !isAlive
+    }
+    @Volatile private var unsaved = false
+
     fun restart() = request { NativeCore.reset(); RetroAchievements.gameReset(); retained.clear() }
     fun setDisc(index: Int, done: (Boolean) -> Unit) = request { done(NativeCore.setDisc(index)) }
     fun toggleSixtyFps(done: (Int) -> Unit) { sixtyFps?.toggle(done) }
@@ -275,6 +300,7 @@ class Emulator(
     override fun run() {
         try {
             folder.mkdirs()
+            saveFiles.recover()
             if (!load()) {
                 onFailed("This game couldn't be started.")
                 return
@@ -298,7 +324,7 @@ class Emulator(
                 runCatching { WideScripts.fetch(game) }.getOrNull()?.let { request { useWideScript(it) } }
             }
             play(speaker)
-            if (AutoState.save(context) && !hardcore && writeState(statePath(AUTO))) writePicture(statePath(AUTO), lastPicture)
+            if (!unsaved && AutoState.save(context) && !hardcore && writeState(statePath(AUTO))) writePicture(statePath(AUTO), lastPicture)
         } finally {
             speaker.close()
             LuaScript.unload()
@@ -684,6 +710,8 @@ class Emulator(
         const val UNDO_SAVE = "undo-save"
         const val UNDO_LOAD = "undo-load"
         const val BEFORE_PACK = "before-pack"
+        /** What the phone app's quick save button on the screen saves to. */
+        const val TOUCH = "0"
         /** Where the game was left, with Auto save. */
         const val AUTO = "auto"
 

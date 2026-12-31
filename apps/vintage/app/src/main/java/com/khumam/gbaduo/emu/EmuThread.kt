@@ -204,6 +204,38 @@ class EmuThread(
         if (autoSavePath != null) autoSaveRequested = true
     }
 
+    private val writeRequests = java.util.concurrent.ConcurrentLinkedQueue<java.util.concurrent.CountDownLatch>()
+
+    /**
+     * Blocking, not on this thread: brings the files up to date with the game, also while it is paused: its save, a PSP
+     * game's save zip and, with Auto save, the state it can go on from. False when the game didn't get to it.
+     */
+    fun writeSaves(seconds: Long): Boolean {
+        if (!loaded) return true // nothing of it is only in memory yet
+        val written = java.util.concurrent.CountDownLatch(1)
+        writeRequests += written
+        return written.await(seconds, java.util.concurrent.TimeUnit.SECONDS) || !isAlive
+    }
+
+    private fun serviceWriteRequests() {
+        while (true) {
+            val written = writeRequests.poll() ?: return
+            NativeCore.flushSave()
+            writeAutoState()
+            disc?.pspSaves?.let { saves ->
+                // On the thread that has them to itself.
+                runCatching { saveWorker.submit { saves.pack() }.get() }.onFailure { Log.w(TAG, "PSP saves not packed", it) }
+            }
+            written.countDown()
+        }
+    }
+
+    /** [shutdown] without Auto save's state: the game's files are about to be replaced. */
+    fun shutdownUnsaved() {
+        autoSavePath = null
+        shutdown()
+    }
+
     /** Frames the core has run since the game started, fast-forwarded ones included; read by the performance overlay. */
     @Volatile var framesRun = 0L
         private set
@@ -320,6 +352,7 @@ class EmuThread(
             val workStart = System.nanoTime()
             studioConnection.service(studioConnectionEnabled)
             if (autoSaveRequested) writeAutoState()
+            serviceWriteRequests()
             val pack = activePack
             if (pack !== inputPack) {
                 cursorNavigator?.cancel()

@@ -740,6 +740,12 @@ Java_com_khumam_gbaduo_emu_NativeCore_reset(JNIEnv* env, jobject thiz) {
     if (g.loaded) g.api.reset();
 }
 
+/* Writes the save the game made just now, without waiting for the next look at it. For a paused game, whose save is about to be copied. */
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_flushSave(JNIEnv* env, jobject thiz) {
+    if (g.loaded) flush_save(false);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_saveState(JNIEnv* env, jobject thiz, jstring path) {
     size_t size = gbaduo_state_size();

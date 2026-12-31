@@ -1351,6 +1351,12 @@ NATIVE(reset)(JNIEnv*, jobject) {
     boot();
 }
 
+/* Writes the save the game made just now, without waiting for the next look at it. For a paused game, whose save is about to be copied. */
+JNIEXPORT void JNICALL
+NATIVE(flushSave)(JNIEnv*, jobject) {
+    if (g.loaded) flush_save(false);
+}
+
 JNIEXPORT jboolean JNICALL
 NATIVE(saveState)(JNIEnv* env, jobject, jstring path) {
     size_t length = take_state();

@@ -65,6 +65,18 @@ A game has 999 slots, each with a picture of the game in the menu and when the s
 (`StatePictures.kt`; `state-<slot>.state.png` beside the state). Load state lists only the slots with something in them. Undo
 save state and Undo load state are in the menu while there is something to undo, until the game is left.
 
+## Transfer saves
+
+Transfer saves in a game's menu moves that game's save and all of its save states between this PC and a phone or tablet on the
+same Wi-Fi, either way (`Transfer.kt`; the rest is shared with the phone app, in `transfer/`). The Android device opens its own
+Transfer saves page, in a game's menu or in Settings, and waits there; the PC finds it. Nothing goes through the internet.
+
+It doesn't merge anything: the receiving side loses all it had of that game. A warning says so first, and a second one comes up
+when the newest save state that arrives is older than the one it replaces. The old files go only once all of the new ones have
+arrived whole. The game then starts again with them, and Playnite still counts it as running.
+
+Both devices need the same game file. PS1 save states only load in the emulator that made them, PCSX ReARMed or SwanStation.
+
 ## Rewind
 
 The rewind button pauses the game and shows pictures of the last moments, as in the phone app and Nintendo's classic game apps
