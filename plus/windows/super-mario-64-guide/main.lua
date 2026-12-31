@@ -11,7 +11,6 @@ local NONE = { src = "", w = "0px", h = "0px" }
 local HUD_X, HUD_COIN, HUD_STAR, FONT, WIDTHS = 0x4200, 0x4400, 0x4800, 0x77E8, 0x80331370
 local COURSES, ACTS = 0x10F68, 0x1192C
 local MISSABLE = "Submarine Jumps for Red Coins"
-local IDLE = 80 -- updates without a button or a tap (20 seconds) until the first page is back
 
 -- Only the game itself: in a hack with other courses the hints would be wrong.
 function probe()
@@ -206,7 +205,7 @@ local function missable(v, earned)
 end
 
 -- ================================================================== pages
-local state = { page = nil, focus = nil, from = 0, pick = nil, touched = -1000 }
+local state = { page = nil, focus = nil, from = 0, pick = nil }
 local shown = { count = 0, per = 1, inside = false, stars = {}, last = "" }
 
 local function capLine(v, x)
@@ -490,8 +489,7 @@ function update(ui)
   if not playing() then return { waiting = true, ready = false, warn = { show = false } } end
   local v = readSave()
   -- another place: back to its own page
-  if was.course ~= v.course or was.file ~= s16(FILE) then state = { from = 0, touched = -1000 } was = { course = v.course, file = s16(FILE), sub = was.sub, area = was.area } end
-  if tick - state.touched > IDLE and state.page ~= "map" and state.view ~= "map" then state = { from = 0, touched = -1000 } end
+  if was.course ~= v.course or was.file ~= s16(FILE) then state = { from = 0 } was = { course = v.course, file = s16(FILE), sub = was.sub, area = was.area } end
   shown.inside = v.course >= 1 and v.course <= 24
   shown.corner = ui.view ~= "screen"
   local out = { waiting = false, ready = true, warn = { show = false } }
@@ -510,7 +508,7 @@ end
 
 actions = {}
 -- a new number makes the program ask for the values again right away
-local function touch() state.touched = tick return { set = { n = tostring(tick) .. tostring(state.page) .. tostring(state.focus) .. state.from .. tostring(state.pick) .. tostring(state.view) .. tostring(state.mark) } } end
+local function touch() return { set = { n = tostring(tick) .. tostring(state.page) .. tostring(state.focus) .. state.from .. tostring(state.pick) .. tostring(state.view) .. tostring(state.mark) } } end
 function actions.focus(i) state.focus = tonumber(i) return touch() end
 function actions.pick(i) state.pick, state.view = tonumber(i), nil return touch() end
 function actions.tab(i)
