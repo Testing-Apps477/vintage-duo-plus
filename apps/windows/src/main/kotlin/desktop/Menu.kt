@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -46,6 +47,10 @@ open class MenuPage(
     val fields: List<MenuField> = emptyList(),
     /** What Delete, or X on a controller, does to a row. */
     val clear: ((Int) -> Unit)? = null,
+    /** What a right click on a row does. Delete and X do it too on a page without [clear]. */
+    val more: ((Int) -> Unit)? = null,
+    /** What Y on a controller does to a row. */
+    val star: ((Int) -> Unit)? = null,
 ) {
     /** The row the arrow keys or the controller are on. The fields are above the rows: the last one is -1. */
     var row by mutableStateOf(if (fields.isNotEmpty()) -fields.size else focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
@@ -54,6 +59,8 @@ open class MenuPage(
     var typing by mutableStateOf<Typing?>(null)
 
     fun move(by: Int) { if (rows.size + fields.size > 0) row = (row + fields.size + by).mod(rows.size + fields.size) - fields.size }
+    /** Delete, or X on a controller. */
+    fun clearOrMore() { (clear ?: more)?.invoke(row) }
     /** Left and right. */
     open fun side(by: Int) {}
 
@@ -72,7 +79,7 @@ open class MenuPage(
             Key.PageUp -> page(-1)
             Key.PageDown -> page(1)
             Key.Enter -> pick()
-            Key.Delete -> { if (fields.isNotEmpty()) return false; clear?.invoke(row) }
+            Key.Delete -> { if (fields.isNotEmpty()) return false; clearOrMore() }
             Key.Escape -> if (typing != null) typing = null else back()
             else -> return false
         }
@@ -90,7 +97,8 @@ open class MenuPage(
             new and Pad.LEFT_BUTTON != 0 -> page(-1)
             new and Pad.RIGHT_BUTTON != 0 -> page(1)
             new and Pad.A != 0 -> if (row < 0) type(row + fields.size) else pick()
-            new and Pad.X != 0 -> clear?.invoke(row)
+            new and Pad.X != 0 -> clearOrMore()
+            new and Pad.Y != 0 -> star?.invoke(row)
             new and Pad.B != 0 -> back()
         }
     }
@@ -137,7 +145,8 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
             val rows: @Composable (Modifier) -> Unit = { modifier -> LazyColumn(modifier, state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(page.rows) { i, (text, action) ->
                     // Windows draws ▶ as a colored picture.
-                    PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { if (LastUsed.now == LastUsed.MOUSE) page.row = i }, lightUp = false,
+                    PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { if (LastUsed.now == LastUsed.MOUSE) page.row = i }
+                        .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed) page.more?.invoke(i) }, lightUp = false,
                         fill = if (i == page.row) Look.theme.yellow else Look.theme.whiteSoft, align = Alignment.CenterStart, onClick = action)
                 }
             } }
