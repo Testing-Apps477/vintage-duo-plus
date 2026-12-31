@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Transfer saves: hears another device's search on the Wi-Fi while its page is open. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
     <!-- Only for Settings > About > Check for updates, which hands the downloaded APK to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -100,6 +103,8 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
         <activity android:name=".settings.SaveFolderActivity" android:exported="false" />
+        <activity android:name=".transfer.TransferActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden" />
         <activity android:name=".settings.ControllerActivity" android:exported="false" />
         <activity android:name=".settings.AppearanceActivity" android:exported="false" />
         <activity android:name=".settings.QuickMenuSettingsActivity" android:exported="false" />

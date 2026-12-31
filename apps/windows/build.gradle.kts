@@ -33,6 +33,7 @@ val shared = listOf(
     "cheats/{CheatList,CheatSession,ChtFile,RetroArchCheats}.kt",
     "achievements/{AchievementPopupStyle,AchievementRules,AchievementSets,HardcoreMode,RaNative,RetroAchievements,SetCompleteSound,UnlockSound}.kt",
     "library/TexturePackFiles.kt",
+    "transfer/{TransferSaves,TransferLink,TransferWords}.kt",
     "library/{GameTitle,RomArchive,RomHeader,RomIndex}.kt",
     "library/artwork/{SteamGridDb,UrlHttp}.kt",
     "library/ui/AppTheme.kt",

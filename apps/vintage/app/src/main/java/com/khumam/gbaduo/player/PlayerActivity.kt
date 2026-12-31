@@ -338,6 +338,10 @@ class PlayerActivity : Activity() {
      * goes into the save file first, and a newer save file goes onto the memory stick after.
      */
     private fun takeInSaves(mirror: SaveMirror?, source: GameSource) {
+        // After a transfer that is still replacing them; and for one that was cut off half-way, the saves from before it.
+        synchronized(com.khumam.gbaduo.transfer.PlayingGame) {
+            com.khumam.gbaduo.transfer.SaveFiles(source.storage.dir, com.khumam.gbaduo.transfer.PhoneLayout(source.header.platform == Platform.PSX)).recover()
+        }
         val psp = source.disc?.pspSaves
         runCatching { psp?.pack() }.onFailure { android.util.Log.w("PSPStartup", "saves not packed", it) }
         mirror?.syncIn()
@@ -512,6 +516,7 @@ class PlayerActivity : Activity() {
             if (BuildConfig.SINGLE_SCREEN) audioOut.release()
         }
         emu.start()
+        playing = Playing(emu, header.platform.id, crc32).also { com.khumam.gbaduo.transfer.PlayingGame.now = it }
         perfOverlay = PerfOverlayView(findViewById(android.R.id.content) as android.widget.FrameLayout, PerfOverlaySettings.default(this)) { emu.framesRun }
             .also { it.attach() }
         // SS draws its own touch controls around the picture.
@@ -530,6 +535,32 @@ class PlayerActivity : Activity() {
         // emulation session before onCreate starts another ROM.
         if (!sameRom) recreate()
     }
+
+    /** This game, for a transfer of its saves (see TransferActivity, which is then in front). */
+    private inner class Playing(private val emu: EmuThread, override val platform: String, override val crc32: Long) : com.khumam.gbaduo.transfer.PlayingGame {
+        override fun writeSaves() {
+            if (!emu.writeSaves(20)) throw com.khumam.gbaduo.transfer.TransferProblem("The open game didn't write its save. Close it and try again.")
+        }
+
+        override fun closeFor(action: () -> Unit) {
+            startAgain = true
+            try {
+                synchronized(com.khumam.gbaduo.transfer.PlayingGame) {
+                    emu.shutdownUnsaved()
+                    emu.join(20_000)
+                    if (emu.isAlive) throw com.khumam.gbaduo.transfer.TransferProblem("The open game couldn't be closed, so nothing was replaced. Close it and try again.")
+                    action()
+                }
+            } finally {
+                runOnUiThread { if (resumed && startAgain && !isDestroyed) { startAgain = false; recreate() } }
+            }
+        }
+    }
+
+    private var playing: Playing? = null
+
+    /** A transfer closed the game to replace its saves: it starts again with them once this is in front. */
+    @Volatile private var startAgain = false
 
     /** Settings > Controller > Touch controller: the on-screen GBA buttons, just above the game picture. */
     private fun addTouchController(gameView: GameView) {
@@ -647,6 +678,10 @@ class PlayerActivity : Activity() {
                         smoothing = Pair({ smoothingLabel() }, { done: () -> Unit -> showSmoothingMenu(done) }),
                         sixtyFps = if (Console.current != Console.N64) null
                             else Pair({ sixtyFpsLabel() }, { done: () -> Unit -> toggleSixtyFps(done) }),
+                        onTransfer = {
+                            startActivity(com.khumam.gbaduo.transfer.TransferActivity.intent(this@PlayerActivity,
+                                com.khumam.gbaduo.transfer.TransferGame(header.platform.id, crc32, header.title, header.gameCode)))
+                        },
                     )
                     singleScreen?.gameLoaded()
                     val notes = PlayerNotes(findViewById(android.R.id.content) as android.widget.FrameLayout).also { playerNotes = it }
@@ -1446,6 +1481,11 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (startAgain) {
+            startAgain = false
+            recreate()
+            return
+        }
         resumed = true
         resumedAtMs = SystemClock.elapsedRealtime()
         if (::emu.isInitialized) emu.paused = quickMenu?.isShowing == true || companionOverlay?.isShowing == true || rewindScreen?.isShowing == true
@@ -1496,6 +1536,7 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (com.khumam.gbaduo.transfer.PlayingGame.now === playing) com.khumam.gbaduo.transfer.PlayingGame.now = null
         singleScreenActions?.close()
         startupTasks?.close()
         singleScreen?.close()

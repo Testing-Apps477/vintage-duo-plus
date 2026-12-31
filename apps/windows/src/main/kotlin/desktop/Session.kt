@@ -492,6 +492,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         // Only while there is something to undo.
         if (free && emulator.canUndoSave && show(QuickMenuItem.UNDO_SAVE)) add("Undo save state" to ::undoSave)
         if (free && emulator.canUndoLoad && show(QuickMenuItem.UNDO_LOAD)) add("Undo load state" to ::undoLoad)
+        if (show(QuickMenuItem.TRANSFER)) add("Transfer saves" to { transfer.show() })
         if (free && rewindSettings.enabled && rewindSettings.screen && show(QuickMenuItem.REWIND)) add("Rewind" to { close(); openRewind() })
         if (isDs && show(QuickMenuItem.SCREEN_LAYOUT)) add("DS screens: ${dsLayout.label.lowercase()}" to ::openScreens)
         if (show(QuickMenuItem.PERFORMANCE)) when (console) {
@@ -519,6 +520,11 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (show(QuickMenuItem.RESTART)) add("Restart game" to { emulator.restart(); close() })
         add("Exit game" to { onQuit() })
     }, back = ::close))
+
+    private val transfer = TransferPages(game, emulator, { menu }, ::open, ::openMain, ::picture) { note -> startAgain = note; onQuit() }
+    /** Set when the game's saves were replaced: it is to start again, and says this. */
+    var startAgain: String? = null
+        private set
 
     private fun openCheats(back: () -> Unit) = CheatsMenu(game, emulator.cheatStore, emulator.cheats, ::open, ::say, back).show()
 
@@ -592,7 +598,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
 
     /** Only what there is to load. */
     private fun openLoad() {
-        val special = listOf(Emulator.AUTO to "Where you last left it", Emulator.BEFORE_PACK to "Before pack changes").filter { emulator.stateTime(it.first) > 0 }
+        val special = listOf(Emulator.AUTO to "Where you last left it", Emulator.TOUCH to "Phone's quick save", Emulator.BEFORE_PACK to "Before pack changes").filter { emulator.stateTime(it.first) > 0 }
         val used = emulator.usedSlots().filterKeys { it in 1..SLOTS }.toSortedMap()
         val slots = special.map { (id, label) -> Triple(id, slotLabel(label, emulator.stateTime(id)), label.lowercase()) } +
             used.map { (slot, time) -> Triple("$slot", slotLabel("Slot $slot", time), "slot $slot") }

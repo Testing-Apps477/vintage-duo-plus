@@ -39,6 +39,8 @@ class QuickMenu(
     private val smoothing: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
     /** N64: the 60 fps row's label now, and what picking it does (switches it, or says how to get it; calls back when done). */
     private val sixtyFps: Pair<() -> String, ((() -> Unit) -> Unit)>? = null,
+    /** Opens the page that copies this game's saves from and to another device; the game goes on when the player is back. */
+    private val onTransfer: (() -> Unit)? = null,
 ) {
     private var ffSpeed = FastForwardSpeed.get(context)
     private var gameSpeed = GameSpeed.get(context)
@@ -72,6 +74,7 @@ class QuickMenu(
                 if (on(QuickMenuItem.FF_SPEED)) add(context.getString(R.string.ff_speed, ffSpeed) to ::showFfSpeedPicker)
                 if (onCheats != null && on(QuickMenuItem.CHEATS)) add("Cheats" to ::openCheatsFromMenu)
             }
+            if (on(QuickMenuItem.TRANSFER)) onTransfer?.let { add(QuickMenuItem.TRANSFER.label to it) }
             // A PS1 game on more than one disc: swap like opening the lid on the console.
             val discs = if (com.khumam.gbaduo.emu.Console.current == com.khumam.gbaduo.emu.Console.PSX)
                 com.khumam.gbaduo.emu.NativeCore.discCount() else 0

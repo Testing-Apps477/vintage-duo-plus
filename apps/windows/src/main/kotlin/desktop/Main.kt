@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.system.exitProcess
 
 /**
  * With no arguments the library; with a ROM's path that game, and `--fullscreen` to fill the screen with it: what
@@ -45,7 +46,8 @@ fun main(args: Array<String>) {
     val told = AutoHdr.prepare()
     AppFiles.showRewindPictures()
     val rom = args.firstOrNull { !it.startsWith("--") }
-    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args) else library(told)
+    if (rom != null) play(File(rom), fullscreen = "--fullscreen" in args || KeptWindow.gamesFullscreen && "--window" !in args,
+        note = args.firstOrNull { it.startsWith(NOTE) }?.removePrefix(NOTE)) else library(told)
 }
 
 private val icon by lazy {
@@ -198,17 +200,20 @@ private fun library(fullscreen: Boolean, notice: String?) = application {
 private fun isFullscreenKey(event: KeyEvent) =
     event.type == KeyEventType.KeyDown && (event.key == Key.F11 || event.key == Key.Enter && event.isAltPressed)
 
-private fun launchPlayer(rom: File, fullscreen: Boolean) {
+/** Something for the game's window to say as it opens. */
+private const val NOTE = "--note="
+
+private fun launchPlayer(rom: File, fullscreen: Boolean, vararg more: String): Process {
     // Installed, the program starts itself again; from the sources, the same Java does.
     val installed = System.getProperty("jpackage.app-path")
     val command = if (installed != null) listOf(installed) else listOf(
         File(System.getProperty("java.home"), "bin/java").path,
         "-Djava.library.path=" + System.getProperty("java.library.path"),
         "-cp", System.getProperty("java.class.path"), "desktop.MainKt")
-    ProcessBuilder(command + listOfNotNull("--fullscreen".takeIf { fullscreen }, rom.absolutePath)).inheritIO().start()
+    return ProcessBuilder(command + listOfNotNull("--fullscreen".takeIf { fullscreen }, rom.absolutePath) + more).inheritIO().start()
 }
 
-private fun play(rom: File, fullscreen: Boolean) {
+private fun play(rom: File, fullscreen: Boolean, note: String?) {
     val game = runCatching { Library.read(rom) }.getOrNull() ?: run {
         val dialog = JOptionPane("This game can't be played here:\n$rom", JOptionPane.ERROR_MESSAGE).createDialog("Vintage Duo Plus")
         Pad.watch({ }) { if (it.pressed != 0) dialog.dispose() }
@@ -217,7 +222,8 @@ private fun play(rom: File, fullscreen: Boolean) {
     }
     Packs.installOwn()
     Emulator.prepare(game)
-    application {
+    var played: Session? = null
+    application(exitProcessOnExit = false) {
         val session = remember {
             val pack = game.pack()
             // A guide is over the game, and a second display leaves the window to the game alone.
@@ -231,7 +237,7 @@ private fun play(rom: File, fullscreen: Boolean) {
                 beside -> KeptWindow("player.wide", DpSize(1240.dp, 610.dp), fullscreen)
                 else -> KeptWindow("player", DpSize(880.dp, 700.dp), fullscreen)
             }
-            Session(game, pack, window).also { it.start() }
+            Session(game, pack, window).also { played = it; it.start(); if (note != null) it.say(note) }
         }
         LaunchedEffect(Unit) { while (true) { delay(500); session.tick() } }
         DisposableEffect(Unit) {
@@ -259,4 +265,11 @@ private fun play(rom: File, fullscreen: Boolean) {
             }
         }
     }
+    // With its saves replaced, the game starts again in a process of its own. This one waits for it: Playnite and other
+    // launchers take the game for over when the program they started ends.
+    played?.startAgain?.let { said ->
+        Pad.wanted = false
+        runCatching { launchPlayer(rom, played!!.fullscreen, *listOfNotNull("--window".takeIf { !played!!.fullscreen }, NOTE + said).toTypedArray()).waitFor() }
+    }
+    exitProcess(0)
 }
