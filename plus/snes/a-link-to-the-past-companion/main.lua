@@ -902,17 +902,6 @@ local function warning(v, at, list)
   return nil
 end
 
--- ------------------------------------------------------------------ idle: back to MAP after 20 seconds
-local IDLE_TICKS = 20 * 4
-local idle, lastKey = 0, nil
-local function uiKey(ui)
-  local t = {}
-  for _, k in ipairs({ "page", "pin", "mapView", "dun", "dFloor", "dRoom", "cTab", "qTab", "qOpen", "hOpen", "hbPick", "hb1", "hb2", "mapZoomL", "mapZoomD" }) do
-    t[#t + 1] = tostring(ui[k])
-  end
-  return table.concat(t, "|")
-end
-
 -- ------------------------------------------------------------------ update
 function update(ui)
   ui = ui or {}
@@ -945,13 +934,6 @@ function update(ui)
   -- a warning before a point of no return, over any page
   local w = warning(v, at, missables(v, at))
   out.warn = w and { show = true, id = w.id, title = w.title, text = w.text } or { show = false }
-  -- 20 seconds without a tap anywhere but MAP: back to MAP
-  local key = uiKey(ui)
-  if key ~= lastKey then idle, lastKey = 0, key else idle = idle + 1 end
-  if idle >= IDLE_TICKS and (page ~= "map" or ui.hbPick == "1") then
-    idle = 0
-    out.ui = { set = { hbPick = "", qOpen = "", hOpen = "" }, navigate = "map" }
-  end
   return out
 end
 

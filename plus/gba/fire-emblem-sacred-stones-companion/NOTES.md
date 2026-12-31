@@ -26,8 +26,8 @@ pale cyan numbers, the green chapter banner and "< Personal data > 1/3" page hea
 | QUEST | **Chapter 1/4**: the chapter banner, objective, turn, funds, time, and this chapter's missable achievements with their status (tap one for how to get it). **Chapter notes 2/4**: the guide's notes for the chapter (tap a line to show it), then what the live map shows (drops, steals, villages, chests, doors, shops, green units, enemies under fog). **Story 3/4**: the chapter now, what's next, and the route's chapters (done ones folded). **Missables 4/4**: every missable achievement, this chapter first. |
 | gear | Game changes, danger zone, UNIT follows the cursor. |
 
-**Main screen: UNIT.** After 20 seconds with no tap (the UI state unchanged for 80 updates at 4 a second) on any other
-page, the companion goes back to UNIT, on the page UNIT was last left on.
+**Main screen: UNIT.** The companion stays on the page you left open. With "UNIT follows the cursor" on, moving the
+game's cursor onto another unit opens UNIT.
 
 **Warning bar** over every page. Red: a lord (Eirika or Ephraim) is picked and the cursor is on a throne (`0x1F`) or
 gate (`0x0B`, `0x23`) tile in a seize chapter while this chapter's missables are still open. Yellow: the game's cursor is

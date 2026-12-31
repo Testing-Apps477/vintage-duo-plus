@@ -4,7 +4,7 @@ The Legend of Zelda: Ocarina of Time (N64, USA 1.0, CRC32 CD16C529). Needs an ap
 show "Update the app").
 
 ## Pages
-- **MAP** (main screen: the pack returns here after 20 seconds without a tap). WORLD: the game's own world map with one
+- **MAP** (main screen). WORLD: the game's own world map with one
   marker per kind in each area; below, the area Link is in from above (secrets circled in red, open spots in dashed
   white, Skulltulas as tokens) and its card. Tap a marker to pin it, tap it again or CLEAR to follow Link. DUNGEON: each
   floor with its chests, keys and Skulltulas (faded once taken); tap one for how to get to it.

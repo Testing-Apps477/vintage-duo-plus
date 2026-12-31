@@ -508,25 +508,11 @@ local function missables(st, map)
   return list, risky, warn
 end
 
--- ---- Idle: back to the Party page after 20 seconds without a tap ----------------------------------------
-local IDLE_TICKS = 20 * 4 -- tickHz is 4
-local idle, lastUi = 0, nil
 local dismissed = {}
 
 function actions.dismiss(id)
   dismissed[tostring(id)] = true
-  idle = 0
   return nil
-end
-
-function actions.touch()
-  idle = 0
-  return nil
-end
-
-local function uiKey(ui)
-  return table.concat({ tostring(ui.page), tostring(ui.selected), tostring(ui.picking), tostring(ui.pick),
-    tostring(ui.questMiss), tostring(ui.chapter), tostring(ui.item) }, "|")
 end
 
 local TABS = {
@@ -550,8 +536,6 @@ function update(ui)
   end
 
   local page = ui.page or "party"
-  local key = uiKey(ui)
-  if key ~= lastUi then idle, lastUi = 0, key else idle = idle + 1 end
 
   local map = u16(MAP_NUMBER)
   local st = story(party)
@@ -667,12 +651,6 @@ function update(ui)
     out.miss = missList
     out.questMiss = ui.questMiss == true or ui.questMiss == "true" or ui.questMiss == 1
     out.questObj = not out.questMiss
-  end
-
-  -- 20 seconds on another page without a tap: back to Party (the main screen).
-  if idle >= IDLE_TICKS and page ~= "party" then
-    idle = 0
-    out.ui = { set = { picking = "", pick = "", chapter = "" }, navigate = "party" }
   end
   return out
 end

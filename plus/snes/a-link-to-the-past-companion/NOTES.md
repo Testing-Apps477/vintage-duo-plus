@@ -3,7 +3,7 @@
 The Legend of Zelda: A Link to the Past (SNES, USA, CRC32 777AAC2F).
 
 ## Pages
-- **MAP** (main screen: the pack returns here after 20 seconds without a tap). Both world maps on top; the Dark
+- **MAP** (main screen). Both world maps on top; the Dark
   World stays veiled until you get there. Below: the screen you're on with secrets circled in red (dashed white for
   open spots), and its card. Tap a marker to pin it, tap it again or CLEAR to follow Link. DUNGEON shows the
   game-style dungeon map: floors on the left (Link's head on your floor, a skull on the boss floor, a dot where

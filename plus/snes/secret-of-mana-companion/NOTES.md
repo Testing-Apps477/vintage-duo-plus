@@ -71,8 +71,7 @@ icons are original 16 x 16 pixel art drawn by `art/ui.py`. The font is
 
 The location (map name, or the boss when the party is in a boss arena) and money sit on top of every page,
 with five ring tabs: **Party** (tap a hero for their page), **Gear**, **Weapons**, **Items**, **Quest**. Party is the
-main screen: after 20 seconds without a tap on any other page the pack goes back to it (main.lua counts ticks, 80 at
-`tickHz` 4, and starts again whenever the UI state changes or an action runs).
+main screen. The pack stays on the page you left open.
 
 - **Equip** (from a hero's page): the pieces you own for one slot, with defense and who wears each.
 

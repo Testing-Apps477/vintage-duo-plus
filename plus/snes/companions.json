@@ -5,11 +5,11 @@
       "id": "donkey-kong-country-2-companion",
       "title": "Donkey Kong Country 2 Companion",
       "description": "Donkey Kong Country 2 in the game's map style: each world's levels, hints for KONG letters, bonuses and DK coins, and the missable achievement.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.1.0.zip",
-      "sha256": "d6888904570ea139f3721c5748342122e2bf55db20d918d66076a7fbedeae2de",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/donkey-kong-country-2-companion-1.1.1.zip",
+      "sha256": "5b3062cda47991ffb577fcab29c25285aac638daef638d0c01c592b992124ae3",
       "games": [
         {
           "title": "Donkey Kong Country 2",
@@ -27,11 +27,11 @@
       "id": "secret-of-mana-companion",
       "title": "Secret of Mana Companion",
       "description": "Secret of Mana in the game's own menu style: party, gear, weapons, items, a quest guide and missable achievements, with optional game changes.",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.3.0.zip",
-      "sha256": "cbdfc7504a1262164c6d12dbff96b54f8073026998468375e0cfbdfe08aa14b4",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/secret-of-mana-companion-1.3.1.zip",
+      "sha256": "5f65fbdfb4c00608786427d4aa9aa64cd56af882f48a3da3873046d59aad5549",
       "games": [
         {
           "title": "Secret of Mana",
@@ -68,11 +68,11 @@
       "id": "a-link-to-the-past-companion",
       "title": "A Link to the Past Companion",
       "description": "A Link to the Past in the game's own menu style over scenery that follows Link: both world maps, dungeon floors and chests, what you can do now, the item window, the quest and missable achievements, with optional item equipping.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "BlazeRunner2019",
       "official": false,
-      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/a-link-to-the-past-companion-1.0.0.zip",
-      "sha256": "6798c25ef141d587d8bbc50a82b3e0c45990b2298a15f734cbc8766aabd9fc10",
+      "download": "https://raw.githubusercontent.com/Testing-Apps477/vintage-duo-plus/refs/heads/main/plus/snes/a-link-to-the-past-companion-1.0.1.zip",
+      "sha256": "a681683e994a73c10af58f6df9dc37e4a0c28686a4b3fa5d3270ebbc1b824086",
       "games": [
         {
           "title": "The Legend of Zelda: A Link to the Past",

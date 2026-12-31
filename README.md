@@ -15,15 +15,15 @@ lives in [`apps/`](apps/).
 | Pack | Platform | Version | Games |
 |---|---|---|---|
 | [Fire Emblem: Blazing Blade Companion](plus/gba/) | GBA | 1.2.0 | Fire Emblem (USA `AE7E`, Europe `AE7Y`) |
-| [Fire Emblem: The Sacred Stones Companion](plus/gba/) | GBA | 1.0.0 | Fire Emblem: The Sacred Stones (USA `BE8E`, Europe `BE8P`) |
-| [Secret of Mana Companion](plus/snes/) | SNES | 1.3.0 | Secret of Mana (USA, USA Virtual Console) |
+| [Fire Emblem: The Sacred Stones Companion](plus/gba/) | GBA | 1.0.1 | Fire Emblem: The Sacred Stones (USA `BE8E`, Europe `BE8P`) |
+| [Secret of Mana Companion](plus/snes/) | SNES | 1.3.1 | Secret of Mana (USA, USA Virtual Console) |
 | [Super Metroid Companion](plus/snes/) | SNES | 1.1.0 | Super Metroid (Japan/USA, Virtual Console/Classic Mini/Switch Online) |
-| [A Link to the Past Companion](plus/snes/) | SNES | 1.0.0 | The Legend of Zelda: A Link to the Past (USA) |
-| [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.0 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
+| [A Link to the Past Companion](plus/snes/) | SNES | 1.0.1 | The Legend of Zelda: A Link to the Past (USA) |
+| [Donkey Kong Country 2 Companion](plus/snes/) | SNES | 1.1.1 | Donkey Kong Country 2 (USA 1.0 and Rev 1, Virtual Console, Switch Online) |
 | [The Legend of Zelda Companion](plus/nes/) | NES | 0.1.0 | The Legend of Zelda (USA Rev 1) |
 | [Zelda II: The Adventure of Link Companion](plus/nes/) | NES | 0.1.0 | Zelda II: The Adventure of Link (USA) |
-| [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.1 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
-| [Ocarina of Time guide](plus/windows/ocarina-of-time-guide/) (Windows) | N64 | 1.0.1 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
+| [Ocarina of Time Companion](plus/n64/) | N64 | 1.0.2 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
+| [Ocarina of Time guide](plus/windows/ocarina-of-time-guide/) (Windows) | N64 | 1.0.2 | The Legend of Zelda: Ocarina of Time (USA 1.0) |
 | [New Super Mario Bros. Star Coin Guide](plus/nds/) | DS | 1.1.0 | New Super Mario Bros. (USA, Europe, Japan, Korea) |
 
 PS1 and PSP have no packs yet; their pack lists are ready in [`plus/ps1/`](plus/ps1/) and [`plus/psp/`](plus/psp/).
