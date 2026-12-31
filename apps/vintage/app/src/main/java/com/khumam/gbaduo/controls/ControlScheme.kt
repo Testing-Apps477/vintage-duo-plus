@@ -36,8 +36,11 @@ sealed interface Target {
     data class Action(val action: HotkeyAction) : Target
 }
 
-/** A key that changed owner as a side effect of an assignment. [keyCode] 0 means the owner was cleared instead. */
-data class Moved(val keyCode: Int, val to: Target)
+/**
+ * A key that changed owner as a side effect of an assignment. [keyCode] 0 means the owner was cleared instead; [taken]
+ * that [keyCode] was one of several the owner has, and it keeps the others.
+ */
+data class Moved(val keyCode: Int, val to: Target, val taken: Boolean = false)
 
 enum class Refusal { BACK_KEY, IS_HOTKEY_BUTTON, WOULD_LEAVE_BUTTON_EMPTY, NEEDS_HOTKEY_BUTTON }
 
@@ -54,7 +57,10 @@ sealed interface Change {
  * while the hotkey button is held, so they may reuse any key except the hotkey button.
  * Back is not part of the scheme: it always opens the quick menu.
  *
+ * A game button can be on several keys at once, and any of them presses it.
+ *
  * @param buttons `GbaKeys` bit → key code.
+ * @param more the keys a game button has besides its one in [buttons]. No key is in both, or in here twice.
  * @param actions an action that's missing is unassigned.
  */
 data class ControlScheme(
@@ -62,8 +68,22 @@ data class ControlScheme(
     val hotkeyButton: Int?,
     val actions: Map<HotkeyAction, Binding>,
     val ffMode: FastForwardMode,
+    val more: Map<Int, List<Int>> = emptyMap(),
 ) {
-    fun gameBitFor(keyCode: Int): Int? = buttons.entries.firstOrNull { it.value == keyCode }?.key
+    fun gameBitFor(keyCode: Int): Int? =
+        (buttons.entries.firstOrNull { it.value == keyCode } ?: more.entries.firstOrNull { keyCode in it.value })?.key
+
+    /** Every key [bit] is on, the one in [buttons] first. */
+    fun keysFor(bit: Int): List<Int> = listOfNotNull(buttons[bit]) + more[bit].orEmpty()
+
+    private val gameKeys: Set<Int> get() = buttons.values.toSet() + more.values.flatten()
+
+    /** Without [keyCode] on [bit], or null when that is the only key it has. */
+    private fun dropKey(bit: Int, keyCode: Int): ControlScheme? {
+        val left = keysFor(bit) - keyCode
+        if (left.isEmpty()) return null
+        return copy(buttons = buttons + (bit to left.first()), more = if (left.size == 1) more - bit else more + (bit to left.drop(1)))
+    }
 
     fun singleActionFor(keyCode: Int): HotkeyAction? =
         actions.entries.firstOrNull { (it.value as? Binding.Single)?.keyCode == keyCode }?.key
@@ -71,11 +91,21 @@ data class ControlScheme(
     fun hotkeyActionFor(keyCode: Int): HotkeyAction? =
         actions.entries.firstOrNull { (it.value as? Binding.WithHotkey)?.keyCode == keyCode }?.key
 
+    /** Puts [bit] on [keyCode] alone: other keys it had are free again. */
     fun assignButton(bit: Int, keyCode: Int): Change {
         if (keyCode == KeyEvent.KEYCODE_BACK) return Change.Refused(Refusal.BACK_KEY)
         val previous = buttons[bit] ?: return Change.Done(this, null)
+        if (bit in more) {
+            // One of its own: the others go. Another: that takes the place of the first.
+            val alone = copy(more = more - bit)
+            return if (keyCode in keysFor(bit)) Change.Done(alone.copy(buttons = buttons + (bit to keyCode)), null) else alone.assignButton(bit, keyCode)
+        }
         if (previous == keyCode) return Change.Done(this, null)
         gameBitFor(keyCode)?.let { other ->
+            if (keyCode in more[other].orEmpty()) {
+                val next = dropKey(other, keyCode)!!
+                return Change.Done(next.copy(buttons = next.buttons + (bit to keyCode)), Moved(keyCode, Target.Button(other), taken = true))
+            }
             val next = copy(buttons = buttons + (bit to keyCode) + (other to previous))
             return Change.Done(next, Moved(previous, Target.Button(other)))
         }
@@ -84,6 +114,24 @@ data class ControlScheme(
             return Change.Done(next, Moved(previous, Target.Action(action)))
         }
         return Change.Done(copy(buttons = buttons + (bit to keyCode)), null)
+    }
+
+    /**
+     * Puts [bit] on [keyCode] too, next to the keys it has. The key is taken from a hotkey action, or from a game button
+     * that has others; a game button's only key is refused.
+     */
+    fun addButton(bit: Int, keyCode: Int): Change {
+        if (keyCode == KeyEvent.KEYCODE_BACK) return Change.Refused(Refusal.BACK_KEY)
+        if (bit !in buttons || keyCode in keysFor(bit)) return Change.Done(this, null)
+        fun ControlScheme.plus() = copy(more = more + (bit to more[bit].orEmpty() + keyCode))
+        gameBitFor(keyCode)?.let { other ->
+            val next = dropKey(other, keyCode) ?: return Change.Refused(Refusal.WOULD_LEAVE_BUTTON_EMPTY)
+            return Change.Done(next.plus(), Moved(keyCode, Target.Button(other), taken = true))
+        }
+        singleActionFor(keyCode)?.let { action ->
+            return Change.Done(copy(actions = actions - action).plus(), Moved(0, Target.Action(action)))
+        }
+        return Change.Done(plus(), null)
     }
 
     /**
@@ -107,6 +155,7 @@ data class ControlScheme(
 
         if (binding is Binding.Single) {
             gameBitFor(key)?.let { bit ->
+                dropKey(bit, key)?.let { return Change.Done(it.copy(actions = actions + (action to binding)), Moved(key, Target.Button(bit), taken = true)) }
                 val give = (previous as? Binding.Single)?.keyCode ?: return Change.Refused(Refusal.WOULD_LEAVE_BUTTON_EMPTY)
                 val next = copy(buttons = buttons + (bit to give), actions = actions + (action to binding))
                 return Change.Done(next, Moved(give, Target.Button(bit)))
@@ -149,13 +198,13 @@ data class ControlScheme(
     fun withDefaultButtons(console: com.khumam.gbaduo.emu.Console? = null): ControlScheme {
         val base = console?.let { defaultFor(it) } ?: DEFAULT
         val keys = base.buttons.values.toSet()
-        return copy(buttons = base.buttons, actions = actions.filterValues { !(it is Binding.Single && it.keyCode in keys) })
+        return copy(buttons = base.buttons, more = emptyMap(), actions = actions.filterValues { !(it is Binding.Single && it.keyCode in keys) })
     }
 
     /** The default hotkey button (none), actions and fast-forward mode. A default on a key a game button uses stays unassigned. */
     fun withDefaultHotkeys(console: com.khumam.gbaduo.emu.Console? = null): ControlScheme {
         val base = console?.let { defaultFor(it) } ?: DEFAULT
-        val used = buttons.values.toSet()
+        val used = gameKeys
         return copy(
             hotkeyButton = null,
             ffMode = base.ffMode,
@@ -165,7 +214,7 @@ data class ControlScheme(
 
     /** Only the game buttons [console] has (the GBA has no X or Y), so the rest of the pad is free for hotkeys. */
     fun onlyButtonsOf(console: com.khumam.gbaduo.emu.Console): ControlScheme =
-        copy(buttons = buttons.filterKeys { it and console.keyMask != 0 })
+        copy(buttons = buttons.filterKeys { it and console.keyMask != 0 }, more = more.filterKeys { it and console.keyMask != 0 })
 
     /** The game buttons a settings page lists, in order: the usual ones this scheme has, then the PS1's L2 and R2 (the N64's Z), and the N64's C-down and C-right. */
     val listedButtons: List<Int>
@@ -188,12 +237,14 @@ data class ControlScheme(
         if (extra.isEmpty()) return this
         val taken = extra.values.toSet()
         val spare = ArrayDeque(listOf(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)
-            .filter { key -> key !in buttons.values && actions.values.none { it is Binding.Single && it.keyCode == key } })
+            .filter { key -> key !in gameKeys && actions.values.none { it is Binding.Single && it.keyCode == key } })
         val moved = actions.mapNotNull { (action, binding) ->
             if (binding !is Binding.Single || binding.keyCode !in taken) action to binding
             else spare.removeFirstOrNull()?.let { action to Binding.Single(it) }
         }.toMap()
-        return copy(buttons = buttons + extra, actions = moved)
+        // A key another button only has besides its own goes to the one just this console has.
+        val others = more.mapValues { (_, keys) -> keys - taken }.filterValues { it.isNotEmpty() }
+        return copy(buttons = buttons + extra, actions = moved, more = others)
     }
 
     companion object {

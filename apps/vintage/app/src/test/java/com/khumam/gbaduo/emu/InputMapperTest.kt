@@ -26,6 +26,24 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class InputMapperTest {
+    @Test fun aButtonOnSeveralKeysIsHeldUntilTheLastIsReleased() {
+        val scheme = (ControlScheme.DEFAULT.addButton(GbaKeys.L, KEYCODE_BUTTON_R2) as Change.Done).scheme
+        val mapper = InputMapper(scheme)
+        mapper.onKey(KEYCODE_BUTTON_R2, true)
+        assertEquals(GbaKeys.L, mapper.keys())
+        mapper.onKey(KEYCODE_BUTTON_L1, true)
+        mapper.onKey(KEYCODE_BUTTON_R2, false)
+        assertEquals(GbaKeys.L, mapper.keys())
+        mapper.onKey(KEYCODE_BUTTON_L1, false)
+        assertEquals(0, mapper.keys())
+        // Letting go of everything forgets the keys too.
+        mapper.onKey(KEYCODE_BUTTON_L1, true)
+        mapper.releaseAll()
+        mapper.onKey(KEYCODE_BUTTON_R2, true)
+        mapper.onKey(KEYCODE_BUTTON_R2, false)
+        assertEquals(0, mapper.keys())
+    }
+
     @Test fun rewindLastsWhileItsButtonIsHeld() {
         val scheme = (ControlScheme.DEFAULT.assignAction(HotkeyAction.REWIND, Binding.Single(KEYCODE_BUTTON_X)) as Change.Done).scheme
         var now = 0L

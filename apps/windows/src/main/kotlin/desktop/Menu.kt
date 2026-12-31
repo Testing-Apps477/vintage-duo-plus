@@ -46,6 +46,8 @@ open class MenuPage(
     val fields: List<MenuField> = emptyList(),
     /** What Delete, or X on a controller, does to a row. */
     val clear: ((Int) -> Unit)? = null,
+    /** What Insert, or Y on a controller, does to a row. */
+    val add: ((Int) -> Unit)? = null,
 ) {
     /** The row the arrow keys or the controller are on. The fields are above the rows: the last one is -1. */
     var row by mutableStateOf(if (fields.isNotEmpty()) -fields.size else focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
@@ -73,6 +75,7 @@ open class MenuPage(
             Key.PageDown -> page(1)
             Key.Enter -> pick()
             Key.Delete -> { if (fields.isNotEmpty()) return false; clear?.invoke(row) }
+            Key.Insert -> { if (fields.isNotEmpty()) return false; add?.invoke(row) }
             Key.Escape -> if (typing != null) typing = null else back()
             else -> return false
         }
@@ -91,6 +94,7 @@ open class MenuPage(
             new and Pad.RIGHT_BUTTON != 0 -> page(1)
             new and Pad.A != 0 -> if (row < 0) type(row + fields.size) else pick()
             new and Pad.X != 0 -> clear?.invoke(row)
+            new and Pad.Y != 0 -> add?.invoke(row)
             new and Pad.B != 0 -> back()
         }
     }

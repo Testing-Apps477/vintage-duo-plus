@@ -153,6 +153,52 @@ class ControlSchemeTest {
     }
 
     @Test
+    fun addedKeyPressesTheSameButton() {
+        val change = default.addButton(GbaKeys.L, KEYCODE_BUTTON_R2) as Change.Done
+        assertEquals(listOf(KEYCODE_BUTTON_L1, KEYCODE_BUTTON_R2), change.scheme.keysFor(GbaKeys.L))
+        assertEquals(GbaKeys.L, change.scheme.gameBitFor(KEYCODE_BUTTON_L1))
+        assertEquals(GbaKeys.L, change.scheme.gameBitFor(KEYCODE_BUTTON_R2))
+        assertNull(change.scheme.actions[HotkeyAction.FAST_FORWARD])
+        assertEquals(Moved(0, Target.Action(HotkeyAction.FAST_FORWARD)), change.moved)
+    }
+
+    @Test
+    fun addingAButtonsOnlyKeyRefused() {
+        assertEquals(Change.Refused(Refusal.WOULD_LEAVE_BUTTON_EMPTY), default.addButton(GbaKeys.A, KEYCODE_BUTTON_B))
+        assertEquals(Change.Refused(Refusal.BACK_KEY), default.addButton(GbaKeys.A, KEYCODE_BACK))
+        assertEquals(default, default.addButton(GbaKeys.A, KEYCODE_BUTTON_A).scheme())
+    }
+
+    @Test
+    fun oneOfSeveralKeysCanGoElsewhere() {
+        val several = default.addButton(GbaKeys.L, KEYCODE_BUTTON_L2).scheme()
+        // The first one: the other takes its place.
+        val change = several.addButton(GbaKeys.A, KEYCODE_BUTTON_L1) as Change.Done
+        assertEquals(listOf(KEYCODE_BUTTON_L2), change.scheme.keysFor(GbaKeys.L))
+        assertEquals(listOf(KEYCODE_BUTTON_A, KEYCODE_BUTTON_L1), change.scheme.keysFor(GbaKeys.A))
+        assertEquals(Moved(KEYCODE_BUTTON_L1, Target.Button(GbaKeys.L), taken = true), change.moved)
+        // To another button alone, and to an action.
+        val moved = several.assignButton(GbaKeys.A, KEYCODE_BUTTON_L2).scheme()
+        assertEquals(listOf(KEYCODE_BUTTON_L2), moved.keysFor(GbaKeys.A))
+        assertEquals(listOf(KEYCODE_BUTTON_L1), moved.keysFor(GbaKeys.L))
+        val action = several.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_L1)).scheme()
+        assertEquals(listOf(KEYCODE_BUTTON_L2), action.keysFor(GbaKeys.L))
+        assertEquals(HotkeyAction.COMPANION, action.singleActionFor(KEYCODE_BUTTON_L1))
+    }
+
+    @Test
+    fun changingLeavesOnlyTheNewKey() {
+        val several = default.addButton(GbaKeys.L, KEYCODE_BUTTON_L2).scheme()
+        assertEquals(listOf(KEYCODE_BUTTON_L2), several.assignButton(GbaKeys.L, KEYCODE_BUTTON_L2).scheme().keysFor(GbaKeys.L))
+        val swapped = several.assignButton(GbaKeys.L, KEYCODE_BUTTON_R1).scheme()
+        assertEquals(listOf(KEYCODE_BUTTON_R1), swapped.keysFor(GbaKeys.L))
+        assertEquals(listOf(KEYCODE_BUTTON_L1), swapped.keysFor(GbaKeys.R))
+        assertNull(swapped.gameBitFor(KEYCODE_BUTTON_L2))
+        assertTrue(several.withDefaultButtons().more.isEmpty())
+        assertNull(several.withDefaultHotkeys().actions[HotkeyAction.QUICK_MENU])
+    }
+
+    @Test
     fun hotkeyOnGameButtonAllowed() {
         val s = default.setHotkeyButton(KEYCODE_BUTTON_SELECT).scheme()
         assertEquals(KEYCODE_BUTTON_SELECT, s.buttons[GbaKeys.SELECT])

@@ -2,6 +2,7 @@ package com.khumam.gbaduo.controls
 
 import android.view.KeyEvent
 import com.khumam.gbaduo.emu.GbaKeys
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -27,12 +28,15 @@ object ControlSchemeJson {
     fun encode(scheme: ControlScheme): String {
         val buttons = JSONObject()
         for ((bit, name) in BUTTON_NAMES) scheme.buttons[bit]?.let { buttons.put(name, it) }
+        val more = JSONObject()
+        for ((bit, name) in BUTTON_NAMES) scheme.more[bit]?.let { more.put(name, JSONArray(it)) }
         val actions = JSONObject()
         for ((action, binding) in scheme.actions) {
             actions.put(action.name, JSONObject().put("key", binding.keyCode).put("hotkey", binding is Binding.WithHotkey))
         }
         val profile = JSONObject()
             .put("buttons", buttons)
+            .put("more", more)
             .put("hotkey", scheme.hotkeyButton ?: JSONObject.NULL)
             .put("actions", actions)
             .put("ffMode", scheme.ffMode.name)
@@ -46,14 +50,15 @@ object ControlSchemeJson {
             ?: return default
 
         val buttons = decodeButtons(profile.optJSONObject("buttons"), required(console)) ?: default.buttons
+        val more = decodeMore(profile.optJSONObject("more"), buttons)
         val hotkey = if (profile.has("hotkey") && !profile.isNull("hotkey")) {
             profile.optInt("hotkey", 0).takeIf { it > 0 && it != KeyEvent.KEYCODE_BACK }
         } else {
             null
         }
         val ffMode = FastForwardMode.values().firstOrNull { it.name == profile.optString("ffMode") } ?: default.ffMode
-        val actions = if (profile.has("actions")) decodeActions(profile.optJSONObject("actions"), buttons, hotkey) else default.actions
-        return ControlScheme(buttons, hotkey, actions, ffMode)
+        val actions = if (profile.has("actions")) decodeActions(profile.optJSONObject("actions"), buttons.values + more.values.flatten(), hotkey) else default.actions
+        return ControlScheme(buttons, hotkey, actions, ffMode, more)
     }
 
     private fun decodeButtons(json: JSONObject?, required: Set<Int>): Map<Int, Int>? {
@@ -69,8 +74,22 @@ object ControlSchemeJson {
         return if (out.values.toSet().size == out.size) out else null
     }
 
+    /** The keys besides the first ones; whatever is already on something is left out. */
+    private fun decodeMore(json: JSONObject?, buttons: Map<Int, Int>): Map<Int, List<Int>> {
+        json ?: return emptyMap()
+        val taken = buttons.values.toMutableSet()
+        val out = linkedMapOf<Int, List<Int>>()
+        for ((bit, name) in BUTTON_NAMES) {
+            if (bit !in buttons) continue
+            val saved = json.optJSONArray(name) ?: continue
+            val keys = (0 until saved.length()).map { saved.optInt(it, 0) }.filter { it > 0 && it != KeyEvent.KEYCODE_BACK && taken.add(it) }
+            if (keys.isNotEmpty()) out[bit] = keys
+        }
+        return out
+    }
+
     /** Keeps only actions that obey the scheme's rules, so a hand-edited file can't make a key do two jobs. */
-    private fun decodeActions(json: JSONObject?, buttons: Map<Int, Int>, hotkey: Int?): Map<HotkeyAction, Binding> {
+    private fun decodeActions(json: JSONObject?, gameKeys: List<Int>, hotkey: Int?): Map<HotkeyAction, Binding> {
         json ?: return emptyMap()
         val out = linkedMapOf<HotkeyAction, Binding>()
         val singles = mutableSetOf<Int>()
@@ -82,7 +101,7 @@ object ControlSchemeJson {
             // Hotkey-only actions saved as a single key by an older build become hotkey + that key.
             if (item.optBoolean("hotkey", false) || action.hotkeyOnly) {
                 if (hotkey != null && combos.add(key)) out[action] = Binding.WithHotkey(key)
-            } else if (key !in buttons.values && singles.add(key)) {
+            } else if (key !in gameKeys && singles.add(key)) {
                 out[action] = Binding.Single(key)
             }
         }

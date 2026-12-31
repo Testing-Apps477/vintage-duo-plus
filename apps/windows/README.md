@@ -46,6 +46,9 @@ All profile until something is changed under its own name. Each has the game's b
 (none is at first), a button pressed while it is held can save, load, change the slot, open the cheats, exit and so on, and
 still does its own job in the game when pressed alone.
 
+A button of the game can be on several buttons and keys at once, and any of them works: Y on a controller, Insert, or the + on its
+line adds one more. A button has one job, so what is added is taken from a hotkey that had it; a button another control needs is refused.
+
 There too a controller can be given buttons and hotkeys of its own. They come back whenever it is connected. PlayStation and
 Nintendo controllers are told apart one by one, the others by model, because Windows doesn't say more. Through Apollo
 every controller looks like the one Apollo presents.

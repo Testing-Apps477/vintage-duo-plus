@@ -47,6 +47,9 @@
     <string name="controls_press_title">Press a button for %s</string>
     <string name="controls_press_hint">Back, or holding any button for 2 seconds, cancels.</string>
     <string name="controls_moved">%1$s moved to %2$s</string>
+    <string name="controls_taken">%1$s is no longer on %2$s</string>
+    <string name="controls_add_note">One game button can be on several buttons, and any of them works. Press X, or hold your finger on a row, to add another. Changing a row leaves only the new button.</string>
+    <string name="controls_add_what">%1$s, besides %2$s</string>
     <string name="controls_cleared">%1$s was cleared</string>
     <string name="controls_refused_back">Back always opens the quick menu</string>
     <string name="controls_refused_hotkey">That\'s the hotkey button</string>

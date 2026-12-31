@@ -140,10 +140,7 @@ class HotkeysActivity : CapturePage() {
                             is Target.Button -> KeyNames.gameButton(to.bit, console)
                             is Target.Action -> getString(to.action.labelRes())
                         }
-                        showStatus(
-                            if (moved.keyCode == 0) getString(R.string.controls_cleared, target)
-                            else getString(R.string.controls_moved, KeyNames.name(moved.keyCode), target),
-                        )
+                        showStatus(movedText(moved, target))
                     }
                 }
                 is Change.Refused -> showStatus(

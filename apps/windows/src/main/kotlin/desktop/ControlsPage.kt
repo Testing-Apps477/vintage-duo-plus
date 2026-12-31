@@ -34,6 +34,8 @@ class ControlLine(
     /** It has a button and a key, or none yet; otherwise [button] is just what it is set to. */
     val isInput: Boolean = false,
     val clear: (() -> Unit)? = null,
+    /** Puts it on one more button or key. */
+    val add: (() -> Unit)? = null,
     val pick: () -> Unit,
 )
 
@@ -53,7 +55,7 @@ class ControlsPage(
     /** Kept from page to page, so a change leaves the list where it is. */
     val scroll: LazyListState,
     private val turn: (Console?, Boolean) -> Unit,
-) : MenuPage("Controller and hotkeys", lines.map { it.label to it.pick }, focus, back, clear = { lines.getOrNull(it)?.clear?.invoke() }) {
+) : MenuPage("Controller and hotkeys", lines.map { it.label to it.pick }, focus, back, clear = { lines.getOrNull(it)?.clear?.invoke() }, add = { lines.getOrNull(it)?.add?.invoke() }) {
     /** The row the mouse went to: the list doesn't move under it. */
     var pointed = -1
 
@@ -101,12 +103,13 @@ fun ControlsSheet(page: ControlsPage, onOutside: () -> Unit) {
 /** What to press, on what was used last. */
 private fun hints(page: ControlsPage): String {
     val clears = page.lines.getOrNull(page.row)?.clear != null
-    fun line(change: String, clear: String, side: String, console: String, back: String) =
-        listOfNotNull("$change: change", if (clears) "$clear: clear" else null, "$side: hotkeys or buttons", "$console: console", "$back: back").joinToString("   ")
+    val adds = page.lines.getOrNull(page.row)?.add != null
+    fun line(change: String, add: String, clear: String, side: String, console: String, back: String) =
+        listOfNotNull("$change: change", if (adds) "$add: add another" else null, if (clears) "$clear: clear" else null, "$side: hotkeys or buttons", "$console: console", "$back: back").joinToString("   ")
     return when (LastUsed.now) {
-        LastUsed.CONTROLLER -> line(Pad.short(Pad.A), Pad.short(Pad.X), "Left/Right", "${Pad.short(Pad.LEFT_BUTTON)}/${Pad.short(Pad.RIGHT_BUTTON)}", Pad.short(Pad.B))
-        LastUsed.KEYBOARD -> line("Enter", "Delete", "Left/Right", "Page Up/Down", "Esc")
-        LastUsed.MOUSE -> "Click a line to change it" + if (clears) ", or its × to clear it." else "."
+        LastUsed.CONTROLLER -> line(Pad.short(Pad.A), Pad.short(Pad.Y), Pad.short(Pad.X), "Left/Right", "${Pad.short(Pad.LEFT_BUTTON)}/${Pad.short(Pad.RIGHT_BUTTON)}", Pad.short(Pad.B))
+        LastUsed.KEYBOARD -> line("Enter", "Insert", "Delete", "Left/Right", "Page Up/Down", "Esc")
+        LastUsed.MOUSE -> "Click a line to change it" + (if (adds) ", its + to add another button or key" else "") + if (clears) ", or its × to clear it." else "."
     }
 }
 
@@ -147,7 +150,7 @@ private fun Lines(page: ControlsPage, modifier: Modifier) {
 
 /** The group's name, and over the first ones what the columns are. */
 @Composable
-private fun Heading(page: ControlsPage, line: ControlLine, row: Int) = Row(Modifier.padding(start = 10.dp, top = 12.dp, end = 34.dp).fillMaxWidth()) {
+private fun Heading(page: ControlsPage, line: ControlLine, row: Int) = Row(Modifier.padding(start = 10.dp, top = 12.dp, end = if (page.hotkeys) 34.dp else 64.dp).fillMaxWidth()) {
     @Composable fun Small(text: String, modifier: Modifier, align: TextAlign = TextAlign.Start) =
         Label(text.uppercase(), modifier, size = 10.sp, display = true, bold = true, color = Look.theme.inkSoft, align = align, maxLines = 1, spacing = 0.06.em)
     Small(line.group!!, Modifier.weight(if (page.keyboard) 0.5f else 0.6f))
@@ -166,9 +169,11 @@ private fun Line(page: ControlsPage, line: ControlLine, on: Boolean, modifier: M
         Value(line.button, if (page.keyboard && line.isInput) 0.32f else 0.4f)
         if (page.keyboard && line.isInput) Value(line.key, 0.18f)
         // For the mouse.
-        Box(Modifier.size(30.dp), Alignment.Center) {
-            if (on && line.clear != null && LastUsed.now == LastUsed.MOUSE)
-                Label("×", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = line.clear).padding(8.dp, 2.dp), size = 16.sp, bold = true)
+        @Composable fun Small(text: String, click: (() -> Unit)?) = Box(Modifier.size(30.dp), Alignment.Center) {
+            if (on && click != null && LastUsed.now == LastUsed.MOUSE)
+                Label(text, Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = click).padding(8.dp, 2.dp), size = 16.sp, bold = true)
         }
+        if (!page.hotkeys) Small("+", line.add)
+        Small("×", line.clear)
     }
 }

@@ -38,6 +38,9 @@ class InputMapper(
 
     @Volatile private var pressed = 0
 
+    /** The game keys held now: a game button on several of them stays down until the last is let go of. */
+    private val gameKeys = mutableSetOf<Int>()
+
     /** `GbaKeys` bits held on the on-screen touch controller; added to the buttons' own. */
     @Volatile var touchKeys = 0
         // Screen labels are logical GBA buttons; physical controller remapping never changes them.
@@ -115,7 +118,8 @@ class InputMapper(
         }
 
         val bit = scheme.gameBitFor(keyCode) ?: return KeyResult.Ignored
-        pressed = if (down) pressed or bit else pressed and bit.inv()
+        if (down) gameKeys += keyCode else gameKeys -= keyCode
+        pressed = if (down || gameKeys.any { scheme.gameBitFor(it) == bit }) pressed or bit else pressed and bit.inv()
         return KeyResult.Consumed
     }
 
@@ -150,6 +154,7 @@ class InputMapper(
     fun useScheme(next: ControlScheme) {
         scheme = next
         pressed = 0
+        gameKeys.clear()
         ffHeld = false
         ffToggled = false
         hotkeyDown = false
@@ -169,6 +174,7 @@ class InputMapper(
      */
     fun releaseAll() {
         pressed = 0
+        gameKeys.clear()
         ffHeld = false
         ffToggled = false
         touchKeys = 0
