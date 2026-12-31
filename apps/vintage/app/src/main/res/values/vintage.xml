@@ -62,6 +62,7 @@
     <string name="library_layout_title">Game layout</string>
     <string name="filter_title">Show</string>
     <string name="hotkey_cheats">Open cheats</string>
+    <string name="hotkey_achievements">Open achievements</string>
     <string name="controls_profile_title">Profile</string>
     <string name="controls_profile_global">Global (every console)</string>
     <string name="controls_profile_own">%s: own profile</string>

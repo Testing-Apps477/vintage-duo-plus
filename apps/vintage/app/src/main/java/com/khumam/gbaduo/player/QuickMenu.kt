@@ -246,6 +246,15 @@ class QuickMenu(
         return true
     }
 
+    /** The achievements hotkey: opens the achievements list straight from the game, in hardcore mode too. */
+    fun openAchievements() {
+        val open = onAchievements ?: return
+        if (isShowing) return
+        emu.paused = true
+        externalMenuShowing = true
+        open { externalMenuShowing = false; emu.paused = false }
+    }
+
     private fun openCheatsFromMenu() {
         val open = onCheats ?: return
         externalMenuShowing = true

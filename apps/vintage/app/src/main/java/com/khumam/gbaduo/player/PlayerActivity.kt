@@ -1000,6 +1000,7 @@ class PlayerActivity : Activity() {
                 }
                 else {
                     if (result.action == com.khumam.gbaduo.controls.HotkeyAction.EXIT || result.action == com.khumam.gbaduo.controls.HotkeyAction.CHEATS ||
+                        result.action == com.khumam.gbaduo.controls.HotkeyAction.ACHIEVEMENTS ||
                         (result.action == com.khumam.gbaduo.controls.HotkeyAction.REWIND && rewindScreen != null)) {
                         input.releaseAll(); padInput.releaseAll(); singleScreen?.releaseControls()
                     }

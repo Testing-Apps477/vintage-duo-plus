@@ -502,10 +502,12 @@ JNIEXPORT jbyteArray JNICALL RA_NATIVE(achievementList)(JNIEnv* env,jobject self
         const rc_client_achievement_t* a=list->buckets[b].achievements[n];if(count++)append(&j,",");
         uint32_t set=list->buckets[b].subset_id?list->buckets[b].subset_id:first;
         int almost=!a->unlocked&&(a->bucket==RC_CLIENT_ACHIEVEMENT_BUCKET_ALMOST_THERE||a->bucket==RC_CLIENT_ACHIEVEMENT_BUCKET_ACTIVE_CHALLENGE||a->measured_progress[0]);
+        // Its badge is in the corner of the game now.
+        int tracked=!a->unlocked&&a->bucket==RC_CLIENT_ACHIEVEMENT_BUCKET_ACTIVE_CHALLENGE;
         append(&j,"{\"set\":%u,\"title\":",set);string(&j,a->title);append(&j,",\"description\":");string(&j,a->description);
         append(&j,",\"progress\":");string(&j,a->measured_progress);append(&j,",\"percent\":%.1f",(double)a->measured_percent);
         append(&j,",\"badge\":");string(&j,a->unlocked?a->badge_url:a->badge_locked_url);
-        append(&j,",\"points\":%u,\"unlocked\":%s,\"almost\":%s,\"time\":%lld}",a->points,a->unlocked?"true":"false",almost?"true":"false",(long long)(a->unlocked?a->unlock_time:0));
+        append(&j,",\"points\":%u,\"unlocked\":%s,\"almost\":%s,\"tracked\":%s,\"time\":%lld}",a->points,a->unlocked?"true":"false",almost?"true":"false",tracked?"true":"false",(long long)(a->unlocked?a->unlock_time:0));
     }rc_client_destroy_achievement_list(list);}append(&j,"]}");return json_result(env,&j);
 }
 JNIEXPORT jbyteArray JNICALL RA_NATIVE(saveProgress)(JNIEnv* env,jobject self){

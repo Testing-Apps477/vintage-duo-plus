@@ -41,6 +41,13 @@ class AchievementSetsTest {
         assertEquals(listOf("Start"), main.earned.map { it.title })
     }
 
+    @Test fun trackingComesBeforeAlmostThereAndLocked() {
+        val main = AchievementSets.parse(json.replace("\"almost\":true", "\"almost\":true,\"tracked\":true")).sets[0]
+        assertEquals(listOf("Gems"), main.tracking.map { it.title })
+        assertEquals(emptyList<String>(), main.almostThere.map { it.title })
+        assertEquals(listOf("Boss"), main.locked.map { it.title })
+    }
+
     @Test fun fanfareIsAFewSecondsNearFullScaleAndEndsSilent() {
         val rate = PickedSound.SAMPLE_RATE
         val samples = SetCompleteSound.fanfareSamples(rate)

@@ -10,6 +10,7 @@ class Input(val id: String, val label: String, val bit: Int = 0, val stick: Int 
     companion object {
         val MENU = Input("menu", "Open quick menu")
         val CHEATS = Input("cheats", "Open cheats")
+        val ACHIEVEMENTS = Input("achievements", "Open achievements")
         val FAST_FORWARD = Input("fast_forward", "Fast-forward")
         val REWIND = Input("rewind", "Rewind")
         val COMPANION = Input("companion", "Companion or guide on or off")
@@ -385,7 +386,7 @@ class Controls(private val console: Console?, private val pad: String? = null, p
         val HOTKEY_ONLY = setOf(Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.EXIT)
 
         /** In the order the Hotkeys page has them. */
-        private val PLAYER = listOf(Input.MENU, Input.CHEATS, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.FAST_FORWARD, Input.REWIND,
+        private val PLAYER = listOf(Input.MENU, Input.CHEATS, Input.ACHIEVEMENTS, Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW, Input.FAST_FORWARD, Input.REWIND,
             Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT, Input.SIXTY_FPS, Input.EXIT)
         /** Buttons few consoles have: a setup for every console leaves them where they are. */
         private val NOT_EVERYWHERE = setOf("l2", "r2", "l3", "r3")

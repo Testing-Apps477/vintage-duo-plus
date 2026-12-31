@@ -23,8 +23,9 @@ data class AchievementSets(
         val achievements: List<Achievement>,
     ) {
         val complete: Boolean get() = total > 0 && unlocked >= total
-        val almostThere: List<Achievement> get() = achievements.filter { !it.unlocked && it.almost }
-        val locked: List<Achievement> get() = achievements.filter { !it.unlocked && !it.almost }
+        val tracking: List<Achievement> get() = achievements.filter { !it.unlocked && it.tracked }
+        val almostThere: List<Achievement> get() = achievements.filter { !it.unlocked && !it.tracked && it.almost }
+        val locked: List<Achievement> get() = achievements.filter { !it.unlocked && !it.tracked && !it.almost }
         /** Newest first. */
         val earned: List<Achievement> get() = achievements.filter { it.unlocked }.sortedByDescending { it.unlockTime }
     }
@@ -38,6 +39,8 @@ data class AchievementSets(
         val points: Int,
         val unlocked: Boolean,
         val almost: Boolean,
+        /** Its challenge is on now: its badge is in the corner of the game. */
+        val tracked: Boolean,
         /** Epoch seconds; 0 when locked. */
         val unlockTime: Long,
     )
@@ -58,6 +61,7 @@ data class AchievementSets(
                     points = a.optInt("points"),
                     unlocked = a.optBoolean("unlocked"),
                     almost = a.optBoolean("almost"),
+                    tracked = a.optBoolean("tracked"),
                     unlockTime = a.optLong("time"),
                 )
             }

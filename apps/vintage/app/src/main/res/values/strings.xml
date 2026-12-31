@@ -262,6 +262,7 @@
     <string name="ra_list_subset">Subset</string>
     <string name="ra_list_totals">%1$d / %2$d · %3$d / %4$d pts</string>
     <string name="ra_list_completed">COMPLETED</string>
+    <string name="ra_list_tracking">Tracking</string>
     <string name="ra_list_almost">Almost there</string>
     <string name="ra_list_locked">Locked</string>
     <string name="ra_list_unlocked">Unlocked</string>

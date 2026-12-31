@@ -43,7 +43,7 @@ the menu too.
 
 Controller and hotkeys has a profile for all consoles and one for each console, picked at the top. A console plays with the
 All profile until something is changed under its own name. Each has the game's buttons and the hotkeys: with a hotkey button set
-(none is at first), a button pressed while it is held can save, load, change the slot, open the cheats, exit and so on, and
+(none is at first), a button pressed while it is held can save, load, change the slot, open the cheats or the achievements, exit and so on, and
 still does its own job in the game when pressed alone.
 
 A button of the game can be on several buttons and keys at once, and any of them works: Y on a controller, Insert, or the + on its

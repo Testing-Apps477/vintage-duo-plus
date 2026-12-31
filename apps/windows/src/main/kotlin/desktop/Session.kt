@@ -512,7 +512,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (console == Console.PSX && show(QuickMenuItem.SWAP_DISC) && NativeCore.discCount() > 1) add("Swap disc" to ::openDiscs)
         if (free && (show(QuickMenuItem.GAME_SPEED) || show(QuickMenuItem.FF_SPEED))) add("Speed and rewind" to { openSpeed() })
         if (free && show(QuickMenuItem.CHEATS)) add("Cheats" to { openCheats(::openMain) })
-        if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to ::openAchievements)
+        if (show(QuickMenuItem.ACHIEVEMENTS)) add("RetroAchievements" to { openAchievements(::openMain) })
         if (RetroAchievements.isLoggedIn && show(QuickMenuItem.ACHIEVEMENT_RULES)) add("Export achievement rules" to ::exportRules)
         if (show(QuickMenuItem.CONTROLS)) add("Controller and hotkeys" to { ControlsMenu(console, ::open, ::openMain, { capture = it }, ::readControls).show() })
         if (show(QuickMenuItem.WINDOW)) add("Window and full screen" to { openWindow() })
@@ -727,11 +727,14 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         if (emulator.isOcarina) setOcarina(if (SixtyFps.ocarina(context) != 0) 0 else SixtyFps.ocarinaChoice(context)) else openSixty()
     }
 
-    private fun openAchievements() {
-        if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, ::openMain) { openMain() })
+    /** From the quick menu, or from the game with the hotkey: [back] goes to where it was opened. */
+    private fun openAchievements(back: () -> Unit) {
+        if (!RetroAchievements.isLoggedIn) return open(signInPage(::open, back) { back() })
+        val from = menu
         RetroAchievements.achievements { sets, summary ->
-            if (menu == null) return@achievements
-            open(AchievementPage.of(sets, summary, ::open, ::openMain))
+            // Something else was opened or closed in the meantime.
+            if (menu !== from) return@achievements
+            open(AchievementPage.of(sets, summary, ::open, back))
         }
     }
 
@@ -855,6 +858,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
             Input.REWIND -> if (!rewindSettings.enabled) say("Rewind is off: turn it on in Settings.") else if (rewindSettings.screen) openRewind() else return false
             Input.FAST_FORWARD -> if (controls.fastForwardToggles) fastForwarding = !fastForwarding else return false
             Input.CHEATS -> if (emulator.hardcore) say("No cheats in hardcore mode.") else openCheats(::close)
+            Input.ACHIEVEMENTS -> openAchievements(::close)
             Input.SAVE -> if (emulator.hardcore) say("No save states in hardcore mode.") else save(slot)
             Input.LOAD -> if (emulator.hardcore) say("No save states in hardcore mode.") else load("$slot", "slot $slot")
             Input.NEXT_SLOT -> moveSlot(1)

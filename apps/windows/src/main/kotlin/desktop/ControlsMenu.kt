@@ -165,6 +165,6 @@ class ControlsMenu(
             "Save states" to listOf(Input.SAVE, Input.LOAD, Input.NEXT_SLOT, Input.PREVIOUS_SLOT),
             "Speed" to listOf(Input.FAST_FORWARD, Input.REWIND, Input.SIXTY_FPS),
             "Companion" to listOf(Input.COMPANION, Input.COMPANION_BESIDE, Input.COMPANION_BELOW),
-            "Game" to listOf(Input.MENU, Input.CHEATS, Input.EXIT))
+            "Game" to listOf(Input.MENU, Input.CHEATS, Input.ACHIEVEMENTS, Input.EXIT))
     }
 }
