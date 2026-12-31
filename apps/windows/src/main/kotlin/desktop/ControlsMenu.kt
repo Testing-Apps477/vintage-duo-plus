@@ -43,15 +43,19 @@ class ControlsMenu(
 
     /** A line for an input. Clearing one that is on nothing changes nothing, so it doesn't make a profile either. */
     private fun line(controls: Controls, input: Input, at: Int, group: String?, help: String? = null): ControlLine {
+        fun done(note: String?) = show(at, note)
         val button = controls.onPad(input)
         val key = if (pad == null) controls.onKeyboard(input) else null
         return ControlLine(input.label, button, key, group, help, isInput = true,
-            clear = if (button == null && key == null) null else { -> controls.clear(input); changed(); show(at) }) { ask(controls, input) { show(at, it) } }
+            clear = if (button == null && key == null) null else { -> controls.clear(input); changed(); show(at) },
+            add = if (input !in controls.gameInputs || button == null && key == null) null else { -> ask(controls, input, adding = true, done = ::done) }) { ask(controls, input, done = ::done) }
     }
 
     private fun buttonLines(controls: Controls): List<ControlLine> = controls.gameInputs.mapIndexed { i, input ->
         val group = if (input.stick >= 0) "Stick" else if (input.id in DIRECTIONS) "D-pad" else "Buttons"
-        line(controls, input, 1 + i, group, if (console == null) "Buttons only some consoles have, like the PS1's L2 or the N64's C buttons, are under that console." else null)
+        // The columns are too narrow for many.
+        val all = listOfNotNull(controls.onPad(input), if (pad == null) controls.onKeyboard(input) else null).joinToString(" or ")
+        line(controls, input, 1 + i, group, if (controls.hasSeveral(input)) "$all: any of them works. Changing it leaves only the new one." else if (console == null) "Buttons only some consoles have, like the PS1's L2 or the N64's C buttons, are under that console." else null)
     }
 
     private fun hotkeyLines(controls: Controls): List<ControlLine> {
@@ -121,17 +125,22 @@ class ControlsMenu(
         true
     }
 
-    private fun ask(controls: Controls, input: Input, held: Boolean = false, done: (String?) -> Unit) {
+    private fun ask(controls: Controls, input: Input, held: Boolean = false, adding: Boolean = false, done: (String?) -> Unit) {
         val hotkey = controls.hotkey?.takeIf { input in controls.hotkeyInputs }
         val how = when {
+            adding -> (if (pad == null) "Press one more key or controller button for this" else "Press one more button on the controller for this") + ". The ones it has stay."
             held -> "${controls.name(hotkey!!)} + ... Now press the other button."
             else -> (if (pad == null) "Press a key or a controller button" else "Press a button on the controller") +
                 if (hotkey != null) ", or ${controls.name(hotkey)} and then another button." else "."
         }
         press(input.label, how + " Wait a moment to leave it as it is.", done) { key, button ->
-            if (button != null && button == hotkey && !held) { ask(controls, input, true, done); return@press true }
+            if (button != null && button == hotkey && !held) { ask(controls, input, true, done = done); return@press true }
             if (button == null && (key == null || pad != null)) return@press false
-            val note = if (button != null) controls.setPad(input, button, held) else controls.setKey(input, key!!)
+            val note = when {
+                adding -> if (button != null) controls.addPad(input, button) else controls.addKey(input, key!!)
+                button != null -> controls.setPad(input, button, held)
+                else -> controls.setKey(input, key!!)
+            }
             changed()
             done(note)
             true

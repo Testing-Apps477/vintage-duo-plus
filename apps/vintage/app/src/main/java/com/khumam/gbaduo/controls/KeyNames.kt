@@ -81,6 +81,9 @@ object KeyNames {
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
     }
 
+    /** "L2", or "L2 or R2" for a game button on several. */
+    fun anyOf(keyCodes: List<Int>): String = keyCodes.joinToString(" or ") { name(it) }
+
     /** "R1", "Select + R1", or [notSet] for no binding. */
     fun describe(binding: Binding?, hotkeyButton: Int?, notSet: String): String = when (binding) {
         null -> notSet

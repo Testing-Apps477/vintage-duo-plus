@@ -47,6 +47,8 @@ open class MenuPage(
     val fields: List<MenuField> = emptyList(),
     /** What Delete, or X on a controller, does to a row. */
     val clear: ((Int) -> Unit)? = null,
+    /** What Insert, or Y on a controller, does to a row. */
+    val add: ((Int) -> Unit)? = null,
     /** What a right click on a row does. Delete and X do it too on a page without [clear]. */
     val more: ((Int) -> Unit)? = null,
     /** What Y on a controller does to a row. */
@@ -80,6 +82,7 @@ open class MenuPage(
             Key.PageDown -> page(1)
             Key.Enter -> pick()
             Key.Delete -> { if (fields.isNotEmpty()) return false; clearOrMore() }
+            Key.Insert -> { if (fields.isNotEmpty()) return false; add?.invoke(row) }
             Key.Escape -> if (typing != null) typing = null else back()
             else -> return false
         }
@@ -98,7 +101,7 @@ open class MenuPage(
             new and Pad.RIGHT_BUTTON != 0 -> page(1)
             new and Pad.A != 0 -> if (row < 0) type(row + fields.size) else pick()
             new and Pad.X != 0 -> clearOrMore()
-            new and Pad.Y != 0 -> star?.invoke(row)
+            new and Pad.Y != 0 -> (add ?: star)?.invoke(row)
             new and Pad.B != 0 -> back()
         }
     }

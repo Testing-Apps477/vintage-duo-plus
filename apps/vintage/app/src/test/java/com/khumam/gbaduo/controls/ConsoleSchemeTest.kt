@@ -34,4 +34,19 @@ class ConsoleSchemeTest {
         assertEquals(null, scheme.buttons[GbaKeys.L2])
         assertEquals(KEYCODE_BUTTON_R2, scheme.buttons[GbaKeys.R2])
     }
+
+    @Test
+    fun n64ZCanBeOnBothTriggers() {
+        val scheme = (ControlScheme.defaultFor(Console.N64).addButton(GbaKeys.L2, KEYCODE_BUTTON_R2) as Change.Done).scheme
+        assertEquals(GbaKeys.L2, scheme.gameBitFor(KEYCODE_BUTTON_L2))
+        assertEquals(GbaKeys.L2, scheme.gameBitFor(KEYCODE_BUTTON_R2))
+    }
+
+    @Test
+    fun aConsolesOwnButtonWinsOverAnAddedKey() {
+        val global = (ControlScheme.DEFAULT.addButton(GbaKeys.L, KEYCODE_BUTTON_L2) as Change.Done).scheme
+        val scheme = global.forConsole(Console.N64)
+        assertEquals(GbaKeys.L2, scheme.gameBitFor(KEYCODE_BUTTON_L2))
+        assertEquals(emptyMap<Int, List<Int>>(), scheme.more)
+    }
 }

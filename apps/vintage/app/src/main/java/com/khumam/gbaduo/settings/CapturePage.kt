@@ -52,6 +52,13 @@ abstract class CapturePage : PixelPage() {
         status.visibility = android.view.View.VISIBLE
     }
 
+    /** What an assignment did to [target], the button or action that had the key. */
+    protected fun movedText(moved: com.khumam.gbaduo.controls.Moved, target: String): String {
+        val key = com.khumam.gbaduo.controls.KeyNames.name(moved.keyCode)
+        return if (moved.keyCode == 0) getString(R.string.controls_cleared, target)
+        else getString(if (moved.taken) R.string.controls_taken else R.string.controls_moved, key, target)
+    }
+
     /** [done] gets the captured binding, or null if it was cancelled. [what] names what is being set. */
     protected fun beginCapture(capture: KeyCapture, what: String, done: (Binding?) -> Unit) {
         this.capture = capture

@@ -24,6 +24,21 @@ class ControlSchemeJsonTest {
     }
 
     @Test
+    fun roundTripWithSeveralKeys() {
+        val s = (default.addButton(GbaKeys.A, 105) as Change.Done).scheme
+        assertEquals(s, ControlSchemeJson.decode(ControlSchemeJson.encode(s)))
+    }
+
+    @Test
+    fun otherKeysAlreadyInUseAreDropped() {
+        val text = """{"version":1,"profiles":{"builtin":{"buttons":$goodButtons,"more":{"A":[97,105,$KEYCODE_BACK],"B":[105]},"hotkey":null,""" +
+            """"actions":{"FAST_FORWARD":{"key":105,"hotkey":false}},"ffMode":"HOLD"}}}"""
+        val s = ControlSchemeJson.decode(text)
+        assertEquals(mapOf(GbaKeys.A to listOf(105)), s.more)
+        assertNull(s.actions[HotkeyAction.FAST_FORWARD])
+    }
+
+    @Test
     fun nullOrGarbageIsDefault() {
         assertEquals(default, ControlSchemeJson.decode(null))
         assertEquals(default, ControlSchemeJson.decode(""))
