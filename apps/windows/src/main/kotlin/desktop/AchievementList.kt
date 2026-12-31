@@ -77,7 +77,7 @@ class AchievementPage private constructor(
     companion object {
         fun of(data: AchievementSets?, emptyText: String, open: (MenuPage) -> Unit, back: () -> Unit, index: Int = 0): AchievementPage {
             val set = data?.sets?.getOrNull(index)
-            val sections = listOf("Almost there" to set?.almostThere, "Locked" to set?.locked, "Unlocked" to set?.earned)
+            val sections = listOf("Tracking" to set?.tracking, "Almost there" to set?.almostThere, "Locked" to set?.locked, "Unlocked" to set?.earned)
                 .mapNotNull { (name, list) -> list?.takeIf { it.isNotEmpty() }?.let { name to it } }
             return AchievementPage(data, index, emptyText, sections, mutableStateMapOf(), { open(of(data, emptyText, open, back, it)) }, back)
         }

@@ -222,6 +222,7 @@ class AchievementListDialog(
                 list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f) })
             }
         }
+        section(R.string.ra_list_tracking, set.tracking)
         section(R.string.ra_list_almost, set.almostThere)
         section(R.string.ra_list_locked, set.locked)
         section(R.string.ra_list_unlocked, set.earned)
