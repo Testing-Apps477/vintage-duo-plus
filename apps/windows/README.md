@@ -59,6 +59,12 @@ or the DS's lower screen, "Point with the controller" in the game's menu moves t
 Settings, Controls, Quick menu has a page for each console with the rows its games can have, to show or hide them. "Choose what
 this menu shows" in a game's menu opens the same page. Resume and Exit always show.
 
+## Cheats
+
+Cheats in a game's menu (`CheatsMenu.kt`; the list itself is shared with the phone app). When there are cheats already, a .cht file
+or a download from RetroArch asks whether to add its cheats or replace the list. A right click on a cheat, or X on a controller,
+can favorite, move, edit and remove it, and Y favorites it at once. Favorites stay at the top, and each group has its own order.
+
 ## Save states
 
 A game has 999 slots, each with a picture of the game in the menu and when the slot is changed or saved to

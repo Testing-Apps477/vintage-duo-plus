@@ -816,7 +816,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
                 KeyEvent.VK_DOWN -> if (down) page.move(1)
                 KeyEvent.VK_LEFT -> if (page.fields.isNotEmpty()) return false else if (first) page.side(-1)
                 KeyEvent.VK_RIGHT -> if (page.fields.isNotEmpty()) return false else if (first) page.side(1)
-                KeyEvent.VK_DELETE -> if (page.fields.isNotEmpty()) return false else if (first) page.clear?.invoke(page.row)
+                KeyEvent.VK_DELETE -> if (page.fields.isNotEmpty()) return false else if (first) page.clearOrMore()
                 KeyEvent.VK_PAGE_UP -> if (down) page.page(-1)
                 KeyEvent.VK_PAGE_DOWN -> if (down) page.page(1)
                 KeyEvent.VK_ENTER -> if (first) page.pick()
