@@ -53,6 +53,8 @@ open class MenuPage(
     val more: ((Int) -> Unit)? = null,
     /** What Y on a controller does to a row. */
     val star: ((Int) -> Unit)? = null,
+    /** The rows that are switched on, shown in another color. */
+    val on: Set<Int> = emptySet(),
 ) {
     /** The row the arrow keys or the controller are on. The fields are above the rows: the last one is -1. */
     var row by mutableStateOf(if (fields.isNotEmpty()) -fields.size else focus.coerceIn(0, (rows.size - 1).coerceAtLeast(0)))
@@ -150,7 +152,9 @@ fun MenuWindow(page: MenuPage, onOutside: () -> Unit) {
                     // Windows draws ▶ as a colored picture.
                     PixelButton(text.replace('▶', '►'), Modifier.fillMaxWidth().onPointerEvent(PointerEventType.Move) { if (LastUsed.now == LastUsed.MOUSE) page.row = i }
                         .onPointerEvent(PointerEventType.Press) { if (it.buttons.isSecondaryPressed) page.more?.invoke(i) }, lightUp = false,
-                        fill = if (i == page.row) Look.theme.yellow else Look.theme.whiteSoft, align = Alignment.CenterStart, onClick = action)
+                        // The cursor's color leaves the ON in its own, so it still shows whether the row is on.
+                        fill = if (i == page.row) Look.theme.yellow else if (i in page.on) Look.theme.mint else Look.theme.whiteSoft, align = Alignment.CenterStart,
+                        mark = if (i in page.on) Look.theme.mint else null, onClick = action)
                 }
             } }
             val picture = (page as? SavesPage)?.pictures?.getOrNull(page.row)

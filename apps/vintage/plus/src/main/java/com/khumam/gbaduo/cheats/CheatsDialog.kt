@@ -137,7 +137,7 @@ class CheatsDialog(
                 rows.addView(View(context).apply { setBackgroundColor(Pixel.PURPLE) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2f)).apply { topMargin = dp(8f) })
             }
-            val row = row(label(cheat, cheat.id in rejected), if (cheat.enabled) ON_FILL else Pixel.PURPLE_DARK).apply {
+            val row = row(label(cheat, cheat.id in rejected), if (cheat.enabled) ON_FILL else Pixel.PURPLE_DARK, if (cheat.enabled) Pixel.MINT else Pixel.YELLOW).apply {
                 tag = cheat.id
                 setOnClickListener { change(list.toggle(cheat.id), cheat.id) }
                 setOnLongClickListener { showActions(cheat.id); true }
@@ -157,9 +157,10 @@ class CheatsDialog(
 
     private fun rowParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f) }
 
-    private fun row(label: String, fill: Int): TextView {
+    /** [focused] is the face under the cursor: a cheat that is on stays green there. */
+    private fun row(label: String, fill: Int, focused: Int = Pixel.YELLOW): TextView {
         val box = PixelBoxDrawable(context, fill, shadowDp = 0f, borderDp = 2f, border = Pixel.PURPLE,
-            focusedFill = Pixel.YELLOW, focusedBorder = Pixel.PINK)
+            focusedFill = focused, focusedBorder = Pixel.PINK)
         return TextView(context).apply {
             text = label
             typeface = Fonts.body(context, 600)
@@ -170,7 +171,7 @@ class CheatsDialog(
             setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
             isClickable = true
             isFocusable = true
-            setOnFocusChangeListener { v, focused -> (v as TextView).setTextColor(if (focused) Pixel.INK else Pixel.ON_INK) }
+            setOnFocusChangeListener { v, has -> (v as TextView).setTextColor(if (has) Pixel.INK else Pixel.ON_INK) }
         }
     }
 

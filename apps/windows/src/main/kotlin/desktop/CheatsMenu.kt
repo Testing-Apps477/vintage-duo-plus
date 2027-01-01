@@ -36,7 +36,8 @@ class CheatsMenu(private val game: Game, private val store: CheatStore, private 
         fun cheatAt(row: Int) = list.cheats.getOrNull(row - first)?.id
         open(MenuPage("Cheats", rows, at, onBack, if (list.isEmpty) "No cheats yet." else help(),
             more = { cheatAt(it)?.let { id -> one(id) { show(id) } } },
-            star = { cheatAt(it)?.let { id -> change(list.toggleFavorite(id)); show(id) } }))
+            star = { cheatAt(it)?.let { id -> change(list.toggleFavorite(id)); show(id) } },
+            on = list.cheats.indices.filter { list.cheats[it].enabled }.mapTo(HashSet()) { it + first }))
     }
 
     private fun help() = when (LastUsed.now) {

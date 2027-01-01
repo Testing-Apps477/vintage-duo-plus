@@ -90,12 +90,20 @@ fun PixelButton(
     side: Dp = 14.dp,
     /** Where the focus can be sent. */
     at: FocusRequester? = null,
+    /** Colors the start of the button, where an ON is. */
+    mark: Int? = null,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
-        modifier.background(Color(if (hovered && lightUp && LastUsed.now == LastUsed.MOUSE) Look.theme.yellow else fill)).border(outline, Color(Look.theme.ink))
+        modifier.background(Color(if (hovered && lightUp && LastUsed.now == LastUsed.MOUSE) Look.theme.yellow else fill))
+            .drawBehind {
+                if (mark == null) return@drawBehind
+                drawRect(Color(mark), size = Size(42.dp.toPx(), this.size.height))
+                drawRect(Color(Look.theme.ink), Offset(42.dp.toPx(), 0f), Size(outline.toPx(), this.size.height))
+            }
+            .border(outline, Color(Look.theme.ink))
             .pressable(source, at, onClick = onClick).padding(horizontal = side, vertical = 9.dp),
         contentAlignment = align,
     ) { Label(text, size = size, bold = true, maxLines = 1) }

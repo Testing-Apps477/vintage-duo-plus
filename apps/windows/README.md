@@ -66,7 +66,7 @@ this menu shows" in a game's menu opens the same page. Resume and Exit always sh
 
 Cheats in a game's menu (`CheatsMenu.kt`; the list itself is shared with the phone app). When there are cheats already, a .cht file
 or a download from RetroArch asks whether to add its cheats or replace the list. A right click on a cheat, or X on a controller,
-can favorite, move, edit and remove it, and Y favorites it at once. Favorites stay at the top, and each group has its own order.
+can favorite, move, edit and remove it, and Y favorites it at once. Cheats that are on are green. Favorites stay at the top, and each group has its own order.
 
 ## Save states
 
