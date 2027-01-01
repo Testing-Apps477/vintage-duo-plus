@@ -83,6 +83,8 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
     var frame by mutableStateOf<Frame?>(null)
         private set
     private val newest = AtomicReference<Frame?>()
+    /** For what moves over the game. */
+    val clock = PictureClock()
     private val shown = ArrayDeque<Frame>()
 
     var menu by mutableStateOf<MenuPage?>(null)
@@ -239,6 +241,7 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         newest.getAndSet(next)?.close() ?: SwingUtilities.invokeLater {
             newest.getAndSet(null)?.let { fresh ->
                 frame = fresh
+                clock.tick()
                 // What was drawn just now may still be on its way to the screen.
                 shown += fresh
                 if (shown.size > 4) shown.removeFirst().close()
@@ -321,12 +324,14 @@ class Session(val game: Game, first: PackManifest?, val window: KeptWindow) {
         RetroAchievements.addGameListener(popups)
         RetroAchievements.addStateListener(popups::onState)
         emulator.start()
+        clock.start()
         Pad.watch(::onDevice, ::onPad)
     }
 
     /** Stops the game and waits for its save to be written. */
     fun end() {
         countTime()
+        clock.stop()
         if (AutoState.save(context)) emulator.lastPicture = picture()
         emulator.ending = true
         emulator.join(8_000)
