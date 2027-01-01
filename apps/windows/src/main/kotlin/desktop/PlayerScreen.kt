@@ -209,7 +209,7 @@ private fun place(session: Session, frame: Frame, room: Size): List<Placed> {
 private fun GamePicture(session: Session, modifier: Modifier) = Box(modifier) {
     GamePicture(session)
     session.rewinding?.let { RewindScreen(session, it) }
-    AchievementOverlay(session.popups)
+    AchievementOverlay(session.popups, session.clock.frames)
 }
 
 @Composable
